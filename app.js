@@ -50,8 +50,9 @@
     try{
       let logoPath=siteBranding.logo_path;
       if(file){
-        logoPath="branding/"+Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
-        const up=await client.storage.from("bpc-posters").upload(logoPath,file,{contentType:file.type,upsert:false});
+        const lg=await shrinkImage(file,512,true);
+        logoPath="branding/"+Date.now()+"-"+lg.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+        const up=await client.storage.from("bpc-posters").upload(logoPath,lg,{contentType:lg.type,upsert:false,cacheControl:"31536000"});
         if(up.error)throw up.error;
       }
       const {error}=await client.from("site_branding").upsert({id:1,club_name:name,subtitle,logo_path:logoPath,updated_by:state.session.user.id,updated_at:new Date().toISOString()},{onConflict:"id"});
@@ -508,8 +509,8 @@
     if(sig===cl.sig&&box.innerHTML){box.classList.remove("hidden");clipPlay();return;}
     cl.list=data;cl.sig=sig;cl.i=0;
     const still=window.matchMedia&&window.matchMedia("(prefers-reduced-motion:reduce)").matches;
-    cl.paused=!!still;
-    box.innerHTML='<div class="clips-stage"><video class="clips-video" playsinline muted preload="metadata" aria-describedby="clipCap"></video>'
+    cl.paused=true;cl.started=false; // saves bandwidth: the video only downloads after a tap
+    box.innerHTML='<div class="clips-stage"><video class="clips-video" playsinline muted preload="none" aria-describedby="clipCap"></video><button type="button" class="clips-start" aria-label="Play highlights"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z"/></svg><span>Tap to watch</span></button>'
       +'<div class="clips-bars" aria-hidden="true">'+data.map(()=>'<span><i></i></span>').join("")+'</div>'
       +'<div class="clips-top"><span class="clips-tag">Highlights</span><span class="clips-count" aria-live="polite"></span></div>'
       +'<div class="clips-ctrl">'
@@ -521,11 +522,13 @@
       +'<div class="clips-cap" id="clipCap"><span class="clips-kind"></span><b class="clips-title"></b><small class="clips-player"></small></div>';
     box.classList.remove("hidden");
     const v=box.querySelector("video");
+    box.querySelector(".clips-start").addEventListener("click",()=>{cl.started=true;cl.paused=false;box.classList.add("started");clipShow();});
     v.addEventListener("ended",()=>{if(cl.list.length>1){cl.i=(cl.i+1)%cl.list.length;clipShow();}else{v.currentTime=0;clipPlay();}});
     v.addEventListener("timeupdate",()=>{const b=box.querySelectorAll(".clips-bars i")[cl.i];if(b&&v.duration)b.style.width=(v.currentTime/v.duration*100)+"%";});
-    v.addEventListener("click",()=>{cl.paused=!cl.paused;cl.paused?v.pause():clipPlay();clipSync();});
+    v.addEventListener("click",()=>{if(!cl.started){cl.started=true;box.classList.add("started");}cl.paused=!cl.paused;cl.paused?v.pause():clipPlay();clipSync();});
     box.querySelectorAll("[data-clip]").forEach(b=>b.addEventListener("click",()=>{
       const k=b.dataset.clip;
+      if(!cl.started){cl.started=true;box.classList.add("started");}
       if(k==="next"){cl.i=(cl.i+1)%cl.list.length;cl.paused=false;clipShow();}
       else if(k==="prev"){cl.i=(cl.i-1+cl.list.length)%cl.list.length;cl.paused=false;clipShow();}
       else if(k==="play"){cl.paused=!cl.paused;cl.paused?v.pause():clipPlay();clipSync();}
@@ -533,13 +536,13 @@
     }));
     box.onkeydown=e=>{if(e.key==="ArrowRight"&&cl.list.length>1){cl.i=(cl.i+1)%cl.list.length;clipShow();}if(e.key==="ArrowLeft"&&cl.list.length>1){cl.i=(cl.i-1+cl.list.length)%cl.list.length;clipShow();}};
     if(cl.obs)cl.obs.disconnect();
-    if("IntersectionObserver" in window){cl.obs=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting)clipPlay();else v.pause();}),{threshold:.35});cl.obs.observe(box);}
+    if("IntersectionObserver" in window){cl.obs=new IntersectionObserver(es=>es.forEach(en=>{if(en.isIntersecting){if(cl.started)clipPlay();}else v.pause();}),{threshold:.35});cl.obs.observe(box);}
     clipShow();
   }
   function clipShow(){
     const box=$("homeClips"),c=cl.list[cl.i];if(!box||!c)return;
     const v=box.querySelector("video");
-    v.src=clipUrl(c.video_path)+"#t=0.1";v.muted=cl.muted;
+    if(cl.started){v.preload="auto";v.src=clipUrl(c.video_path);}v.muted=cl.muted;
     box.querySelector(".clips-kind").textContent=CLIP_KIND[c.kind]||"Clip";
     box.querySelector(".clips-kind").dataset.kind=c.kind;
     box.querySelector(".clips-title").textContent=c.title;
@@ -548,11 +551,9 @@
     box.querySelectorAll(".clips-bars span").forEach((sp,k)=>{sp.classList.toggle("done",k<cl.i);const i=sp.querySelector("i");i.style.width=k<cl.i?"100%":"0%";});
     const cap=box.querySelector(".clips-cap");cap.classList.remove("in");void cap.offsetWidth;cap.classList.add("in");
     clipPlay();clipSync();
-    const nx=cl.list[(cl.i+1)%cl.list.length];
-    if(nx&&cl.list.length>1){const l=document.createElement("link");l.rel="preload";l.as="fetch";l.href=clipUrl(nx.video_path);document.head.appendChild(l);setTimeout(()=>l.remove(),20000);}
   }
   function clipPlay(){
-    const box=$("homeClips"),v=box&&box.querySelector("video");if(!v||cl.paused)return;
+    const box=$("homeClips"),v=box&&box.querySelector("video");if(!v||cl.paused||!cl.started)return;
     const hv=$("view-home");if(!hv||hv.classList.contains("hidden")||document.hidden)return;
     const p=v.play();if(p&&p.catch)p.catch(()=>{cl.paused=true;clipSync();});
   }
@@ -564,12 +565,31 @@
   }
   document.addEventListener("visibilitychange",()=>{if(document.hidden)clipsPause();else clipPlay();});
 
+  // Shrinks an image before upload (max 1600px, WebP or JPEG). GIFs and already-small files are left alone.
+  async function shrinkImage(file,maxSide,keepAlpha){
+    maxSide=maxSide||1600;
+    if(!file||file.type==="image/gif"||file.type==="image/svg+xml")return file;
+    try{
+      const url=URL.createObjectURL(file);
+      const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url;});
+      URL.revokeObjectURL(url);
+      const k=Math.min(1,maxSide/Math.max(img.naturalWidth,img.naturalHeight));
+      if(k===1&&file.size<350*1024)return file;
+      const cv=document.createElement("canvas");cv.width=Math.round(img.naturalWidth*k);cv.height=Math.round(img.naturalHeight*k);
+      cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
+      const tryType=t=>new Promise(r=>cv.toBlob(b=>r(b&&b.type===t?b:null),t,.84));
+      const b=(await tryType("image/webp"))||(keepAlpha?null:await tryType("image/jpeg"));
+      if(!b||b.size>=file.size)return file;
+      const ext=b.type==="image/webp"?".webp":".jpg";
+      return new File([b],file.name.replace(/\.[a-z0-9]+$/i,"")+ext,{type:b.type});
+    }catch(e){return file;}
+  }
   async function loadClipAdmin(){
     const box=$("clipAdminList");if(!box||!client||!state.isAdmin)return;
     const {data,error}=await client.from("site_clips").select("id,title,player_name,kind,video_path,is_active,created_at").order("created_at",{ascending:false}).limit(40);
     if(error){status("clipAdminStatus",error.message,"error");return;}
     if(!data||!data.length){box.innerHTML='<div class="panel soft">No clips uploaded yet.</div>';return;}
-    box.innerHTML=data.map(c=>'<article class="poster-admin-item clip-admin-item"><video src="'+esc(clipUrl(c.video_path))+'#t=0.1" preload="metadata" muted playsinline aria-label="Preview of '+esc(c.title)+'"></video><div><b>'+esc(c.title)+'</b><p class="small">'+esc(CLIP_KIND[c.kind]||c.kind)+(c.player_name?' · '+esc(c.player_name):'')+' · '+(c.is_active?'Showing on Home':'Hidden')+' · '+new Date(c.created_at).toLocaleDateString()+'</p></div>'
+    box.innerHTML=data.map(c=>'<article class="poster-admin-item clip-admin-item"><video src="'+esc(clipUrl(c.video_path))+'" preload="none" controls muted playsinline aria-label="Preview of '+esc(c.title)+'"></video><div><b>'+esc(c.title)+'</b><p class="small">'+esc(CLIP_KIND[c.kind]||c.kind)+(c.player_name?' · '+esc(c.player_name):'')+' · '+(c.is_active?'Showing on Home':'Hidden')+' · '+new Date(c.created_at).toLocaleDateString()+'</p></div>'
       +'<div class="clip-admin-act"><button type="button" class="secondary" data-clip-toggle="'+esc(c.id)+'" data-on="'+(c.is_active?1:0)+'">'+(c.is_active?'Hide':'Show')+'</button><button type="button" class="reject-btn" data-clip-del="'+esc(c.id)+'" data-path="'+esc(c.video_path)+'">Delete</button></div></article>').join("");
     box.querySelectorAll("[data-clip-toggle]").forEach(b=>b.addEventListener("click",async()=>{
       b.disabled=true;
@@ -596,14 +616,14 @@
     if(!title){status("clipAdminStatus","Give the clip a title.","error");return;}
     if(!file){status("clipAdminStatus","Choose a video first.","error");return;}
     if(!["video/mp4","video/webm","video/quicktime"].includes(file.type)){status("clipAdminStatus","Please choose an MP4, WEBM or MOV video.","error");return;}
-    if(file.size>30*1024*1024){status("clipAdminStatus","The video must be 30 MB or smaller. Trim it or export it at a lower quality.","error");return;}
+    if(file.size>8*1024*1024){status("clipAdminStatus","The video must be 8 MB or smaller to keep the site within its bandwidth limit. Export it as MP4 at 720p (most phones and editors have this option), or trim it.","error");return;}
     const dur=await clipDuration(file);
     if(dur&&dur>61){status("clipAdminStatus","The video must be 60 seconds or shorter. This one is "+Math.round(dur)+" seconds.","error");return;}
     const btn=$("publishClipBtn");btn.disabled=true;status("clipAdminStatus","Uploading clip…");
     const ext=(file.name.split(".").pop()||"mp4").toLowerCase().replace(/[^a-z0-9]/g,"");
     const path="clips/"+Date.now()+"-"+Math.random().toString(36).slice(2,8)+"."+ext;
     try{
-      const up=await client.storage.from("bpc-clips").upload(path,file,{contentType:file.type,upsert:false,cacheControl:"604800"});
+      const up=await client.storage.from("bpc-clips").upload(path,file,{contentType:file.type,upsert:false,cacheControl:"31536000"});
       if(up.error)throw up.error;
       const {error}=await client.from("site_clips").insert({title,player_name:$("clipPlayer").value.trim()||null,kind:$("clipKind").value,video_path:path,created_by:state.session.user.id});
       if(error){await client.storage.from("bpc-clips").remove([path]);throw error;}
@@ -641,9 +661,10 @@
     if(file.size>8*1024*1024){status("posterAdminStatus","Image must be 8 MB or smaller.","error");return;}
     if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){status("posterAdminStatus","Please choose a JPG, PNG, WEBP, or GIF image.","error");return;}
     const btn=$("publishPosterBtn");btn.disabled=true;status("posterAdminStatus","Uploading image…");
-    const path="posters/"+Date.now()+"-"+file.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+    const small=await shrinkImage(file,1600);
+    const path="posters/"+Date.now()+"-"+small.name.replace(/[^a-zA-Z0-9._-]/g,"_");
     try{
-      const up=await client.storage.from("bpc-posters").upload(path,file,{contentType:file.type,upsert:false});
+      const up=await client.storage.from("bpc-posters").upload(path,small,{contentType:small.type,upsert:false,cacheControl:"31536000"});
       if(up.error)throw up.error;
       const {error:insertError}=await client.from("site_posters").insert({title,image_path:path,is_active:true,created_by:state.session.user.id,expires_at:"9999-12-31T23:59:59.000Z"});
       if(insertError)throw insertError;

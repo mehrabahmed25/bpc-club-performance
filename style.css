@@ -3361,3 +3361,12 @@ html:not(.th-on) .sky-day #stGrass stop:first-child{stop-color:#169a5e}html:not(
 .rn-form input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:9px;font:inherit}
 .rn-acts{display:flex;gap:6px}.rn-acts button{padding:6px 12px;font-size:13px}
 .rn-msg{font-size:12px;color:var(--muted)}.rn-msg.bad{color:#b42332}
+
+/* Highlights: nothing downloads until a visitor taps play (saves Supabase bandwidth) */
+.clips-stage{background:radial-gradient(70% 80% at 50% 40%,#1b3970,#050b1c)}
+.clips-start{position:absolute;inset:0;z-index:3;display:grid;place-content:center;justify-items:center;gap:10px;border:0;background:transparent;color:#fff;cursor:pointer;font:800 16px var(--display)}
+.clips-start svg{width:74px;height:74px;padding:20px 18px 20px 24px;border-radius:50%;background:var(--flood);fill:#1a1200;box-shadow:0 0 0 10px #f6b73c33,0 12px 30px #0008;transition:transform .2s}
+.clips-start:hover svg,.clips-start:focus-visible svg{transform:scale(1.08)}
+.clips-start:focus-visible{outline:3px solid var(--flood);outline-offset:-6px}
+#homeClips.started .clips-start{display:none}
+#homeClips:not(.started) .clips-ctrl,#homeClips:not(.started) .clips-bars{opacity:0;pointer-events:none}
