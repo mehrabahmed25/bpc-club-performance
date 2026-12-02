@@ -4,6 +4,19 @@
     !cfg.SUPABASE_URL.includes("PASTE_") && !cfg.SUPABASE_ANON_KEY.includes("PASTE_");
   const client = configReady ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
   const $ = id => document.getElementById(id);
+  // Temporary notice while Supabase is restricted (quota refills on 10 Dec 2026). It shows only
+  // when Supabase actually refuses requests, so it disappears by itself once service is back.
+  (function pauseCheck(){
+    const until=Date.parse("2026-12-11T00:00:00+06:00");
+    if(!configReady||Date.now()>until)return;
+    const show=on=>{const el=$("pauseNotice");if(el)el.classList.toggle("hidden",!on);document.documentElement.classList.toggle("bpc-paused",on);};
+    const probe=()=>fetch(cfg.SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/site_content?select=key&limit=1",{headers:{apikey:cfg.SUPABASE_ANON_KEY},cache:"no-store"})
+      .then(r=>show(!r.ok&&(r.status===402||r.status===403||r.status>=500||r.status===429)))
+      .catch(()=>show(navigator.onLine!==false));
+    const go=()=>{probe();};
+    if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",go);else go();
+    setInterval(()=>{if(!document.hidden)probe();},10*60e3);
+  })();
   const state = {
   session:null,
   profile:null,
