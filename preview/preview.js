@@ -43,13 +43,18 @@
     return "#" + ((1 << 24) | (r << 16) | (g << 8) | bl).toString(16).slice(1);
   }
   // draw world polygons with painter's sort; poly = {p:[[x,y,z]...], c:"#hex", s?:stroke, a?:alpha}
-  function drawPolys(ctx, cam, polys, fog) {
+  // Painter's-sorted polygons. P.tex paints a texture over the quad (affine triangles);
+  // `cull` (a screen box) skips outdoor polygons that can't be seen, e.g. from inside the tunnel.
+  function drawPolys(ctx, cam, polys, fog, cull) {
     const list = [];
     for (const P of polys) {
-      const cp = clipNear(P.p.map(v => toCam(cam, v)));
+      const pts = P.dynP ? P.dynP(NOW) : P.p;
+      const cp = clipNear(pts.map(v => toCam(cam, v)));
       if (cp.length < 3) continue;
+      const s = cp.map(q => proj(cam, q));
+      if (cull && !P.indoor) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const q of s) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; } if (x1 < cull[0] || x0 > cull[2] || y1 < cull[1] || y0 > cull[3]) continue; }
       let z = 0; for (const q of cp) z += q[2]; z /= cp.length;
-      list.push({ s: cp.map(q => proj(cam, q)), z, P });
+      list.push({ s, z, P, pts });
     }
     list.sort((a, b) => b.z - a.z);
     for (const it of list) {
@@ -59,11 +64,47 @@
       ctx.closePath();
       ctx.globalAlpha = P.a == null ? 1 : P.a;
       const col = P.dyn ? P.dyn(NOW) : P.c;
-      ctx.fillStyle = fog && !P.glow ? hexMix(col, fog.c, clamp((it.z - fog.near) / (fog.far - fog.near)) * fog.max) : col;
+      const fa = fog && !P.glow ? clamp((it.z - fog.near) / (fog.far - fog.near)) * fog.max : 0;
+      ctx.fillStyle = fa ? hexMix(col, fog.c, fa) : col;
       ctx.fill();
       if (P.s) { ctx.strokeStyle = P.s; ctx.lineWidth = P.lw || 1; ctx.stroke(); }
+      if (P.tex && P.tex.ready !== false) {
+        let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const q of it.s) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+        if ((x1 - x0) * (y1 - y0) > 50 && x1 > 0 && y1 > 0 && x0 < cam.W && y0 < cam.H) {
+          texQuad(ctx, cam, it.pts, P.dynUV ? P.dynUV(NOW) : P.uv, P.tex, P.sub || [1, 1]);
+          if (fa > 0.04) { ctx.beginPath(); ctx.moveTo(it.s[0][0], it.s[0][1]); for (let i = 1; i < it.s.length; i++) ctx.lineTo(it.s[i][0], it.s[i][1]); ctx.closePath(); ctx.globalAlpha = fa; ctx.fillStyle = fog.c; ctx.fill(); ctx.globalAlpha = 1; }
+        }
+      }
     }
     ctx.globalAlpha = 1;
+  }
+  // affine-mapped textured triangle, slightly enlarged to hide seams
+  function texTri(ctx, img, s0, s1, s2, t0, t1, t2) {
+    const cx = (s0[0] + s1[0] + s2[0]) / 3, cy = (s0[1] + s1[1] + s2[1]) / 3, g = p => { const dx = p[0] - cx, dy = p[1] - cy, l = Math.hypot(dx, dy) || 1; return [p[0] + dx / l * 0.7, p[1] + dy / l * 0.7]; };
+    const a = g(s0), b = g(s1), c = g(s2);
+    const den = t0[0] * (t1[1] - t2[1]) + t1[0] * (t2[1] - t0[1]) + t2[0] * (t0[1] - t1[1]);
+    if (Math.abs(den) < 1e-6) return;
+    const m11 = (s0[0] * (t1[1] - t2[1]) + s1[0] * (t2[1] - t0[1]) + s2[0] * (t0[1] - t1[1])) / den;
+    const m12 = (s0[1] * (t1[1] - t2[1]) + s1[1] * (t2[1] - t0[1]) + s2[1] * (t0[1] - t1[1])) / den;
+    const m21 = (s0[0] * (t2[0] - t1[0]) + s1[0] * (t0[0] - t2[0]) + s2[0] * (t1[0] - t0[0])) / den;
+    const m22 = (s0[1] * (t2[0] - t1[0]) + s1[1] * (t0[0] - t2[0]) + s2[1] * (t1[0] - t0[0])) / den;
+    const dx = (s0[0] * (t1[0] * t2[1] - t2[0] * t1[1]) + s1[0] * (t2[0] * t0[1] - t0[0] * t2[1]) + s2[0] * (t0[0] * t1[1] - t1[0] * t0[1])) / den;
+    const dy = (s0[1] * (t1[0] * t2[1] - t2[0] * t1[1]) + s1[1] * (t2[0] * t0[1] - t0[0] * t2[1]) + s2[1] * (t0[0] * t1[1] - t1[0] * t0[1])) / den;
+    ctx.save(); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.closePath(); ctx.clip();
+    ctx.transform(m11, m12, m21, m22, dx, dy); ctx.drawImage(img, 0, 0); ctx.restore();
+  }
+  // world quad a,b,c,d with texture coords (in texture pixels), subdivided to limit perspective warping
+  function texQuad(ctx, cam, P4, uv, img, sub) {
+    const [nx, ny] = sub, bil = (A, u, v) => { const top = A[0].map((_, k) => lerp(A[0][k], A[1][k], u)), bot = A[0].map((_, k) => lerp(A[3][k], A[2][k], u)); return top.map((_, k) => lerp(top[k], bot[k], v)); };
+    for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
+      const u0 = i / nx, u1 = (i + 1) / nx, v0 = j / ny, v1 = (j + 1) / ny;
+      const W4 = [bil(P4, u0, v0), bil(P4, u1, v0), bil(P4, u1, v1), bil(P4, u0, v1)], T4 = [bil(uv, u0, v0), bil(uv, u1, v0), bil(uv, u1, v1), bil(uv, u0, v1)];
+      const C4 = W4.map(p => toCam(cam, p));
+      if (C4.some(q => q[2] < NEAR)) continue;
+      const S4 = C4.map(q => proj(cam, q));
+      texTri(ctx, img, S4[0], S4[1], S4[2], T4[0], T4[1], T4[2]);
+      texTri(ctx, img, S4[0], S4[2], S4[3], T4[0], T4[2], T4[3]);
+    }
   }
   function drawLine(ctx, cam, a, b) {
     let qa = toCam(cam, a), qb = toCam(cam, b);
@@ -92,14 +133,14 @@
   }
   // Sticky scroll scene. While on screen it keeps animating (crowd, lights, grain) even when
   // the visitor isn't scrolling; scroll position drives the story. Phones render at ~30 fps.
-  function scene(section, render) {
+  function scene(section, render, ease) {
     let shown = 0, target = 0, visible = false, raf = 0, last = 0;
     const read = () => { const r = section.getBoundingClientRect(), span = section.offsetHeight - innerHeight; target = span > 0 ? clamp(-r.top / span) : 0; };
     const loop = now => {
       raf = 0; if (!visible) return;
       if (!(small() && now - last < 30)) {
         last = now; NOW = now / 1000;
-        shown += (target - shown) * 0.12; if (Math.abs(target - shown) < 0.0004) shown = target;
+        shown += (target - shown) * (ease || 0.12); if (Math.abs(target - shown) < 0.0004) shown = target;
         render(shown, NOW);
       }
       if (!RM && !document.hidden) raf = requestAnimationFrame(loop);
@@ -113,7 +154,7 @@
   /* ---------------- pitch + stadium (shared by A and D) ---------------- */
   const PL = 52.5, PW = 34;
   function pitchPolys(colA, colB, rows) {
-    const polys = [], n = 16, m = rows || 6;
+    const polys = [], n = 18, m = rows || 6;
     for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
       const z0 = -PL - 3 + i * ((2 * PL + 6) / n), z1 = z0 + (2 * PL + 6) / n, x0 = -PW - 4 + j * ((2 * PW + 8) / m), x1 = x0 + (2 * PW + 8) / m;
       polys.push({ p: [[x0, 0, z0], [x1, 0, z0], [x1, 0, z1], [x0, 0, z1]], c: i % 2 ? colA : colB });
@@ -130,6 +171,7 @@
     circ(0, 0, 9.15, 0, Math.PI * 2);
     circ(0, PL - 11, 9.15, Math.PI + 0.93, Math.PI * 2 - 0.93);
     circ(0, -PL + 11, 9.15, 0.93, Math.PI - 0.93);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) circ(sx * PW, sz * PL, 1, sz > 0 ? (sx > 0 ? Math.PI : -Math.PI / 2) : (sx > 0 ? Math.PI / 2 : 0), sz > 0 ? (sx > 0 ? 1.5 * Math.PI : 0) : (sx > 0 ? Math.PI : Math.PI / 2));
     ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
     for (const z of [PL - 11, -PL + 11, 0]) { const q = toCam(cam, [0, 0, z]); if (q[2] > NEAR) { const s = proj(cam, q); ctx.beginPath(); ctx.arc(s[0], s[1], clamp(0.18 * cam.focal / q[2], 1.2, 5), 0, 7); ctx.fillStyle = color; ctx.fill(); } }
   }
@@ -143,67 +185,224 @@
     ctx.fillRect(s[0] - r, s[1] - r, r * 2, r * 2); ctx.restore();
   }
 
-  // Build the stadium once. Both scenes fly cameras through the same model.
+  /* ---------------- BPC branding textures (drawn once, by code) ---------------- */
+  const NAVY = "#14306f", NAVY2 = "#0b1b45", GOLD = "#f6b73c", CREAM = "#f3ead6";
+  const SHIRT_PATH = new Path2D("M30 10 L49 3 Q60 11 71 3 L90 10 L117 33 L102 56 L91 47 L91 138 Q60 143 29 138 L29 47 L18 56 L3 33 Z");
+  const crestImg = new Image(); let crestOk = false;
+  const DISP = "'Bricolage Grotesque','Arial Black',Arial,sans-serif";
+  function mk(w, h, draw) { const c = document.createElement("canvas"); c.width = w; c.height = h; c.draw = draw; draw(c.getContext("2d"), w, h); return c; }
+  function crest(x, cx, cy, r) {
+    x.save(); x.beginPath(); x.arc(cx, cy, r, 0, 7); x.fillStyle = "#050b1c"; x.fill(); x.lineWidth = r * 0.1; x.strokeStyle = GOLD; x.stroke(); x.clip();
+    if (crestOk) x.drawImage(crestImg, cx - r * 0.92, cy - r * 0.92, r * 1.84, r * 1.84);
+    else { x.fillStyle = GOLD; x.font = "800 " + Math.round(r * 0.7) + "px " + DISP; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("BPC", cx, cy); }
+    x.restore();
+  }
+  function fitText(x, txt, maxW, size, weight) { let s = size; x.font = (weight || 800) + " " + s + "px " + DISP; while (x.measureText(txt).width > maxW && s > 8) { s -= 2; x.font = (weight || 800) + " " + s + "px " + DISP; } return s; }
+  // stadium seats with lettering picked out in gold seats
+  const seats = (w, h, word) => mk(w, h, (x, W, H) => {
+    x.fillStyle = "#1d3a80"; x.fillRect(0, 0, W, H);
+    x.fillStyle = GOLD; x.textAlign = "center"; x.textBaseline = "middle"; fitText(x, word, W * 0.94, H * 0.78); x.fillText(word, W / 2, H * 0.52);
+    for (let y = 0; y < H; y += 8) { x.fillStyle = "rgba(0,0,0,.35)"; x.fillRect(0, y, W, 2); }
+    for (let c = 0; c < W; c += 7) { x.fillStyle = "rgba(0,0,0,.18)"; x.fillRect(c, 0, 1, H); }
+    x.fillStyle = "rgba(0,0,0,.45)"; x.fillRect(0, H / 3 - 3, W, 6); x.fillRect(0, 2 * H / 3 - 3, W, 6);
+  });
+  const TEX = {};
+  function buildTextures() {
+    const old = Object.assign({}, TEX);
+    buildInto();
+    // polygons hold the first canvases, so later rebuilds (crest/fonts loaded) paint into them
+    for (const k in old) { const o = old[k], n = TEX[k], x = o.getContext("2d"); x.clearRect(0, 0, o.width, o.height); x.drawImage(n, 0, 0); TEX[k] = o; }
+  }
+  function buildInto() {
+    TEX.seatE = seats(2048, 360, "BRAHMANBARIA PES CLUB");
+    TEX.seatW = seats(2048, 360, "B  P  C");
+    TEX.seatN = seats(1024, 360, "BPC");
+    TEX.seatS = seats(1024, 360, "BPC");
+    // LED boards: two copies of a 1024 px loop so the text can scroll
+    TEX.led = mk(2048, 48, (x, W, H) => {
+      for (let k = 0; k < 2; k++) {
+        const o = k * 1024;
+        x.fillStyle = "#050b1c"; x.fillRect(o, 0, 1024, H);
+        x.fillStyle = NAVY; x.fillRect(o, 0, 512, H); x.fillStyle = GOLD; x.fillRect(o + 512, 0, 512, H);
+        x.textBaseline = "middle"; x.textAlign = "center";
+        x.fillStyle = GOLD; x.font = "800 30px " + DISP; x.fillText("BRAHMANBARIA PES CLUB", o + 256, H / 2 + 1);
+        x.fillStyle = "#0b1b45"; x.font = "800 34px " + DISP; x.fillText("BPC  ·  MATCHDAY", o + 768, H / 2 + 1);
+      }
+      for (let c = 0; c < W; c += 3) { x.fillStyle = "rgba(0,0,0,.25)"; x.fillRect(c, 0, 1, H); }
+    });
+    TEX.screen = mk(512, 192, (x, W, H) => {
+      const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, "#0b1b45"); g.addColorStop(1, "#1d3a80"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      crest(x, 96, H / 2, 70);
+      x.fillStyle = "#fff"; x.textAlign = "left"; x.textBaseline = "middle"; x.font = "800 64px " + DISP; x.fillText("BPC", 190, H / 2 - 24);
+      x.fillStyle = GOLD; x.font = "700 26px " + DISP; x.fillText("BRAHMANBARIA PES CLUB", 190, H / 2 + 30);
+      for (let y = 0; y < H; y += 3) { x.fillStyle = "rgba(0,0,0,.12)"; x.fillRect(0, y, W, 1); }
+    });
+    TEX.facade = mk(2048, 160, (x, W, H) => {
+      x.fillStyle = "#0a1430"; x.fillRect(0, 0, W, H);
+      x.shadowColor = GOLD; x.shadowBlur = 18; x.fillStyle = "#ffd77a"; x.textAlign = "center"; x.textBaseline = "middle"; fitText(x, "BRAHMANBARIA PES CLUB", W * 0.78, 108); x.fillText("BRAHMANBARIA PES CLUB", W * 0.55, H / 2 + 4); x.shadowBlur = 0;
+      crest(x, 150, H / 2, 62);
+    });
+    // tunnel walls (left/right as you walk out towards the pitch)
+    const tunnel = flip => mk(2048, 116, (x, W, H) => {
+      const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#0e2356"); g.addColorStop(1, "#081638"); x.fillStyle = g; x.fillRect(0, 0, W, H);
+      x.fillStyle = GOLD; x.fillRect(0, H * 0.62, W, 4); x.fillStyle = "#ffffff22"; x.fillRect(0, H * 0.66, W, 1);
+      for (let px = 0; px < W; px += 144) { const gl = x.createLinearGradient(px, 0, px + 10, 0); gl.addColorStop(0, "#dbe8ff"); gl.addColorStop(1, "#9fb8ff"); x.fillStyle = gl; x.fillRect(px + 2, 6, 5, H - 12); }
+      x.textBaseline = "middle"; x.textAlign = "center";
+      const items = flip ? ["BRAHMANBARIA PES CLUB", "★", "BPC", "★", "BRAHMANBARIA PES CLUB", "★", "BPC"] : ["BPC", "★", "BRAHMANBARIA PES CLUB", "★", "BPC", "★", "BRAHMANBARIA PES CLUB"];
+      const step = W / items.length;
+      items.forEach((t, i) => { const cx = step * i + step / 2; if (t === "★") crest(x, cx, H * 0.35, 26); else { x.fillStyle = "#ffffff"; fitText(x, t, step * 1.6, t === "BPC" ? 46 : 26); x.fillText(t, cx, H * 0.35); } });
+    });
+    TEX.tunL = tunnel(false); TEX.tunR = tunnel(true);
+    TEX.exit = mk(512, 96, (x, W, H) => { x.fillStyle = "#081638"; x.fillRect(0, 0, W, H); x.strokeStyle = GOLD; x.lineWidth = 4; x.strokeRect(4, 4, W - 8, H - 8); x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle"; x.font = "800 50px " + DISP; x.fillText("THIS IS BPC", W / 2 + 30, H / 2 + 2); crest(x, 58, H / 2, 32); });
+    // dressing room: lockers with nameplates and hanging shirts
+    const tm = D.players.slice(0, 14);
+    const lockers = (names, start) => mk(2048, 272, (x, W, H) => {
+      x.fillStyle = "#2b1d12"; x.fillRect(0, 0, W, H);
+      const n = names.length, cw = W / n;
+      names.forEach((p, i) => {
+        const x0 = i * cw + 6, w = cw - 12;
+        const g = x.createLinearGradient(x0, 0, x0 + w, 0); g.addColorStop(0, "#6b4426"); g.addColorStop(0.5, "#8a5a33"); g.addColorStop(1, "#5a381f"); x.fillStyle = g; x.fillRect(x0, 14, w, H - 28);
+        x.fillStyle = "#1a120b"; x.fillRect(x0 + 10, 56, w - 20, H - 100);
+        x.fillStyle = GOLD; x.fillRect(x0 + 18, 22, w - 36, 24); x.fillStyle = "#1a1200"; x.textAlign = "center"; x.textBaseline = "middle"; fitText(x, first(p.name).toUpperCase(), w - 46, 16); x.fillText(first(p.name).toUpperCase(), x0 + w / 2, 35);
+        // hanging shirt
+        x.save(); const sc = (w - 40) / 120; x.translate(x0 + 20, 72); x.scale(sc, sc);
+        x.fillStyle = NAVY; x.fill(SHIRT_PATH); x.strokeStyle = GOLD; x.lineWidth = 3; x.stroke(SHIRT_PATH);
+        x.fillStyle = GOLD; x.textAlign = "center"; x.font = "800 50px " + DISP; x.fillText(String(start + i), 60, 98);
+        x.font = "800 11px " + DISP; x.fillText(first(p.name).toUpperCase().slice(0, 10), 60, 44);
+        x.restore();
+        x.fillStyle = "#3b2a1c"; x.fillRect(x0, H - 30, w, 16);
+      });
+    });
+    TEX.lockN = lockers(tm.slice(0, 7), 1); TEX.lockS = lockers(tm.slice(7, 14), 8);
+    TEX.back = mk(1024, 228, (x, W, H) => {
+      x.fillStyle = "#e9e3d6"; x.fillRect(0, 0, W, H);
+      x.fillStyle = "#14306f"; x.fillRect(0, 0, W, 30); x.fillStyle = GOLD; x.textAlign = "center"; x.textBaseline = "middle"; x.font = "800 20px " + DISP; x.fillText("BRAHMANBARIA PES CLUB · DRESSING ROOM", W / 2, 16);
+      crest(x, 150, 128, 78);
+      // tactics board
+      x.fillStyle = "#fdfdfb"; x.fillRect(300, 46, 640, 168); x.strokeStyle = "#9aa3b5"; x.lineWidth = 4; x.strokeRect(300, 46, 640, 168);
+      x.strokeStyle = "#1f7a49"; x.lineWidth = 2; x.strokeRect(330, 60, 580, 140); x.beginPath(); x.moveTo(620, 60); x.lineTo(620, 200); x.stroke(); x.beginPath(); x.arc(620, 130, 26, 0, 7); x.stroke();
+      const F = [[880, 130], [820, 76], [820, 184], [760, 104], [760, 156], [700, 130], [660, 80], [660, 180], [560, 110], [560, 150], [460, 130]];
+      F.forEach((f, i) => { x.beginPath(); x.arc(f[0], f[1], 12, 0, 7); x.fillStyle = i === 0 ? "#c0353f" : "#14306f"; x.fill(); x.fillStyle = "#fff"; x.font = "800 11px " + DISP; x.fillText(String(i + 1), f[0], f[1] + 1); });
+      x.strokeStyle = "#c0353f"; x.lineWidth = 2.5; x.beginPath(); x.moveTo(700, 130); x.quadraticCurveTo(760, 60, 870, 118); x.stroke();
+      x.fillStyle = "#14306f"; x.font = "800 18px " + DISP; x.textAlign = "left"; x.fillText("4-3-3 · PRESS HIGH", 340, 214 - 6 - 160 + 160);
+    });
+    TEX.door = mk(1024, 228, (x, W, H) => {
+      x.fillStyle = "#14306f"; x.fillRect(0, 0, W, H); x.fillStyle = GOLD; x.fillRect(0, H - 40, W, 6);
+      x.fillStyle = "#081638"; x.fillRect(W / 2 - 150, 40, 300, H - 40);
+      x.fillStyle = "#fff"; x.textAlign = "center"; x.textBaseline = "middle"; x.font = "800 30px " + DISP; x.fillText("TO THE PITCH", W / 2, 22);
+      crest(x, 210, 110, 60); crest(x, W - 210, 110, 60);
+    });
+    TEX.floor = mk(1024, 614, (x, W, H) => {
+      x.fillStyle = "#0e2356"; x.fillRect(0, 0, W, H);
+      for (let i = 0; i < 40; i++) { x.fillStyle = "rgba(255,255,255,0.015)"; x.fillRect(0, i * 16, W, 8); }
+      x.strokeStyle = GOLD; x.lineWidth = 6; x.beginPath(); x.arc(W / 2, H / 2, 210, 0, 7); x.stroke(); x.lineWidth = 2; x.beginPath(); x.arc(W / 2, H / 2, 228, 0, 7); x.stroke();
+      crest(x, W / 2, H / 2, 170);
+    });
+    Object.values(TEX).forEach(t => t.ready = true);
+  }
+  buildTextures();
+  crestImg.onload = () => { crestOk = true; buildTextures(); };
+  crestImg.src = "../icons/icon-192.png";
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => buildTextures());
+
+  /* ---------------- stadium, tunnel and dressing room ---------------- */
   const STAD = (() => {
     const ground = [], turf = [], world = [], crowd = [], LIGHTS = [];
     let into = world;
     const quad = (a, b, c, d, col, extra) => into.push(Object.assign({ p: [a, b, c, d], c: col }, extra || {}));
+    const tquad = (a, b, c, d, col, tex, uv, extra) => quad(a, b, c, d, col, Object.assign({ tex, uv }, extra || {}));
     into = ground;
     for (let i = -4; i < 4; i++) for (let j = -4; j < 4; j++) quad([i * 70, -0.05, j * 70], [(i + 1) * 70, -0.05, j * 70], [(i + 1) * 70, -0.05, (j + 1) * 70], [i * 70, -0.05, (j + 1) * 70], (i + j) % 2 ? "#0a1624" : "#0b1828");
     quad([-46, -0.02, -66], [46, -0.02, -66], [46, -0.02, 66], [-46, -0.02, 66], "#123a2c");
-    pitchPolys("#2bb06a", "#24a05f", 6).forEach(x => turf.push(x));
+    pitchPolys("#2bb06a", "#25a161", 6).forEach(x => turf.push(x));
     into = world;
-    const TIER = ["#3a5aa3", "#31508f", "#4264b0"], shade = (t, k) => hexMix(TIER[t], "#0b1530", k);
-    const dense = small() ? 0.55 : 1;
-    const addCrowd = (a, b, c, d, n) => { for (let k = 0; k < n * dense; k++) { const u = Math.random(), v = Math.random(); const top = [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)], bot = [lerp(d[0], c[0], u), lerp(d[1], c[1], u), lerp(d[2], c[2], u)]; crowd.push({ p: [lerp(top[0], bot[0], v), lerp(top[1], bot[1], v) + 0.5, lerp(top[2], bot[2], v)], c: ["#f6b73c", "#e9eefb", "#5b8cff", "#c2405a", "#e9eefb", "#ff7a59"][k % 6], ph: Math.random() * 6.28 }); } };
-    // long sides
+    const dense = small() ? 0.5 : 0.9;
+    const addCrowd = (a, b, c, d, n) => { for (let k = 0; k < n * dense; k++) { const u = Math.random(), v = 0.25 + Math.random() * 0.75; const top = [lerp(a[0], b[0], u), lerp(a[1], b[1], u), lerp(a[2], b[2], u)], bot = [lerp(d[0], c[0], u), lerp(d[1], c[1], u), lerp(d[2], c[2], u)]; crowd.push({ p: [lerp(top[0], bot[0], v), lerp(top[1], bot[1], v) + 0.5, lerp(top[2], bot[2], v)], c: ["#f6b73c", "#e9eefb", "#5b8cff", "#c2405a", "#e9eefb", "#14306f"][k % 6], ph: Math.random() * 6.28 }); } };
+    const SW = 2048, SH = 360, EW = 1024;
+    // long sides: east spells BRAHMANBARIA PES CLUB, west spells B P C (the tunnel opens under it)
     for (const s of [-1, 1]) {
       for (let i = 0; i < 10; i++) {
         const z0 = -60 + i * 12, z1 = z0 + 12, gap = s === -1 && z1 > -6 && z0 < 6;
+        const U = z => (s > 0 ? (60 - z) / 120 : (z + 60) / 120) * SW;
         for (let t = gap ? 1 : 0; t < 3; t++) {
-          const x0 = s * (40 + t * 9), x1 = s * (40 + (t + 1) * 9), y0 = 2 + t * 7.5, y1 = 2 + (t + 1) * 7.5;
-          quad([x0, y0, z0], [x1, y1, z0], [x1, y1, z1], [x0, y0, z1], shade(t, 0.15 * (2 - t)));
-          addCrowd([x1, y1, z0], [x1, y1, z1], [x0, y0, z1], [x0, y0, z0], 16);
+          const x0 = s * (40 + t * 9), x1 = s * (40 + (t + 1) * 9), y0 = 2 + t * 7.5, y1 = 2 + (t + 1) * 7.5, vt = (2 - t) / 3 * SH, vb = (3 - t) / 3 * SH;
+          tquad([x1, y1, z0], [x1, y1, z1], [x0, y0, z1], [x0, y0, z0], "#1d3a80", s > 0 ? TEX.seatE : TEX.seatW, [[U(z0), vt], [U(z1), vt], [U(z1), vb], [U(z0), vb]]);
+          addCrowd([x1, y1, z0], [x1, y1, z1], [x0, y0, z1], [x0, y0, z0], 9);
         }
         if (!gap) quad([s * 40, 0, z0], [s * 40, 2, z0], [s * 40, 2, z1], [s * 40, 0, z1], "#13223f");
         quad([s * 67, 24.5, z0], [s * 67, 0, z0], [s * 67, 0, z1], [s * 67, 24.5, z1], "#0c1630");
         quad([s * 67, 31, z0], [s * 44, 31, z0], [s * 44, 31, z1], [s * 67, 31, z1], "#0a1226");
-        quad([s * 44.2, 30.7, z0], [s * 44.2, 31, z0], [s * 44.2, 31, z1], [s * 44.2, 30.7, z1], "#cfe0ff", { glow: 1 }); // roof light strip
+        quad([s * 44.2, 30.6, z0], [s * 44.2, 31, z0], [s * 44.2, 31, z1], [s * 44.2, 30.6, z1], "#cfe0ff", { glow: 1 });
+        quad([s * 46, 24.5, z0], [s * 46, 31, z0], [s * 46, 31, z0 + 0.4], [s * 46, 24.5, z0 + 0.4], "#24304e"); // roof columns
       }
     }
-    // ends
+    // ends: BPC in the seats
     for (const s of [-1, 1]) {
       for (let i = 0; i < 8; i++) {
-        const x0 = -40 + i * 10, x1 = x0 + 10;
+        const x0 = -40 + i * 10, x1 = x0 + 10, U = x => (s < 0 ? (40 - x) / 80 : (x + 40) / 80) * EW;
         for (let t = 0; t < 3; t++) {
-          const z0 = s * (58 + t * 9), z1 = s * (58 + (t + 1) * 9), y0 = 2 + t * 7.5, y1 = 2 + (t + 1) * 7.5;
-          quad([x0, y0, z0], [x1, y0, z0], [x1, y1, z1], [x0, y1, z1], shade((t + 1) % 3, 0.15 * (2 - t)));
-          addCrowd([x0, y1, z1], [x1, y1, z1], [x1, y0, z0], [x0, y0, z0], 14);
+          const z0 = s * (58 + t * 9), z1 = s * (58 + (t + 1) * 9), y0 = 2 + t * 7.5, y1 = 2 + (t + 1) * 7.5, vt = (2 - t) / 3 * SH, vb = (3 - t) / 3 * SH;
+          tquad([x0, y1, z1], [x1, y1, z1], [x1, y0, z0], [x0, y0, z0], "#1d3a80", s < 0 ? TEX.seatN : TEX.seatS, [[U(x0), vt], [U(x1), vt], [U(x1), vb], [U(x0), vb]]);
+          addCrowd([x0, y1, z1], [x1, y1, z1], [x1, y0, z0], [x0, y0, z0], 8);
         }
         quad([x0, 0, s * 58], [x1, 0, s * 58], [x1, 2, s * 58], [x0, 2, s * 58], "#13223f");
         quad([x0, 24.5, s * 85], [x1, 24.5, s * 85], [x1, 0, s * 85], [x0, 0, s * 85], "#0c1630");
       }
     }
-    // big screen above the north end
-    quad([-14, 26, -86], [14, 26, -86], [14, 36, -86], [-14, 36, -86], "#0b1a3a", { glow: 1, dyn: t => hexMix("#173a8a", "#f6b73c", 0.5 + 0.5 * Math.sin(t * 1.3)) });
-    // LED boards around the pitch: colour waves run along them
-    const ledPal = ["#f6b73c", "#2f6fd6", "#ffffff", "#c2405a"];
-    const led = (a, b, phase) => quad([a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], 0.95, b[1]], [a[0], 0.95, a[1]], "#f6b73c", { glow: 1, dyn: t => { const k = (Math.sin(t * 2 - phase) + 1) / 2, i = Math.floor((t * 0.5 + phase * 0.1) % ledPal.length); return hexMix(ledPal[i], ledPal[(i + 1) % ledPal.length], k); } });
-    for (let i = 0; i < 12; i++) { const z0 = -54 + i * 9, z1 = z0 + 9; led([38, z0], [38, z1], i * 0.6); if (!(z1 > -6 && z0 < 6)) led([-38, z1], [-38, z0], i * 0.6 + 3); }
-    for (let i = 0; i < 8; i++) { const x0 = -36 + i * 9, x1 = x0 + 9; led([x1, 56], [x0, 56], i * 0.7); led([x0, -56], [x1, -56], i * 0.7 + 2); }
-    // players' tunnel under the west stand
-    const TW = 2.6, TH = 3.2;
-    for (let x = -95; x < -38; x += 6) {
-      const x1 = Math.min(x + 6, -38);
-      quad([x, 0, -TW], [x1, 0, -TW], [x1, TH, -TW], [x, TH, -TW], "#18264a");
-      quad([x, 0, TW], [x1, 0, TW], [x1, TH, TW], [x, TH, TW], "#18264a");
-      quad([x, TH, -TW], [x1, TH, -TW], [x1, TH, TW], [x, TH, TW], "#0d172c");
-      quad([x, 0.01, -TW], [x1, 0.01, -TW], [x1, 0.01, TW], [x, 0.01, TW], "#243256");
-      quad([x + 2, TH - 0.02, -0.7], [x + 3.4, TH - 0.02, -0.7], [x + 3.4, TH - 0.02, 0.7], [x + 2, TH - 0.02, 0.7], "#e6f0ff", { glow: 1 });
-      quad([x + 1, 1.2, -TW + 0.02], [x + 4, 1.2, -TW + 0.02], [x + 4, 1.35, -TW + 0.02], [x + 1, 1.35, -TW + 0.02], "#f6b73c", { glow: 1 });
-      quad([x + 1, 1.2, TW - 0.02], [x + 4, 1.2, TW - 0.02], [x + 4, 1.35, TW - 0.02], [x + 1, 1.35, TW - 0.02], "#f6b73c", { glow: 1 });
+    // outside of the south stand: the club name in lights (seen in the aerial shot)
+    tquad([-40, 22, -85.3], [40, 22, -85.3], [40, 15, -85.3], [-40, 15, -85.3], "#0a1430", TEX.facade, [[0, 0], [2048, 0], [2048, 160], [0, 160]], { glow: 1, sub: [6, 1] });
+    // big screen at the north end
+    tquad([14, 36, -84.8], [-14, 36, -84.8], [-14, 26, -84.8], [14, 26, -84.8], "#0b1b45", TEX.screen, [[0, 0], [512, 0], [512, 192], [0, 192]], { glow: 1, sub: [3, 1] });
+    // LED boards: the club name scrolls round the pitch
+    const PXM = 1024 / 36;
+    const led = (a, b, s0) => quad([a[0], 0.95, a[1]], [b[0], 0.95, b[1]], [b[0], 0, b[1]], [a[0], 0, a[1]], "#14306f", { glow: 1, tex: TEX.led, dynUV: t => { const st = (s0 * PXM + t * 45) % 1024, en = st + 9 * PXM; return [[st, 0], [en, 0], [en, 48], [st, 48]]; } });
+    for (let i = 0; i < 12; i++) { const z0 = -54 + i * 9, z1 = z0 + 9; led([38, z1], [38, z0], i * 9); if (!(z1 > -6 && z0 < 6)) led([-38, z0], [-38, z1], i * 9 + 4); }
+    for (let i = 0; i < 8; i++) { const x0 = -36 + i * 9, x1 = x0 + 9; led([x0, 56], [x1, 56], i * 9 + 2); led([x1, -56], [x0, -56], i * 9 + 6); }
+    // dugouts either side of the tunnel
+    for (const sz of [-1, 1]) {
+      const z0 = sz * 7, z1 = sz * 15;
+      quad([-39.5, 0, z0], [-39.5, 0, z1], [-39.5, 2.4, z1], [-39.5, 2.4, z0], "#0f1c36");
+      quad([-39.5, 2.4, z0], [-39.5, 2.4, z1], [-36.5, 2.1, z1], [-36.5, 2.1, z0], "#9fc3ff", { a: 0.35, glow: 1 });
+      quad([-39.4, 0.45, z0], [-39.4, 0.45, z1], [-38.4, 0.45, z1], [-38.4, 0.45, z0], "#c0353f");
+      quad([-38.4, 0, z0], [-38.4, 0.45, z0], [-38.4, 0.45, z1], [-38.4, 0, z1], "#7a1d2a");
     }
-    quad([-95, 0, -6], [-95, 6, -6], [-95, 6, -TW], [-95, 0, -TW], "#1b2c55"); quad([-95, 0, TW], [-95, 6, TW], [-95, 6, 6], [-95, 0, 6], "#1b2c55"); quad([-95, TH, -TW], [-95, 6, -TW], [-95, 6, TW], [-95, TH, TW], "#1b2c55");
+    // corner flags (waving)
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const x = sx * PW, z = sz * PL;
+      quad([x - 0.05, 0, z], [x + 0.05, 0, z], [x + 0.05, 1.6, z], [x - 0.05, 1.6, z], "#ffffff");
+      quad([x, 1.6, z], [x, 1.6, z], [x, 1.2, z], [x, 1.2, z], GOLD, { dynP: t => { const w = Math.sin(t * 6 + x) * 0.15; return [[x, 1.6, z], [x + 0.55, 1.5 + w * 0.3, z + w], [x + 0.55, 1.15 + w * 0.3, z + w], [x, 1.2, z]]; } });
+    }
+    // players' tunnel under the west stand: branded walls, light strips, THIS IS BPC over the exit
+    const TW = 2.6, TH = 3.2, TX0 = -95, TX1 = -38, TL = TX1 - TX0;
+    for (let x = TX0; x < TX1; x += 6) {
+      const x1 = Math.min(x + 6, TX1), uL = v => (TX1 - v) / TL * 2048, uR = v => (v - TX0) / TL * 2048;
+      tquad([x1, TH, -TW], [x, TH, -TW], [x, 0, -TW], [x1, 0, -TW], "#0e2356", TEX.tunL, [[uL(x1), 0], [uL(x), 0], [uL(x), 116], [uL(x1), 116]], { indoor: 1, sub: [4, 1] });
+      tquad([x, TH, TW], [x1, TH, TW], [x1, 0, TW], [x, 0, TW], "#0e2356", TEX.tunR, [[uR(x), 0], [uR(x1), 0], [uR(x1), 116], [uR(x), 116]], { indoor: 1, sub: [4, 1] });
+      quad([x, TH, -TW], [x1, TH, -TW], [x1, TH, TW], [x, TH, TW], "#0a1530", { indoor: 1 });
+      quad([x, 0.01, -TW], [x1, 0.01, -TW], [x1, 0.01, TW], [x, 0.01, TW], "#1b2445", { indoor: 1 });
+      quad([x, 0.02, -0.08], [x1, 0.02, -0.08], [x1, 0.02, 0.08], [x, 0.02, 0.08], GOLD, { indoor: 1 });
+      quad([x + 2, TH - 0.02, -0.7], [x + 3.4, TH - 0.02, -0.7], [x + 3.4, TH - 0.02, 0.7], [x + 2, TH - 0.02, 0.7], "#eef4ff", { glow: 1, indoor: 1 });
+    }
+    tquad([-41, 3.15, 2.2], [-41, 3.15, -2.2], [-41, 2.45, -2.2], [-41, 2.45, 2.2], "#081638", TEX.exit, [[0, 0], [512, 0], [512, 96], [0, 96]], { indoor: 1, glow: 1, sub: [3, 1] });
+    // dressing room: x -125..-95, z -9..9, 4 m high, door to the tunnel at x = -95
+    const RX0 = -125, RX1 = -95, RZ = 9, RH = 4;
+    const LW = RX1 - RX0;
+    tquad([RX1, RH, -RZ], [RX0, RH, -RZ], [RX0, 0, -RZ], [RX1, 0, -RZ], "#2b1d12", TEX.lockN, [[0, 0], [2048, 0], [2048, 272], [0, 272]], { indoor: 1, sub: [8, 2] });
+    tquad([RX0, RH, RZ], [RX1, RH, RZ], [RX1, 0, RZ], [RX0, 0, RZ], "#2b1d12", TEX.lockS, [[0, 0], [2048, 0], [2048, 272], [0, 272]], { indoor: 1, sub: [8, 2] });
+    tquad([RX0, RH, -RZ], [RX0, RH, RZ], [RX0, 0, RZ], [RX0, 0, -RZ], "#e9e3d6", TEX.back, [[0, 0], [1024, 0], [1024, 228], [0, 228]], { indoor: 1, sub: [6, 2] });
+    // door wall (two panels and a lintel around the tunnel doorway)
+    const du = z => (RZ - z) / (2 * RZ) * 1024;
+    tquad([RX1, RH, RZ], [RX1, RH, TW], [RX1, 0, TW], [RX1, 0, RZ], "#14306f", TEX.door, [[du(RZ), 0], [du(TW), 0], [du(TW), 228], [du(RZ), 228]], { indoor: 1, sub: [3, 2] });
+    tquad([RX1, RH, -TW], [RX1, RH, -RZ], [RX1, 0, -RZ], [RX1, 0, -TW], "#14306f", TEX.door, [[du(-TW), 0], [du(-RZ), 0], [du(-RZ), 228], [du(-TW), 228]], { indoor: 1, sub: [3, 2] });
+    tquad([RX1, RH, TW], [RX1, RH, -TW], [RX1, TH, -TW], [RX1, TH, TW], "#14306f", TEX.door, [[du(TW), 0], [du(-TW), 0], [du(-TW), 228 * (RH - TH) / RH], [du(TW), 228 * (RH - TH) / RH]], { indoor: 1 });
+    tquad([RX0, 0.01, -RZ], [RX1, 0.01, -RZ], [RX1, 0.01, RZ], [RX0, 0.01, RZ], "#0e2356", TEX.floor, [[0, 0], [1024, 0], [1024, 614], [0, 614]], { indoor: 1, sub: [6, 4] });
+    quad([RX0, RH, -RZ], [RX1, RH, -RZ], [RX1, RH, RZ], [RX0, RH, RZ], "#d9d4c8", { indoor: 1 });
+    for (let x = RX0 + 3; x < RX1 - 2; x += 6) for (const z of [-4.5, 4.5]) quad([x, RH - 0.02, z - 1.2], [x + 3, RH - 0.02, z - 1.2], [x + 3, RH - 0.02, z + 1.2], [x, RH - 0.02, z + 1.2], "#fffaf0", { glow: 1, indoor: 1 });
+    for (const s of [-1, 1]) { // benches
+      const zf = s * (RZ - 0.7);
+      quad([RX0 + 1, 0.46, s * RZ], [RX1 - 1, 0.46, s * RZ], [RX1 - 1, 0.46, zf], [RX0 + 1, 0.46, zf], "#a8763f", { indoor: 1 });
+      quad([RX0 + 1, 0.46, zf], [RX1 - 1, 0.46, zf], [RX1 - 1, 0, zf], [RX0 + 1, 0, zf], "#6b4426", { indoor: 1 });
+    }
     // floodlight towers
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       const x = sx * 58, z = sz * 76;
@@ -212,63 +411,78 @@
       quad([x - 5, 50, z], [x + 5, 50, z], [x + 5, 56, z], [x - 5, 56, z], "#fff6d6", { glow: 1 });
       LIGHTS.push([x, 53, z]);
     }
-    return { ground, turf, world, crowd, LIGHTS };
+    return { ground, turf, world, crowd, LIGHTS, TW, TH, RX0, RX1 };
   })();
 
   // grain, haze and lens vignette: the "live TV" finish
   const GRAIN = (() => { const out = []; for (let k = 0; k < 4; k++) { const c = document.createElement("canvas"); c.width = c.height = 160; const x = c.getContext("2d"), im = x.createImageData(160, 160); for (let i = 0; i < im.data.length; i += 4) { const v = Math.random() * 255; im.data[i] = im.data[i + 1] = im.data[i + 2] = v; im.data[i + 3] = 22; } x.putImageData(im, 0, 0); out.push(c); } return out; })();
-  function finish(ctx, W, H, t, strength) {
-    // drifting haze
+  function finish(ctx, W, H, t, strength, warm) {
     ctx.save(); ctx.globalCompositeOperation = "lighter";
     for (let i = 0; i < 3; i++) {
       const cx = W * (0.5 + 0.35 * Math.sin(t * 0.07 + i * 2.1)), cy = H * (0.45 + 0.2 * Math.cos(t * 0.05 + i)), r = Math.max(W, H) * 0.55;
-      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, "rgba(140,170,230,0.05)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, warm ? "rgba(255,220,170,0.05)" : "rgba(140,170,230,0.05)"); g.addColorStop(1, "rgba(0,0,0,0)");
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
     }
     ctx.restore();
-    // film grain
     if (!RM) { const pat = ctx.createPattern(GRAIN[Math.floor(t * 24) % 4], "repeat"); ctx.save(); ctx.globalAlpha = strength; ctx.globalCompositeOperation = "overlay"; ctx.translate((t * 977) % 160, (t * 613) % 160); ctx.fillStyle = pat; ctx.fillRect(-160, -160, W + 320, H + 320); ctx.restore(); }
-    // vignette
     const v = ctx.createRadialGradient(W / 2, H * 0.5, Math.max(W, H) * 0.32, W / 2, H * 0.5, Math.max(W, H) * 0.85);
     v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(2,5,15,0.5)"); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
   }
-  // draws the whole stadium; crowd does a Mexican wave and flashes cameras
+  // Is the camera inside the dressing room or tunnel? Then everything outdoors is only drawn
+  // through the tunnel mouth (a screen rectangle), which keeps phones fast.
+  function indoorView(cam) {
+    const p = cam.pos; if (!(p[0] < -38.5 && p[1] < 3.6 && Math.abs(p[2]) < 9.5 && p[0] > -126)) return null;
+    const pts = [[-38, 0, -STAD.TW], [-38, 0, STAD.TW], [-38, STAD.TH, STAD.TW], [-38, STAD.TH, -STAD.TW]].map(v => toCam(cam, v));
+    if (pts.some(q => q[2] < NEAR)) return { box: [0, 0, 0, 0], poly: null };
+    const s = pts.map(q => proj(cam, q));
+    return { box: [Math.min(...s.map(q => q[0])), Math.min(...s.map(q => q[1])), Math.max(...s.map(q => q[0])), Math.max(...s.map(q => q[1]))], poly: s };
+  }
+  // draws the whole stadium; the crowd does a Mexican wave and flashes cameras
   function drawStadium(ctx, cam, W, H, t, opt) {
     opt = opt || {};
     const fog = opt.fog || { c: "#0a1838", near: 120, far: 520, max: 0.75 };
-    drawPolys(ctx, cam, STAD.ground, fog);
-    drawPolys(ctx, cam, STAD.turf, fog);
-    // floodlit pools on the grass + mowing sheen
-    STAD.LIGHTS.forEach(L => glow(ctx, cam, [L[0] * 0.45, 0, L[2] * 0.45], 24, "rgba(255,250,225,.9)", 0.04, 0.5));
-    if (opt.tint) { const pts = [[-PW - 4, 0, -PL - 3], [PW + 4, 0, -PL - 3], [PW + 4, 0, PL + 3], [-PW - 4, 0, PL + 3]]; drawPolys(ctx, cam, [{ p: pts, c: "#0b2a22", a: opt.tint }]); }
-    pitchLines(ctx, cam, opt.lineColor || "rgba(255,255,255,.82)", small() ? 1.3 : 1.8);
-    drawPolys(ctx, cam, STAD.world, fog);
-    const flashRate = opt.flash || 0.004;
-    for (let i = 0; i < STAD.crowd.length; i++) {
-      const c = STAD.crowd[i], ang = Math.atan2(c.p[2], c.p[0]);
-      const wave = Math.max(0, Math.sin(ang * 1 - t * 1.6)) ** 6 * 1.6 + Math.sin(t * 4 + c.ph) * 0.12;
-      const q = toCam(cam, [c.p[0], c.p[1] + wave, c.p[2]]); if (q[2] < NEAR) continue;
-      const s = proj(cam, q), r = clamp(0.5 * cam.focal / q[2], 0.7, 6);
-      const fl = Math.random() < flashRate;
-      ctx.fillStyle = fl ? "#ffffff" : c.c;
-      ctx.fillRect(s[0] - r / 2, s[1] - r / 2, r, r * 1.4);
-      if (fl && i % 3 === 0) glow(ctx, cam, c.p, 1.2, "rgba(255,255,255,1)", 0.55);
-    }
-    if (opt.afterCrowd) opt.afterCrowd();
-    // floodlights: beams, glow, flicker
-    STAD.LIGHTS.forEach((L, i) => {
-      const a = toCam(cam, L), b1 = toCam(cam, [L[0] * 0.15, 0, L[2] * 0.3]);
-      if (a[2] > NEAR && b1[2] > NEAR) {
-        const sa = proj(cam, a), sb = proj(cam, b1), wdt = 34 * cam.focal / b1[2];
-        const gr = ctx.createLinearGradient(sa[0], sa[1], sb[0], sb[1]); gr.addColorStop(0, "rgba(255,246,214,.26)"); gr.addColorStop(1, "rgba(255,246,214,0)");
-        ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = gr;
-        ctx.beginPath(); ctx.moveTo(sa[0], sa[1]); ctx.lineTo(sb[0] - wdt, sb[1]); ctx.lineTo(sb[0] + wdt, sb[1]); ctx.closePath(); ctx.fill(); ctx.restore();
-      }
-      glow(ctx, cam, L, 18, "rgba(255,248,220,1)", 0.85 + 0.12 * Math.sin(t * 9 + i * 1.7));
-      glow(ctx, cam, L, 60, "rgba(160,190,255,.6)", 0.25);
+    const inside = indoorView(cam), cull = inside ? inside.box : null;
+    const outdoor = fn => { if (!inside) return fn(); if (!inside.poly) return; ctx.save(); ctx.beginPath(); inside.poly.forEach((q, i) => i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1])); ctx.closePath(); ctx.clip(); fn(); ctx.restore(); };
+    outdoor(() => {
+      drawPolys(ctx, cam, STAD.ground, fog);
+      drawPolys(ctx, cam, STAD.turf, fog);
+      STAD.LIGHTS.forEach(L => glow(ctx, cam, [L[0] * 0.45, 0, L[2] * 0.45], 24, "rgba(255,250,225,.9)", 0.04, 0.5));
+      if (opt.tint) { const pts = [[-PW - 4, 0, -PL - 3], [PW + 4, 0, -PL - 3], [PW + 4, 0, PL + 3], [-PW - 4, 0, PL + 3]]; drawPolys(ctx, cam, [{ p: pts, c: "#0b2a22", a: opt.tint }]); }
+      pitchLines(ctx, cam, opt.lineColor || "rgba(255,255,255,.82)", small() ? 1.3 : 1.8);
     });
-    // dust floating in the light
-    if (!RM) for (let i = 0; i < 40; i++) { const x = Math.sin(i * 12.9 + t * 0.2) * 40, z = Math.cos(i * 7.3 + t * 0.15) * 55, y = 4 + ((i * 3.7 + t * 0.6) % 22); const q = toCam(cam, [x, y, z]); if (q[2] < NEAR) continue; const s = proj(cam, q); ctx.fillStyle = "rgba(255,250,230,.35)"; ctx.fillRect(s[0], s[1], 1.5, 1.5); }
+    drawPolys(ctx, cam, STAD.world, fog, cull);
+    outdoor(() => {
+      const flashRate = opt.flash || 0.004;
+      for (let i = 0; i < STAD.crowd.length; i++) {
+        const c = STAD.crowd[i], ang = Math.atan2(c.p[2], c.p[0]);
+        const wave = Math.max(0, Math.sin(ang - t * 1.6)) ** 6 * 1.6 + Math.sin(t * 4 + c.ph) * 0.12;
+        const q = toCam(cam, [c.p[0], c.p[1] + wave, c.p[2]]); if (q[2] < NEAR) continue;
+        const s = proj(cam, q), r = clamp(0.5 * cam.focal / q[2], 0.7, 6);
+        const fl = Math.random() < flashRate;
+        ctx.fillStyle = fl ? "#ffffff" : c.c;
+        ctx.fillRect(s[0] - r / 2, s[1] - r / 2, r, r * 1.4);
+        if (fl && i % 3 === 0) glow(ctx, cam, c.p, 1.2, "rgba(255,255,255,1)", 0.55);
+      }
+      if (opt.afterCrowd) opt.afterCrowd();
+      STAD.LIGHTS.forEach((L, i) => {
+        const a = toCam(cam, L), b1 = toCam(cam, [L[0] * 0.15, 0, L[2] * 0.3]);
+        if (a[2] > NEAR && b1[2] > NEAR) {
+          const sa = proj(cam, a), sb = proj(cam, b1), wdt = 34 * cam.focal / b1[2];
+          const gr = ctx.createLinearGradient(sa[0], sa[1], sb[0], sb[1]); gr.addColorStop(0, "rgba(255,246,214,.26)"); gr.addColorStop(1, "rgba(255,246,214,0)");
+          ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = gr;
+          ctx.beginPath(); ctx.moveTo(sa[0], sa[1]); ctx.lineTo(sb[0] - wdt, sb[1]); ctx.lineTo(sb[0] + wdt, sb[1]); ctx.closePath(); ctx.fill(); ctx.restore();
+        }
+        glow(ctx, cam, L, 18, "rgba(255,248,220,1)", 0.85 + 0.12 * Math.sin(t * 9 + i * 1.7));
+        glow(ctx, cam, L, 60, "rgba(160,190,255,.6)", 0.25);
+      });
+      if (!RM) for (let i = 0; i < 40; i++) { const x = Math.sin(i * 12.9 + t * 0.2) * 40, z = Math.cos(i * 7.3 + t * 0.15) * 55, y = 4 + ((i * 3.7 + t * 0.6) % 22); const q = toCam(cam, [x, y, z]); if (q[2] < NEAR) continue; const s = proj(cam, q); ctx.fillStyle = "rgba(255,250,230,.35)"; ctx.fillRect(s[0], s[1], 1.5, 1.5); }
+    });
+    if (inside && inside.poly) { // daylight pouring in through the tunnel mouth
+      const c = inside.poly.reduce((a, q) => [a[0] + q[0] / 4, a[1] + q[1] / 4], [0, 0]), r = Math.max(30, Math.abs(inside.box[2] - inside.box[0]) * 1.4);
+      const g = ctx.createRadialGradient(c[0], c[1], 0, c[0], c[1], r); g.addColorStop(0, "rgba(235,248,255,.55)"); g.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.save(); ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = g; ctx.fillRect(c[0] - r, c[1] - r, r * 2, r * 2); ctx.restore();
+    }
+    return !!inside;
   }
   function goal(ctx, cam, zLine, dir, bulge, hit) {
     const depth = 2.2, w = 3.66, h = 2.44, zb = zLine + dir * depth;
@@ -494,51 +708,59 @@
     if (RM) s.set(1);
   })();
 
-  /* ================= D. Stadium fly-through ================= */
+  /* ================= D. Matchday walkout: dressing room → tunnel → arena ================= */
   (function stadium() {
     const sec = $("stadium"), cv = $("cvD");
-    const P = D.players, mostGoals = P.slice().sort((a, b) => b.gf - a.gf)[0], mostMp = P.slice().sort((a, b) => b.mp - a.mp)[0], bestGd = P.slice().sort((a, b) => b.gd - a.gd)[0];
-    $("fd1").innerHTML = '<small>01 · THE CLUB</small><h3>' + esc(D.month) + ' in numbers</h3><p>' + P.length + ' players took the pitch this month.</p><ol>'
-      + '<li>Most goals<b>' + esc(mostGoals.name) + ' · ' + mostGoals.gf + '</b></li><li>Most matches<b>' + esc(mostMp.name) + ' · ' + mostMp.mp + '</b></li><li>Best goal difference<b>' + esc(bestGd.name) + ' · +' + bestGd.gd + '</b></li></ol>';
-    $("fd2").innerHTML = '<small>02 · THE RACE</small><h3>' + esc(P[0].name) + ' takes the month</h3><p>' + P[0].pts + ' points from ' + P[0].mp + ' matches, ' + (P[0].pts - P[1].pts) + ' clear at the top.</p><ol>'
+    const P = D.players, T = D.teams, mostGoals = P.slice().sort((a, b) => b.gf - a.gf)[0];
+    $("fd1").innerHTML = '<small>01 · DRESSING ROOM</small><h3>' + esc(D.month) + ': the shirts on the pegs</h3><p>The top 14 of the month have their names over a locker. ' + esc(first(P[0].name)) + ' gets the number 1 peg.</p><ol>'
       + P.slice(0, 3).map(p => '<li>' + p.rank + '. ' + esc(p.name) + '<b>' + p.pts + ' pts</b></li>').join("") + '</ol>';
-    const T = D.teams;
-    $("fd3").innerHTML = '<small>03 · BPC TRIO</small><h3>' + esc(T[0].name) + ' lead the way</h3><p>After ' + T[0].p + ' rounds of the round robin.</p><ol>'
+    $("fd2").innerHTML = '<small>02 · THE TUNNEL</small><h3>' + P.length + ' players walked out</h3><p>' + esc(P[0].name) + ' led the line, ' + (P[0].pts - P[1].pts) + ' points clear at the top.</p><ol>'
+      + '<li>Most goals<b>' + esc(mostGoals.name) + ' · ' + mostGoals.gf + '</b></li><li>Matches played<b>' + P.reduce((a, p) => a + p.mp, 0) / 2 + '</b></li></ol>';
+    $("fd3").innerHTML = '<small>03 · THE ARENA</small><h3>' + esc(T[0].name) + ' top the BPC Trio</h3><p>After ' + T[0].p + ' rounds of the round robin.</p><ol>'
       + T.slice(0, 3).map(t => '<li>' + t.pos + '. ' + esc(t.name) + '<b>' + t.pts + ' pts</b></li>').join("") + '</ol>';
     const chapters = [...sec.querySelectorAll(".fd-ch")], num = $("fdNum");
     const stars = Array.from({ length: 160 }, () => [Math.random(), Math.random() * 0.6, Math.random() * 1.4 + 0.3, Math.random() * 6]);
     const KEYS = [
-      { t: 0, pos: [0, 200, -310], tgt: [0, 0, 0] },
-      { t: 0.18, pos: [-150, 95, -170], tgt: [0, 5, 0] },
-      { t: 0.36, pos: [-140, 9, -2], tgt: [-70, 3, 0] },
-      { t: 0.5, pos: [-82, 1.8, 0], tgt: [-30, 1.8, 0] },
-      { t: 0.62, pos: [-40, 1.8, 0], tgt: [0, 2.2, 0] },
-      { t: 0.76, pos: [-22, 7, -30], tgt: [0, 0, 8] },
-      { t: 0.9, pos: [12, 30, -74], tgt: [0, 0, 0] },
-      { t: 1, pos: [66, 48, -86], tgt: [0, 0, 0] }
+      { t: 0, pos: [-121, 1.65, 0], tgt: [-113, 1.5, -9] },
+      { t: 0.1, pos: [-114, 1.65, 1], tgt: [-106, 1.5, -9] },
+      { t: 0.2, pos: [-108, 1.65, -1], tgt: [-104, 1.4, 9] },
+      { t: 0.29, pos: [-103, 1.7, 0], tgt: [-95, 1.6, 0] },
+      { t: 0.38, pos: [-90, 1.75, 0], tgt: [-60, 1.8, 0] },
+      { t: 0.48, pos: [-62, 1.75, 0], tgt: [-36, 1.9, 0] },
+      { t: 0.55, pos: [-45, 1.75, 0], tgt: [0, 2.5, 0] },
+      { t: 0.62, pos: [-29, 2.3, 0], tgt: [0, 4, 6] },
+      { t: 0.75, pos: [-12, 12, -30], tgt: [0, 0, 8] },
+      { t: 0.88, pos: [40, 50, -125], tgt: [0, 0, 0] },
+      { t: 1, pos: [0, 150, -250], tgt: [0, 0, 0] }
     ];
     function render(p, t) {
       const { ctx, W, H } = fitCanvas(cv);
       const C = camAt(KEYS, p);
-      // slow orbit drift so the shot is never frozen
-      const ang = RM ? 0 : Math.sin(t * 0.12) * 0.035, cs = Math.cos(ang), sn = Math.sin(ang);
-      const rel = sub(C.pos, C.tgt), pos = [C.tgt[0] + rel[0] * cs - rel[2] * sn, C.pos[1] + (RM ? 0 : Math.sin(t * 0.5) * 0.25), C.tgt[2] + rel[0] * sn + rel[2] * cs];
-      const inTunnel = p > 0.4 && p < 0.6;
-      const cam = camera(inTunnel ? C.pos : pos, C.tgt, small() ? 66 : 56, W, H);
+      const indoors = p < 0.6;
+      // walking: a gentle head bob indoors; outside, a slow drift so the shot is never frozen
+      const bob = RM ? 0 : (indoors ? Math.sin(t * 3.2) * 0.025 : Math.sin(t * 0.5) * 0.25);
+      let pos = [C.pos[0], C.pos[1] + bob, C.pos[2]];
+      if (!indoors && !RM) { const ang = Math.sin(t * 0.12) * 0.03, cs = Math.cos(ang), sn = Math.sin(ang), rel = sub(pos, C.tgt); pos = [C.tgt[0] + rel[0] * cs - rel[2] * sn, pos[1], C.tgt[2] + rel[0] * sn + rel[2] * cs]; }
+      const cam = camera(pos, C.tgt, small() ? 70 : 60, W, H);
       const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, "#02040c"); g.addColorStop(0.6, "#0a1838"); g.addColorStop(1, "#1a3470");
       ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = "#fff";
-      for (const s of stars) { ctx.globalAlpha = 0.3 + 0.45 * (0.5 + 0.5 * Math.sin(t * 1.5 + s[3])); ctx.fillRect(s[0] * W, s[1] * H, s[2], s[2]); }
-      ctx.globalAlpha = 1;
-      glow(ctx, cam, [0, 15, 0], 140, "rgba(120,170,255,.6)", 0.55);
-      drawStadium(ctx, cam, W, H, t, { flash: 0.006 });
-      if (p > 0.38 && p < 0.66) glow(ctx, cam, [-38, 1.8, 0], 6, "rgba(235,248,255,1)", smooth(0.38, 0.5, p) * (1 - smooth(0.6, 0.66, p)));
-      finish(ctx, W, H, t, 0.55);
+      if (!indoors) {
+        ctx.fillStyle = "#fff";
+        for (const s of stars) { ctx.globalAlpha = 0.3 + 0.45 * (0.5 + 0.5 * Math.sin(t * 1.5 + s[3])); ctx.fillRect(s[0] * W, s[1] * H, s[2], s[2]); }
+        ctx.globalAlpha = 1;
+        glow(ctx, cam, [0, 15, 0], 140, "rgba(120,170,255,.6)", 0.55 * clamp(pos[1] / 25, 0.25, 1));
+      }
+      const inside = drawStadium(ctx, cam, W, H, t, { flash: 0.006 });
+      if (inside) { // warm room light falling off towards the edges
+        const v = ctx.createRadialGradient(W / 2, H * 0.3, 0, W / 2, H * 0.5, Math.max(W, H) * 0.8);
+        v.addColorStop(0, "rgba(255,236,200,0.08)"); v.addColorStop(1, "rgba(0,0,0,0.35)"); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+      }
+      finish(ctx, W, H, t, 0.55, inside);
       let n = 1;
       chapters.forEach((ch, i) => { const on = RM ? true : p >= +ch.dataset.from && p < +ch.dataset.to; ch.classList.toggle("on", on); if (p >= +ch.dataset.from) n = i + 1; });
       num.textContent = "0" + n;
     }
-    const s = scene(sec, render);
+    const s = scene(sec, render, 0.07);
     if (RM) s.set(0.86);
   })();
 })();
