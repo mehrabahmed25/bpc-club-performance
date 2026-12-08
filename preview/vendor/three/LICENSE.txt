@@ -1,0 +1,6 @@
+/**
+ * @license
+ * Copyright 2010-2026 Three.js Authors
+ * SPDX-License-Identifier: MIT
+ */
+Three.js r188 (MIT), comments stripped

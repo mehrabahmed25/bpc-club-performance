@@ -125,3 +125,8 @@ h2{font-family:var(--display)}
 }
 
 @media(prefers-reduced-motion:reduce){.pk-hang,.pk-p.sel .pk-hang{animation:none}}
+
+/* 3D walkout: lens vignette over the WebGL canvas */
+.d3-lens{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,transparent 55%,rgba(2,5,15,.55));opacity:0;transition:opacity .4s}
+#stadium.is-3d .d3-lens{opacity:1}
+#stadium.is-3d #cvD{visibility:hidden}

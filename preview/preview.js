@@ -212,6 +212,7 @@
     buildInto();
     // polygons hold the first canvases, so later rebuilds (crest/fonts loaded) paint into them
     for (const k in old) { const o = old[k], n = TEX[k], x = o.getContext("2d"); x.clearRect(0, 0, o.width, o.height); x.drawImage(n, 0, 0); TEX[k] = o; }
+    window.dispatchEvent(new Event("bpc-tex"));
   }
   function buildInto() {
     TEX.seatE = seats(2048, 360, "BRAHMANBARIA PES CLUB");
@@ -301,6 +302,7 @@
     Object.values(TEX).forEach(t => t.ready = true);
   }
   buildTextures();
+  window.BPC_TEX = TEX;
   crestImg.onload = () => { crestOk = true; buildTextures(); };
   crestImg.src = "../icons/icon-192.png";
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => buildTextures());
@@ -733,7 +735,14 @@
       { t: 0.88, pos: [40, 50, -125], tgt: [0, 0, 0] },
       { t: 1, pos: [0, 150, -250], tgt: [0, 0, 0] }
     ];
+    function chaptersAt(p) {
+      let n = 1;
+      chapters.forEach((ch, i) => { const on = RM ? true : p >= +ch.dataset.from && p < +ch.dataset.to; ch.classList.toggle("on", on); if (p >= +ch.dataset.from) n = i + 1; });
+      num.textContent = "0" + n;
+    }
     function render(p, t) {
+      // the WebGL walkout (walk3d.js) takes over when the browser supports it
+      if (window.BPC3D && window.BPC3D.ok) { window.BPC3D.render(p, t); chaptersAt(p); return; }
       const { ctx, W, H } = fitCanvas(cv);
       const C = camAt(KEYS, p);
       const indoors = p < 0.6;
@@ -756,11 +765,10 @@
         v.addColorStop(0, "rgba(255,236,200,0.08)"); v.addColorStop(1, "rgba(0,0,0,0.35)"); ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
       }
       finish(ctx, W, H, t, 0.55, inside);
-      let n = 1;
-      chapters.forEach((ch, i) => { const on = RM ? true : p >= +ch.dataset.from && p < +ch.dataset.to; ch.classList.toggle("on", on); if (p >= +ch.dataset.from) n = i + 1; });
-      num.textContent = "0" + n;
+      chaptersAt(p);
     }
     const s = scene(sec, render, 0.07);
+    window.BPC_D = s;
     if (RM) s.set(0.86);
   })();
 })();

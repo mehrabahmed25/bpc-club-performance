@@ -55,6 +55,8 @@
 <section class="sx sx-long" id="stadium" aria-label="Matchday walkout: dressing room, tunnel and arena">
   <div class="sx-stick">
     <canvas class="sx-cv" id="cvD" aria-hidden="true"></canvas>
+    <canvas class="sx-cv" id="cvD3" aria-hidden="true" hidden></canvas>
+    <div class="d3-lens" aria-hidden="true"></div>
     <div class="fd-count" aria-hidden="true"><b id="fdNum">01</b><span>/ 03</span></div>
     <article class="fd-ch" data-from="0.04" data-to="0.27" id="fd1"></article>
     <article class="fd-ch" data-from="0.33" data-to="0.56" id="fd2"></article>
@@ -65,5 +67,7 @@
 <footer class="pv-foot">Preview only. Once approved, these move onto the live Home page and use live data.</footer>
 <script src="data.js"></script>
 <script src="preview.js"></script>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/jsm/"}}</script>
+<script type="module" src="walk3d.js"></script>
 </body>
 </html>
