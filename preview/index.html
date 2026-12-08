@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>BPC preview: matchday journey, pick your player, stadium fly-through</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="preview.css">
+</head>
+<body>
+<header class="pv-top">
+  <a class="pv-brand" href="../"><img src="../icons/icon-192.png" alt=""><span>Brahmanbaria Pes Club</span></a>
+  <span class="pv-tag">Preview · November data</span>
+</header>
+
+<!-- A. Matchday journey -->
+<section class="sx" id="journey" aria-label="Matchday journey: the latest result, then the top five">
+  <div class="sx-stick">
+    <canvas class="sx-cv" id="cvA" aria-hidden="true"></canvas>
+    <div class="aj-intro" id="ajIntro"><span>Match</span><span>day</span></div>
+    <p class="aj-hint" id="ajHint">Scroll to kick off</p>
+    <div class="aj-goal" id="ajGoal" aria-hidden="true">GOAL</div>
+    <div class="aj-board" id="ajBoard">
+      <small>Latest result · <span id="ajDate"></span></small>
+      <div class="aj-score"><b id="ajA"></b><span class="aj-d" id="ajGa">0</span><i>–</i><span class="aj-d" id="ajGb">0</span><b id="ajB"></b></div>
+    </div>
+    <div class="aj-table" id="ajTable">
+      <h2>Top five · <span id="ajMonth"></span></h2>
+      <ol id="ajRows"></ol>
+    </div>
+  </div>
+</section>
+
+<!-- C. Pick your player -->
+<section class="pk" id="pick" aria-labelledby="pkTitle">
+  <div class="pk-head">
+    <h2 id="pkTitle">Pick your player</h2>
+    <div class="pk-tabs" role="tablist" aria-label="Lineup">
+      <button role="tab" id="tabTotm" aria-selected="true" aria-controls="pkStage">Team of the Month</button>
+      <button role="tab" id="tabTrio" aria-selected="false" aria-controls="pkStage">BPC Trio teams</button>
+    </div>
+  </div>
+  <div class="pk-teams" id="pkTeams" hidden></div>
+  <div class="pk-wrap">
+    <div class="pk-stage" id="pkStage" role="tabpanel"></div>
+    <aside class="pk-panel" id="pkPanel" aria-live="polite"></aside>
+  </div>
+  <p class="pk-note">Tap a player to bring them forward. Tap again, or press Escape, to go back to the lineup.</p>
+</section>
+
+<!-- D. Stadium fly-through -->
+<section class="sx sx-long" id="stadium" aria-label="Stadium fly-through: the month in three chapters">
+  <div class="sx-stick">
+    <canvas class="sx-cv" id="cvD" aria-hidden="true"></canvas>
+    <div class="fd-count" aria-hidden="true"><b id="fdNum">01</b><span>/ 03</span></div>
+    <article class="fd-ch" data-from="0.08" data-to="0.36" id="fd1"></article>
+    <article class="fd-ch" data-from="0.42" data-to="0.70" id="fd2"></article>
+    <article class="fd-ch" data-from="0.76" data-to="1.01" id="fd3"></article>
+  </div>
+</section>
+
+<footer class="pv-foot">Preview only. Once approved, these move onto the live Home page and use live data.</footer>
+<script src="data.js"></script>
+<script src="preview.js"></script>
+</body>
+</html>
