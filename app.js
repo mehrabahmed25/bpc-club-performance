@@ -7,7 +7,7 @@
   // Temporary notice while Supabase is restricted (quota refills on 10 Dec 2026). It shows only
   // when Supabase actually refuses requests, so it disappears by itself once service is back.
   (function pauseCheck(){
-    const until=Date.parse("2026-12-11T00:00:00+06:00");
+    const until=Date.parse("2026-12-20T00:00:00+06:00");
     if(!configReady||Date.now()>until)return;
     const show=on=>{const el=$("pauseNotice");if(el)el.classList.toggle("hidden",!on);document.documentElement.classList.toggle("bpc-paused",on);};
     const probe=()=>fetch(cfg.SUPABASE_URL.replace(/\/$/,"")+"/rest/v1/site_content?select=key&limit=1",{headers:{apikey:cfg.SUPABASE_ANON_KEY},cache:"no-store"})
