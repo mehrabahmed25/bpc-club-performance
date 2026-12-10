@@ -27,7 +27,9 @@
 <script>try{(function(){var t=JSON.parse(localStorage.getItem("bpc_theme")||"null"),n=Date.now(),pv=localStorage.getItem("bpc_theme_preview"),k=pv||(t&&t.name&&n>=Date.parse(t.start)&&(!t.end||n<Date.parse(t.end))?t.name:"");if(k){document.documentElement.classList.add("th-on","theme-"+k);}})();}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&display=swap">
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/":"./vendor/three/jsm/"}}</script>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="preview/home.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
 </head>
@@ -140,6 +142,55 @@
     </div>
     <section id="homeMatchday" class="md hidden" aria-label="Matchday"></section>
     <div id="homeTicker" class="home-ticker hidden" aria-label="Recent results"></div>
+    <section id="homeExp" class="home-exp hidden" aria-label="Matchday experience">
+    <!-- A. Matchday journey -->
+    <section class="sx" id="journey" aria-label="Matchday journey: the latest result, then the top five">
+      <div class="sx-stick">
+        <canvas class="sx-cv" id="cvA" aria-hidden="true"></canvas>
+        <div class="aj-intro" id="ajIntro"><span>Match</span><span>day</span></div>
+        <p class="aj-hint" id="ajHint">Scroll to kick off</p>
+        <div class="aj-goal" id="ajGoal" aria-hidden="true">GOAL</div>
+        <div class="aj-board" id="ajBoard">
+          <small>Latest result · <span id="ajDate"></span></small>
+          <div class="aj-score"><b id="ajA"></b><span class="aj-d" id="ajGa">0</span><i>–</i><span class="aj-d" id="ajGb">0</span><b id="ajB"></b></div>
+        </div>
+        <div class="aj-table" id="ajTable">
+          <h2>Top five · <span id="ajMonth"></span></h2>
+          <ol id="ajRows"></ol>
+        </div>
+      </div>
+    </section>
+    
+    <!-- C. Pick your player -->
+    <section class="pk" id="pick" aria-labelledby="pkTitle">
+      <div class="pk-head">
+        <h2 id="pkTitle">Pick your player</h2>
+        <div class="pk-tabs" role="tablist" aria-label="Lineup">
+          <button role="tab" id="tabTotm" aria-selected="true" aria-controls="pkStage">Team of the Month</button>
+          <button role="tab" id="tabTrio" aria-selected="false" aria-controls="pkStage">BPC Trio teams</button>
+        </div>
+      </div>
+      <div class="pk-teams" id="pkTeams" hidden></div>
+      <div class="pk-wrap">
+        <div class="pk-stage" id="pkStage" role="tabpanel"></div>
+        <aside class="pk-panel" id="pkPanel" aria-live="polite"></aside>
+      </div>
+      <p class="pk-note">Tap a player to bring them forward. Tap again, or press Escape, to go back to the lineup.</p>
+    </section>
+    
+    <!-- D. Matchday walkout -->
+    <section class="sx sx-long" id="stadium" aria-label="Matchday walkout: dressing room, tunnel and arena">
+      <div class="sx-stick">
+        <canvas class="sx-cv" id="cvD" aria-hidden="true"></canvas>
+        <canvas class="sx-cv" id="cvD3" aria-hidden="true" hidden></canvas>
+        <div class="d3-lens" aria-hidden="true"></div>
+        <div class="fd-count" aria-hidden="true"><b id="fdNum">01</b><span>/ 03</span></div>
+        <article class="fd-ch" data-from="0.04" data-to="0.27" id="fd1"></article>
+        <article class="fd-ch" data-from="0.33" data-to="0.56" id="fd2"></article>
+        <article class="fd-ch" data-from="0.7" data-to="1.01" id="fd3"></article>
+      </div>
+    </section>
+    </section>
     <section id="uclPosterSection" class="poster-section hidden" aria-label="Club announcements">
     <div class="poster-heading"><div><p class="eyebrow">CLUB ANNOUNCEMENT</p><h2 id="posterTitle">Club announcement</h2></div><span class="poster-badge">Featured</span></div>
     <img id="posterImage" class="poster-image" alt="Club announcement">

@@ -2,7 +2,7 @@
 // from the network first, so a new deploy always shows up; the cache is only the fallback.
 // Supabase Storage images (posters, avatars, logo) are kept in a device cache so repeat
 // visits do not download them again; other cross-origin requests are never cached.
-const CACHE="bpc-shell-v39";
+const CACHE="bpc-shell-v40";
 const MEDIA="bpc-media-v1",MEDIA_MAX=80;
 const SHELL=["./","index.html","style.css","app.js","config.js","manifest.webmanifest","icons/icon-192.png"];
 self.addEventListener("install",e=>{

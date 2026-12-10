@@ -121,7 +121,7 @@
     $("nav").classList.remove("open");
     if(name!=="home")clipsPause();
     document.body.dataset.view=name;
-    if(name==="home"){applySky();setTimeout(parallax,0);maybeAutoPotm();loadHomeClips();loadHomeMatchday();loadPublicPoster();loadHomeTicker();loadHomeAuction();loadHomeTeam();loadHomeHouses();loadHomeStories();}
+    if(name==="home"){applySky();setTimeout(parallax,0);maybeAutoPotm();loadHomeClips();loadHomeMatchday();loadPublicPoster();loadHomeTicker();loadHomeAuction();loadHomeExp();loadHomeTeam();loadHomeHouses();loadHomeStories();}
     else { $("uclPosterSection").classList.add("hidden"); if(posterTimer){clearInterval(posterTimer);posterTimer=null;} }
     if(name==="leaderboard")loadLeaderboard();
     if(name==="h2h")loadH2hPage();
@@ -2868,7 +2868,7 @@ $("playersBody").innerHTML = shown.map(p =>
   setTimeout(loadHomeAuction,0);
   setTimeout(loadHomeTicker,0);
   setTimeout(loadHomeHouses,0);
-  setTimeout(loadHomeTeam,0);
+  setTimeout(()=>{loadHomeExp();loadHomeTeam();},0);
   function legendCard(kind,scope,rows,monthLabel){
     const isG=kind==="goals";
     const key=isG?"goals_for":"clean_sheets";
@@ -3023,8 +3023,60 @@ $("playersBody").innerHTML = shown.map(p =>
       +circ(50,50,13,0,360)+circ(50,17,8,35,145)+circ(50,83,8,215,325)+'</g>'
       +'<circle cx="'+tmProj(50,50)[0]+'" cy="'+tmProj(50,50)[1]+'" r="5" fill="#fff" fill-opacity=".7"/></svg>';
   }
+
+  /* Matchday experience on Home: scroll journey, pick-your-player lineup and the 3D walkout.
+     The scenes are drawn in code from /preview (no images or video), fed with live numbers. */
+  let expState=null;
+  async function loadHomeExp(){
+    const box=$("homeExp");if(!box||!client||expState)return;
+    expState="loading";
+    try{
+      const prevMonth=(()=>{const d=new Date(monthNow+"-15T12:00:00");d.setMonth(d.getMonth()-1);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");})();
+      const lbFor=m=>client.rpc("get_leaderboard",{p_month:monthDate(m)}).then(r=>(r.data||[]).filter(x=>Number(x.matches_played)>0));
+      // early in a month the table is thin: show last month until this one has a full lineup
+      let month=monthNow,rows=await lbFor(monthNow);
+      if(rows.length<14){const prev=await lbFor(prevMonth);if(prev.length>rows.length){month=prevMonth;rows=prev;}}
+      if(rows.length<5){box.classList.add("hidden");expState="off";return;}
+      rows.sort((a,b)=>Number(a.rank)-Number(b.rank));
+      const [cob,form,week]=await Promise.all([
+        client.rpc("get_cobeg_match_totals",{p_month:monthDate(month)}).then(r=>r.data||[],()=>[]),
+        client.rpc("get_recent_form",{p_limit:5}).then(r=>r.data||[],()=>[]),
+        client.rpc("get_week_matches",{p_start:ymd(addDays(new Date(bdToday()+"T12:00:00"),-30)),p_end:bdToday()}).then(r=>r.data||[],()=>[])
+      ]);
+      const cobBy={},formBy={};cob.forEach(c=>cobBy[c.player_id]=Number(c.total_mp_vs_cobeg_xi)||0);form.forEach(f=>formBy[f.player_id]=f.form||"");
+      const N=v=>Number(v)||0;
+      const players=rows.map(r=>({rank:N(r.rank),name:r.player_name,mp:N(r.matches_played),w:N(r.wins),d:N(r.draws),l:N(r.losses),gf:N(r.goals_for),ga:N(r.goals_against),gd:N(r.goal_difference),pts:N(r.points),elig:!!r.award_eligible&&(cobBy[r.player_id]||0)>=25,cobeg:cobBy[r.player_id]||0,form:formBy[r.player_id]||""}));
+      const done=week.filter(m=>m.a_name&&m.b_name&&m.a_goals!=null).sort((x,y)=>String(y.match_date).localeCompare(String(x.match_date)));
+      const L=done[0];
+      const latest=L?{a:L.a_name,b:L.b_name,ga:N(L.a_goals),gb:N(L.b_goals),date:new Date(String(L.match_date).slice(0,10)+"T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"})}:{a:"",b:"",ga:0,gb:0,date:""};
+      // BPC Trio table and rosters (latest visible team competition)
+      let teams=[];
+      try{
+        const tq=await client.from("tournament_tournaments").select("id,status,competition_type,hidden_at,created_at").eq("competition_type","team").in("status",["in_progress","registration_open","completed"]).order("created_at",{ascending:false}).limit(3);
+        const t=(tq.data||[]).find(x=>!x.hidden_at);
+        if(t){
+          const sq=await client.from("tournament_stages").select("id,stage_type,sequence_number").eq("tournament_id",t.id).order("sequence_number");
+          const st=(sq.data||[]).find(x=>["round_robin","swiss","group"].includes(x.stage_type))||(sq.data||[])[0];
+          const [stq,rq]=await Promise.all([st?client.rpc("tournament_standings_for_stage",{p_stage_id:st.id}):Promise.resolve({data:[]}),client.rpc("tournament_rosters",{p_tournament_id:t.id})]);
+          const ros={};(rq.data||[]).forEach(r=>ros[r.participant_id]=r);
+          teams=(stq.data||[]).filter(x=>N(x.played)>0).map((x,i)=>{const r=ros[x.participant_id];return {name:(r&&r.team_name)||x.entrant_name,members:r?(r.members||[]).slice().sort((a,b)=>N(a.slot)-N(b.slot)).map(m=>m.name):[],pos:i+1,p:N(x.played),w:N(x.wins),d:N(x.draws),l:N(x.losses),pts:N(x.points)};}).filter(x=>x.members.length);
+        }
+      }catch(e){teams=[];}
+      window.BPC_PREVIEW={month:new Date(month+"-01T12:00:00").toLocaleDateString("en-GB",{month:"long",year:"numeric"}),players,teams,latest};
+      box.classList.remove("hidden");
+      if(!L)$("journey").classList.add("hidden");
+      const team=$("homeTeam");if(team)team.classList.add("hidden");
+      await new Promise((ok,no)=>{const sc=document.createElement("script");sc.src="preview/preview.js?v=1";sc.onload=ok;sc.onerror=no;document.body.appendChild(sc);});
+      expState="on";
+      // the 3D walkout (about 250 KB) only downloads when the visitor gets near it
+      const sd=$("stadium");
+      const go=()=>{if(window.BPC3D_loading)return;window.BPC3D_loading=true;import("./preview/walk3d.js?v=1").catch(()=>{});};
+      if("IntersectionObserver" in window){const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();go();}},{rootMargin:"600px 0px"});io.observe(sd);}else go();
+    }catch(e){box.classList.add("hidden");expState="off";const team=$("homeTeam");if(team&&team.innerHTML)team.classList.remove("hidden");}
+  }
   async function loadHomeTeam(){
     const box=$("homeTeam");if(!box||!client)return;
+    if(expState==="on"||expState==="loading"){box.classList.add("hidden");return;}
     try{
       const [r]=await Promise.all([client.rpc("get_leaderboard",{p_month:monthDate(monthNow)}),ensureAvatars()]);
       const top=(r.data||[]).filter(x=>Number(x.matches_played)>0).sort((a,b)=>Number(a.rank)-Number(b.rank)).slice(0,11);
