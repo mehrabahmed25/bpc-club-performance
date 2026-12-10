@@ -61,7 +61,7 @@ function build() {
   const shared = [];
   function from2D(key, opts) { const c = TEX2D[key]; if (!c) return null; const t = canvasTex(c, opts); shared.push(t); return t; }
   crest.onload = () => { crestOk = true; redrawLive(); };
-  crest.src = new URL("../icons/icon-512.png", import.meta.url).href;
+  crest.src = "../icons/icon-512.png";
   addEventListener("bpc-tex", () => { for (const t of shared) t.needsUpdate = true; });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(redrawLive);
 

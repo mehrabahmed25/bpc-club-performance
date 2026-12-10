@@ -2,8 +2,6 @@
    Everything is drawn in code (canvas + DOM): no images, videos or 3D libraries are downloaded. */
 (() => {
   const D = window.BPC_PREVIEW;
-  // icons live in /icons next to the site root, wherever this script is loaded from
-  const ICON_BASE = new URL("../icons/", (document.currentScript && document.currentScript.src) || location.href).href;
   const $ = id => document.getElementById(id);
   const RM = matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (RM) document.body.classList.add("rm");
@@ -306,7 +304,7 @@
   buildTextures();
   window.BPC_TEX = TEX;
   crestImg.onload = () => { crestOk = true; buildTextures(); };
-  crestImg.src = ICON_BASE + "icon-192.png";
+  crestImg.src = "../icons/icon-192.png";
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => buildTextures());
 
   /* ---------------- stadium, tunnel and dressing room ---------------- */
@@ -506,7 +504,6 @@
     const PAL = [["#2f6fd6", "#163b86"], ["#f6b73c", "#b9791a"], ["#21a36a", "#0f6a42"], ["#c2405a", "#7a1d33"], ["#7b5cd6", "#3f2a8f"], ["#2bb3c7", "#136f80"], ["#e0773a", "#9b4318"]];
     const pal = n => { let h = 0; for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PAL[h % PAL.length]; };
     const stage = $("pkStage"), panel = $("pkPanel"), teamsBox = $("pkTeams");
-    if (!D.teams.length) $("tabTrio").hidden = true;
     let mode = "totm", team = 0, sel = -1, list = [];
     // kits: club kit for Team of the Month, a kit per Trio team
     const KITS = [["#1b3a8a", "#0d1d4a", "#f6b73c", 0], ["#b8202e", "#6d0f18", "#ffffff", 1], ["#f0f2f7", "#b9c1d3", "#0b1a3a", 2], ["#0f7a4a", "#064027", "#ffd23f", 1], ["#f6b73c", "#b97814", "#0b1a3a", 3], ["#5a2bd0", "#2c1170", "#ffffff", 2], ["#0f9fb8", "#06566a", "#ffffff", 0], ["#e0612b", "#8f3010", "#ffffff", 3], ["#1d1f26", "#08090c", "#f6b73c", 2], ["#c22f7a", "#6b0e3e", "#ffffff", 0]];
@@ -541,7 +538,7 @@
     function playerPanel(name, ctx) {
       const p = byName[name];
       const head = '<button class="pk-close" type="button" aria-label="Back to the lineup">×</button><h3>' + esc(name) + (p && p.elig ? '<span class="el">Award eligible</span>' : '') + '</h3>';
-      if (!p) return head + '<p class="sub">' + esc(ctx || "") + '</p><p>No ' + esc(D.month.split(' ')[0]) + ' matches on record.</p>';
+      if (!p) return head + '<p class="sub">' + esc(ctx || "") + '</p><p>No November matches on record.</p>';
       const form = (p.form || "").split("").map(r => '<b class="' + r + '">' + r + '</b>').join("");
       return head + '<p class="sub">#' + p.rank + ' in ' + esc(D.month) + ' · ' + p.mp + ' matches' + (ctx ? ' · ' + esc(ctx) : '') + '</p>'
         + '<dl class="pk-stats"><div><dt>Points</dt><dd>' + p.pts + '</dd></div><div><dt>Record</dt><dd>' + p.w + '-' + p.d + '-' + p.l + '</dd></div><div><dt>Goal diff</dt><dd>' + (p.gd > 0 ? "+" : "") + p.gd + '</dd></div>'
@@ -552,7 +549,7 @@
     function teamPanel(t) {
       return '<h3>' + esc(t.name) + '</h3><p class="sub">BPC Trio · #' + t.pos + ' in the table after ' + t.p + ' rounds</p>'
         + '<dl class="pk-stats"><div><dt>Points</dt><dd>' + t.pts + '</dd></div><div><dt>Record</dt><dd>' + t.w + '-' + t.d + '-' + t.l + '</dd></div><div><dt>Position</dt><dd>#' + t.pos + '</dd></div></dl>'
-        + '<p>Tap a player to see their ' + esc(D.month.split(' ')[0]) + ' numbers.</p>';
+        + '<p>Tap a player to see their November numbers.</p>';
     }
     function draw() {
       sel = -1; stage.classList.remove("focus");
@@ -721,11 +718,8 @@
       + P.slice(0, 3).map(p => '<li>' + p.rank + '. ' + esc(p.name) + '<b>' + p.pts + ' pts</b></li>').join("") + '</ol>';
     $("fd2").innerHTML = '<small>02 · THE TUNNEL</small><h3>' + P.length + ' players walked out</h3><p>' + esc(P[0].name) + ' led the line, ' + (P[0].pts - P[1].pts) + ' points clear at the top.</p><ol>'
       + '<li>Most goals<b>' + esc(mostGoals.name) + ' · ' + mostGoals.gf + '</b></li><li>Matches played<b>' + P.reduce((a, p) => a + p.mp, 0) / 2 + '</b></li></ol>';
-    $("fd3").innerHTML = T.length
-      ? '<small>03 · THE ARENA</small><h3>' + esc(T[0].name) + ' top the BPC Trio</h3><p>After ' + T[0].p + ' round' + (T[0].p === 1 ? '' : 's') + ' of the round robin.</p><ol>'
-        + T.slice(0, 3).map(t => '<li>' + t.pos + '. ' + esc(t.name) + '<b>' + t.pts + ' pts</b></li>').join("") + '</ol>'
-      : '<small>03 · THE ARENA</small><h3>' + esc(P[0].name) + ' leads ' + esc(D.month) + '</h3><p>The top three under the lights.</p><ol>'
-        + P.slice(0, 3).map(p => '<li>' + p.rank + '. ' + esc(p.name) + '<b>' + p.pts + ' pts</b></li>').join("") + '</ol>';
+    $("fd3").innerHTML = '<small>03 · THE ARENA</small><h3>' + esc(T[0].name) + ' top the BPC Trio</h3><p>After ' + T[0].p + ' rounds of the round robin.</p><ol>'
+      + T.slice(0, 3).map(t => '<li>' + t.pos + '. ' + esc(t.name) + '<b>' + t.pts + ' pts</b></li>').join("") + '</ol>';
     const chapters = [...sec.querySelectorAll(".fd-ch")], num = $("fdNum");
     const stars = Array.from({ length: 160 }, () => [Math.random(), Math.random() * 0.6, Math.random() * 1.4 + 0.3, Math.random() * 6]);
     const KEYS = [
