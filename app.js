@@ -3,6 +3,9 @@
   const configReady = cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY &&
     !cfg.SUPABASE_URL.includes("PASTE_") && !cfg.SUPABASE_ANON_KEY.includes("PASTE_");
   const client = configReady ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
+  // BPC Trio fixture details are cached for 45 s; any tournament action (submit, confirm, admin…) clears the cache
+  let trioFx=null;
+  if(client){const rpc0=client.rpc.bind(client);const READS=/^tournament_(trio_fixtures?|trio_top_performers|rosters|standings_for_stage|my_matches)$/;client.rpc=(fn,args,o)=>{if(/^tournament_/.test(fn)&&!READS.test(fn))trioFx=null;return rpc0(fn,args,o);};}
   const $ = id => document.getElementById(id);
   // Temporary notice while Supabase is restricted (quota refills on 10 Dec 2026). It shows only
   // when Supabase actually refuses requests, so it disappears by itself once service is back.
@@ -4275,7 +4278,11 @@ $("playersBody").innerHTML = shown.map(p =>
     let rosters=[];
     if(t.competition_type==="team"){const rq=await client.rpc("tournament_rosters",{p_tournament_id:id});rosters=rq.data||[];rosters.forEach(r=>{entrantNames[r.participant_id]=r.team_name;});}
     const fx={};
-    if(isTrio){await Promise.all(matches.filter(m=>m.participant_b_id).map(async m=>{const q=await client.rpc("tournament_trio_fixture",{p_match_id:m.id});if(q.data&&q.data.trio)fx[m.id]=q.data;}));}
+    if(isTrio){
+      // one request for every fixture (was one request per fixture)
+      if(!(trioFx&&trioFx.id===id&&Date.now()-trioFx.at<45000)){const q=await client.rpc("tournament_trio_fixtures",{p_tournament_id:id});trioFx=q.error?null:{id,at:Date.now(),data:q.data||{}};}
+      const all=trioFx?trioFx.data:{};matches.forEach(m=>{const f=all[m.id];if(f&&f.trio)fx[m.id]=f;});
+    }
     const entrantLabel=p=>p.external_name||entrantNames[p.id]||entrantNames[p.user_id]||entrantNames[p.cobeg_member_id]||"Registered entrant";
     const uid=state.session?.user?.id,ended=TN_ENDED.includes(t.status);
     const myRes=state.session?await client.rpc("tournament_my_matches"):{data:[]};
