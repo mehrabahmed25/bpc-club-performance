@@ -103,7 +103,7 @@
       if(src)src.style.viewTransitionName="";
       showViewInner(name,opts);
       if(src&&name==="player"){
-        const dst=await new Promise(res=>{const t0=performance.now();(function look(){const el=document.querySelector("#view-player .pf-av");if(el)return res(el);if(performance.now()-t0>650)return res(null);requestAnimationFrame(look);})();});
+        const dst=document.querySelector("#view-player .pf-av");
         if(dst)dst.style.viewTransitionName="pv-photo";
       }
     });
@@ -1983,13 +1983,9 @@ $("playersBody").innerHTML = shown.map(p =>
     avP=(async()=>{try{
       const {data}=await client.from("player_avatars").select("id,user_id,display_name,avatar_updated_at");
       const m={id:{},uid:{},name:{}};
-      // Only use pictures that actually load, so a broken link falls back to initials.
-      await Promise.all((data||[]).map(r=>new Promise(res=>{
-        const u=client.storage.from("avatars").getPublicUrl(r.user_id+"/avatar.jpg").data.publicUrl+"?v="+encodeURIComponent(r.avatar_updated_at);
-        const im=new Image();
-        const done=ok=>{if(ok){m.id[r.id]=u;m.uid[r.user_id]=u;m.name[avKey(r.display_name)]=u;}res();};
-        im.onload=()=>done(true);im.onerror=()=>done(false);setTimeout(()=>done(false),6000);im.src=u;
-      })));
+      // Build the photo map straight away; each picture then loads only where it is shown
+      // (waiting for every photo first made profiles slow and pulled every avatar from storage).
+      (data||[]).forEach(r=>{const u=client.storage.from("avatars").getPublicUrl(r.user_id+"/avatar.jpg").data.publicUrl+"?v="+encodeURIComponent(r.avatar_updated_at);m.id[r.id]=u;m.uid[r.user_id]=u;m.name[avKey(r.display_name)]=u;});
       avMap=m;
     }catch(e){console.warn("Avatars unavailable",e);}})();
     return avP;
@@ -2680,6 +2676,10 @@ $("playersBody").innerHTML = shown.map(p =>
     const t=e.target.closest("[data-player]");
     if(t&&t.dataset.player){e.preventDefault();vtPhoto=t.querySelector("[data-av],.avatar,.av,.tm2-av,.tm2-mini,.pod-av,.lb-av")||null;openPlayer(t.dataset.player);}
   });
+  // start fetching a profile as soon as a finger touches (or a mouse hovers) a player name
+  const warmFrom=e=>{const t=e.target.closest&&e.target.closest("[data-player]");if(t&&t.dataset.player)warmProfile(t.dataset.player);};
+  document.addEventListener("pointerdown",warmFrom,{passive:true});
+  document.addEventListener("mouseover",warmFrom,{passive:true});
   $("pfBack").addEventListener("click",()=>showView(state.pfFrom||"leaderboard"));
   $("dbPublicProfile").addEventListener("click",()=>{if(state.player)openPlayer(state.player.id);});
   function pfStats(rows){
@@ -2776,14 +2776,19 @@ $("playersBody").innerHTML = shown.map(p =>
     const sb=m.querySelector("#shShare");if(sb)sb.addEventListener("click",async()=>{try{await navigator.share({files:[file],title:P.name+" · BPC"});}catch(e){}});
     m.querySelector("#shDl").focus();
   }
+  // short-lived cache so opening (or re-opening) a profile doesn't refetch everything
+  const rpcCache=new Map();
+  function cached(key,ttl,fn){const hit=rpcCache.get(key);if(hit&&Date.now()-hit.at<ttl)return hit.p;const p=Promise.resolve().then(fn).then(r=>{if(r&&r.error)rpcCache.delete(key);return r;},e=>{rpcCache.delete(key);throw e;});rpcCache.set(key,{at:Date.now(),p});return p;}
+  function warmProfile(id){if(!client||!id)return;cached("pm:"+id,60000,()=>client.rpc("get_player_matches",{p_player:id}));cached("pd:"+id,300000,()=>client.from("active_player_directory").select("id,display_name").eq("id",id).maybeSingle());}
   async function renderPlayerPage(){
     const box=$("playerPage"),id=state.viewPlayerId;
     if(!client||!id){box.innerHTML="";return;}
     box.innerHTML=skel("profile");
     const lbMonth=monthDate(pfScope.mode==="month"?pfScope.month:monthNow);
-    const [mres,dir,lb]=await Promise.all([client.rpc("get_player_matches",{p_player:id}),client.from("active_player_directory").select("id,display_name").eq("id",id).maybeSingle(),client.rpc("get_leaderboard",{p_month:monthDate(monthNow)}),ensureAvatars()]);
+    warmProfile(id);
+    const [mres,dir,lb,,hmap]=await Promise.all([cached("pm:"+id,60000,()=>client.rpc("get_player_matches",{p_player:id})),cached("pd:"+id,300000,()=>client.from("active_player_directory").select("id,display_name").eq("id",id).maybeSingle()),cached("lb:"+monthNow,60000,()=>client.rpc("get_leaderboard",{p_month:monthDate(monthNow)})),ensureAvatars(),houseMap().catch(()=>null)]);
+    if(state.viewPlayerId!==id)return; // visitor already moved on to another profile
     const me=dir.data;
-    const hmap=await houseMap().catch(()=>null);
     if(!me||mres.error){box.innerHTML='<div class="h2h-empty"><b>Player not found.</b><span>This profile is not available.</span></div>';document.title="Player not found · "+SITE_TITLE;return;}
     document.title=me.display_name+" · "+SITE_TITLE;
     const all=(mres.data||[]).map(r=>({...r,gf:Number(r.gf),ga:Number(r.ga)}));
