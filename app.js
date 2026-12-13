@@ -883,6 +883,41 @@ async function loadMembers() {
  $("otherOpponent").required=!isCobeg;
 });
   $("opponentType").dispatchEvent(new Event("change"));
+  // Search box: finds a player in either list and fills in the opponent type and player for you.
+  (function oppSearch(){
+    const inp=$("oppSearch"),list=$("oppSearchList");if(!inp||!list)return;
+    const norm=t=>String(t||"").toLowerCase().replace(/\s+/g," ").trim();
+    let hits=[],active=-1;
+    const pool=()=>[["cobeg","cobegOpponent","COBEG XI"],["other","otherOpponent","Other"]].flatMap(([type,id,tag])=>[...$(id).options].filter(o=>o.value).map(o=>({type,id,tag,value:o.value,name:o.textContent.trim()})));
+    const close=()=>{list.classList.add("hidden");inp.setAttribute("aria-expanded","false");active=-1;};
+    function show(){
+      const q=norm(inp.value);if(!q){close();return;}
+      const seen=new Set();
+      hits=pool().filter(p=>norm(p.name).includes(q)&&!seen.has(p.type+p.value)&&seen.add(p.type+p.value))
+        .sort((a,b)=>(norm(a.name).startsWith(q)?0:1)-(norm(b.name).startsWith(q)?0:1)||a.name.localeCompare(b.name)).slice(0,8);
+      list.innerHTML=hits.length?hits.map((p,i)=>'<button type="button" role="option" class="opp-hit'+(i===active?' on':'')+'" data-i="'+i+'"><span>'+esc(p.name)+'</span><em class="t-'+p.type+'">'+p.tag+'</em></button>').join(""):'<div class="opp-none">No player found</div>';
+      list.classList.remove("hidden");inp.setAttribute("aria-expanded","true");
+    }
+    function pick(p){
+      $("opponentType").value=p.type;$("opponentType").dispatchEvent(new Event("change",{bubbles:true}));
+      const sel=$(p.id);sel.value=p.value;sel.dispatchEvent(new Event("change",{bubbles:true}));
+      inp.value=p.name;close();
+    }
+    inp.addEventListener("input",()=>{active=-1;show();});
+    inp.addEventListener("focus",()=>{if(inp.value)show();});
+    inp.addEventListener("keydown",e=>{
+      if(list.classList.contains("hidden"))return;
+      if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();active=(active+(e.key==="ArrowDown"?1:-1)+hits.length)%Math.max(1,hits.length);show();}
+      else if(e.key==="Enter"){e.preventDefault();const p=hits[active>=0?active:0];if(p)pick(p);}
+      else if(e.key==="Escape")close();
+    });
+    list.addEventListener("pointerdown",e=>e.preventDefault()); // keep focus so the tap registers
+    list.addEventListener("click",e=>{const b=e.target.closest(".opp-hit");if(b)pick(hits[+b.dataset.i]);});
+    inp.addEventListener("blur",()=>setTimeout(close,120));
+    // choosing by hand in the boxes clears a stale search text
+    ["opponentType","cobegOpponent","otherOpponent"].forEach(id=>$(id).addEventListener("change",e=>{if(e.isTrusted)inp.value="";}));
+    $("matchForm").addEventListener("reset",close);
+  })();
   
 $("matchForm").addEventListener("submit", async e => {
   e.preventDefault();

@@ -212,6 +212,7 @@
     <div class="section-head"><p class="eyebrow">MATCH CENTRE</p><h2>Submit a result</h2><p>Enter the final score exactly as played. An admin will review the submission.</p></div>
     <div class="form-grid">
       <form id="matchForm" class="panel">
+        <div class="opp-search"><label>Search opponent<input id="oppSearch" type="search" placeholder="Type a name to find a player" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="oppSearchList"></label><div id="oppSearchList" class="opp-list hidden" role="listbox" aria-label="Matching players"></div></div>
         <label>Opponent type<select id="opponentType"><option value="cobeg">COBEG XI member</option><option value="other">Other opponent</option></select></label>
         <label id="cobegOpponentLabel">COBEG XI opponent<select id="cobegOpponent" required><option value="">Loading members…</option></select></label>
 
