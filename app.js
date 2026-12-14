@@ -67,7 +67,7 @@
       let logoPath=siteBranding.logo_path;
       if(file){
         const lg=await shrinkImage(file,512,true);
-        logoPath="branding/"+Date.now()+"-"+lg.name.replace(/[^a-zA-Z0-9._-]/g,"_");
+        logoPath="branding/"+Date.now()+"-"+(lg.name||file.name||"logo").replace(/[^a-zA-Z0-9._-]/g,"_");
         const up=await client.storage.from("bpc-posters").upload(logoPath,lg,{contentType:lg.type,upsert:false,cacheControl:"31536000"});
         if(up.error)throw up.error;
       }
@@ -581,19 +581,24 @@
   }
   document.addEventListener("visibilitychange",()=>{if(document.hidden)clipsPause();else clipPlay();});
 
+  // Rejects if a step takes too long, so an upload can never sit on "Uploading…" forever.
+  function withTimeout(promise,ms,what){
+    let t;
+    return Promise.race([promise,new Promise((_,rej)=>{t=setTimeout(()=>rej(new Error((what||"This step")+" took too long. Check your connection and try again.")),ms);})]).finally(()=>clearTimeout(t));
+  }
   // Shrinks an image before upload (max 1600px, WebP or JPEG). GIFs and already-small files are left alone.
   async function shrinkImage(file,maxSide,keepAlpha){
     maxSide=maxSide||1600;
     if(!file||file.type==="image/gif"||file.type==="image/svg+xml")return file;
     try{
       const url=URL.createObjectURL(file);
-      const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url;});
+      const img=await withTimeout(new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url;}),20000,"image load");
       URL.revokeObjectURL(url);
       const k=Math.min(1,maxSide/Math.max(img.naturalWidth,img.naturalHeight));
       if(k===1&&file.size<350*1024)return file;
       const cv=document.createElement("canvas");cv.width=Math.round(img.naturalWidth*k);cv.height=Math.round(img.naturalHeight*k);
       cv.getContext("2d").drawImage(img,0,0,cv.width,cv.height);
-      const tryType=t=>new Promise(r=>cv.toBlob(b=>r(b&&b.type===t?b:null),t,.84));
+      const tryType=t=>withTimeout(new Promise(r=>cv.toBlob(b=>r(b&&b.type===t?b:null),t,.84)),20000,"image encode").catch(()=>null);
       const b=(await tryType("image/webp"))||(keepAlpha?null:await tryType("image/jpeg"));
       if(!b||b.size>=file.size)return file;
       const ext=b.type==="image/webp"?".webp":".jpg";
@@ -677,16 +682,16 @@
     if(file.size>8*1024*1024){status("posterAdminStatus","Image must be 8 MB or smaller.","error");return;}
     if(!["image/jpeg","image/png","image/webp","image/gif"].includes(file.type)){status("posterAdminStatus","Please choose a JPG, PNG, WEBP, or GIF image.","error");return;}
     const btn=$("publishPosterBtn");btn.disabled=true;status("posterAdminStatus","Uploading image…");
-    const small=await shrinkImage(file,1600);
-    const path="posters/"+Date.now()+"-"+small.name.replace(/[^a-zA-Z0-9._-]/g,"_");
     try{
-      const up=await client.storage.from("bpc-posters").upload(path,small,{contentType:small.type,upsert:false,cacheControl:"31536000"});
+      const small=await shrinkImage(file,1600);
+      const path="posters/"+Date.now()+"-"+(small.name||file.name||"poster").replace(/[^a-zA-Z0-9._-]/g,"_");
+      const up=await withTimeout(client.storage.from("bpc-posters").upload(path,small,{contentType:small.type||file.type,upsert:false,cacheControl:"31536000"}),120000,"The upload");
       if(up.error)throw up.error;
       const {error:insertError}=await client.from("site_posters").insert({title,image_path:path,is_active:true,created_by:state.session.user.id,expires_at:"9999-12-31T23:59:59.000Z"});
       if(insertError)throw insertError;
       $("posterFile").value="";status("posterAdminStatus","Poster uploaded and published. It will remain visible until you remove it.","success");
       await loadPosterAdmin();await loadPublicPoster();
-    }catch(err){status("posterAdminStatus",err.message||"Could not publish poster.","error");}
+    }catch(err){console.error("Poster upload failed:",err);status("posterAdminStatus","Could not post the announcement: "+(err.message||"unknown error"),"error");}
     finally{btn.disabled=false;}
   });
 
@@ -1978,7 +1983,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const rm=$("dbPhotoRemove");if(rm)rm.hidden=!u;
   }
   // Shrink to a 192px square JPEG (about 8-15 KB) before upload so storage stays tiny.
-  function shrinkImage(file){
+  function shrinkAvatar(file){
     return new Promise((resolve,reject)=>{
       const img=new Image(),url=URL.createObjectURL(file);
       img.onload=()=>{
@@ -1997,7 +2002,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const msg=$("dbPhotoMsg");msg.textContent="Uploading…";
     try{
       if(!/^image\//.test(file.type))throw new Error("Choose an image file.");
-      const blob=await shrinkImage(file);
+      const blob=await shrinkAvatar(file);
       const path=state.session.user.id+"/avatar.jpg";
       const up=await client.storage.from("avatars").upload(path,blob,{upsert:true,contentType:"image/jpeg",cacheControl:"3600"});
       if(up.error)throw up.error;
