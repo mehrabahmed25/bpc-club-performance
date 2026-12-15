@@ -743,7 +743,7 @@
       wireAuthForm();
     }
   }
-  function authFormMarkup(){return '<label id="displayNameLabel" '+(state.signup?'':'class="hidden"')+'>Display name<input id="displayName" autocomplete="name" placeholder="Your player name" '+(state.signup?'required':'')+'></label><label>Email address<input id="email" type="email" autocomplete="email" required placeholder="you@example.com"></label><label>Password<input id="password" type="password" autocomplete="'+(state.signup?'new-password':'current-password')+'" minlength="8" required placeholder="At least 8 characters"></label><button id="authSubmit" class="primary" type="submit">'+(state.signup?'Create account':'Sign in')+'</button><button id="toggleAuth" class="text-button" type="button">'+(state.signup?'Already have an account? Sign in':'Need an account? Create one')+'</button><div id="authMessage" class="status"></div>';}
+  function authFormMarkup(){return '<label id="displayNameLabel" '+(state.signup?'':'class="hidden"')+'>Display name<input id="displayName" autocomplete="name" placeholder="Your player name" '+(state.signup?'required':'')+'></label><label>Email address<input id="email" type="email" autocomplete="email" required placeholder="you@example.com"></label><label>Password<input id="password" type="password" autocomplete="'+(state.signup?'new-password':'current-password')+'" minlength="8" required placeholder="At least 8 characters"></label><button id="authSubmit" class="primary" type="submit">'+(state.signup?'Create account':'Sign in')+'</button>'+(state.signup?'':'<button id="forgotPw" class="text-button" type="button">Forgot password?</button>')+'<button id="toggleAuth" class="text-button" type="button">'+(state.signup?'Already have an account? Sign in':'Need an account? Create one')+'</button><div id="authMessage" class="status"></div>';}
   function wireAuthForm(){
     $("authForm").onsubmit=async e=>{
       e.preventDefault();if(!client)return;
@@ -767,6 +767,24 @@
       finally{if($("authSubmit"))$("authSubmit").disabled=false;}
     };
     $("toggleAuth").onclick=()=>{state.signup=!state.signup;setAuthUI();};
+    const fp=$("forgotPw");
+    if(fp)fp.onclick=async()=>{
+      // Sends Supabase's reset link; the link opens this site in "Reset password" mode (handled above).
+      const email=$("email").value.trim();
+      if(!email||!$("email").checkValidity()){status("authMessage","Type your account email above, then tap Forgot password? again.","error");$("email").focus();return;}
+      const wait=Number(localStorage.getItem("bpc_pw_reset_at")||0)+60000-Date.now();
+      if(wait>0){status("authMessage","A reset link was just sent. Please wait "+Math.ceil(wait/1000)+" s before asking again.","error");return;}
+      fp.disabled=true;
+      try{
+        const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname.replace(/index\.html$/,"")});
+        if(error)throw error;
+        localStorage.setItem("bpc_pw_reset_at",String(Date.now()));
+        status("authMessage","If an account uses "+email+", a password reset link is on its way. Check your inbox and spam folder, open the link on this device, then choose a new password.","success");
+      }catch(err){
+        const m=String(err.message||err);
+        status("authMessage",/rate|limit|too many|429/i.test(m)?"Too many reset emails were sent recently. Please try again in an hour, or ask an admin to send you a reset link.":"Could not send the reset email: "+m,"error");
+      }finally{fp.disabled=false;}
+    };
   }
   $("dbPhotoPick").addEventListener("click",()=>$("dbPhotoFile").click());
   $("dbAvatar").addEventListener("click",()=>$("dbPhotoFile").click());
