@@ -4,7 +4,7 @@
     !cfg.SUPABASE_URL.includes("PASTE_") && !cfg.SUPABASE_ANON_KEY.includes("PASTE_");
   const client = configReady ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
   // BPC Trio fixture details are cached for 45 s; any tournament action (submit, confirm, admin…) clears the cache
-  let trioFx=null;
+  let trioFx=null,tnRoundNames={};
   if(client){const rpc0=client.rpc.bind(client);const READS=/^tournament_(trio_fixtures?|trio_top_performers|rosters|standings_for_stage|my_matches)$/;client.rpc=(fn,args,o)=>{if(/^tournament_/.test(fn)&&!READS.test(fn))trioFx=null;return rpc0(fn,args,o);};}
   const $ = id => document.getElementById(id);
   // Temporary notice while Supabase is restricted (quota refills on 10 Dec 2026). It shows only
@@ -3891,7 +3891,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const shown=o.done?[m.score_a,m.score_b]:sm.approved?[sm.a_games,sm.b_games]:null;
     const sumLine=sm.approved?'Games '+sm.a_games+'–'+sm.b_games+' · goals '+sm.a_goals+'–'+sm.b_goals:'No games played yet';
     const head='<div class="tx-ch-head"><div class="tx-ch-team">'+mono(o.a,true)+'<b>'+esc(o.a)+'</b>'+homeTag+(o.mineA?'<em class="tn-you">Your team</em>':'')+'</div><div class="tx-ch-score"><b>'+(shown?shown[0]+'<em>–</em>'+shown[1]:'<span>v</span>')+'</b><small>'+esc(trioState(m,f,o))+'</small></div><div class="tx-ch-team">'+mono(o.b,true)+'<b>'+esc(o.b)+'</b>'+(o.mineB?'<em class="tn-you">Your team</em>':'')+'</div></div>'
-      +'<p class="tx-ch-sub">Round '+m.round_number+' · Match '+m.match_number+' · '+esc(sumLine)+'</p><div class="tx-meta c">'+(o.foot||"")+'</div>';
+      +'<p class="tx-ch-sub">'+esc(tnRoundNames[m.id]||("Round "+m.round_number))+' · Match '+m.match_number+' · '+esc(sumLine)+'</p><div class="tx-meta c">'+(o.foot||"")+'</div>';
     const when=d=>new Date(d).toLocaleString([], {day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
     // home swap
     let swap='';
@@ -3962,7 +3962,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const disp="'Bricolage Grotesque',Inter,system-ui,sans-serif",body="Inter,system-ui,sans-serif";
     cardBase(c,W,H);
     c.textAlign="center";c.fillStyle="#f6b73c";c.font="800 38px "+disp;c.fillText(D.title,W/2,92);
-    c.fillStyle="#c9d4ec";c.font="600 28px "+body;c.fillText("Round "+D.round+"  ·  Full time",W/2,136);
+    c.fillStyle="#c9d4ec";c.font="600 28px "+body;c.fillText((D.roundName||("Round "+D.round))+"  ·  Full time",W/2,136);
     // teams
     const tx=[230,850];
     [[D.a,true,D.aw],[D.b,false,D.bw]].forEach(([nm,home,won],i)=>{
@@ -4046,7 +4046,7 @@ $("playersBody").innerHTML = shown.map(p =>
       const whenTxt=f.approved_at?new Date(f.approved_at).toLocaleDateString([], {day:"numeric",month:"short",year:"numeric"}):"";
       const slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
       if(kind==="result"){
-        const D={title:ctx.t.name,round:m.round_number,a,b,ga:m.score_a??f.summary.a_games,gb:m.score_b??f.summary.b_games,aw:f.winner_side==="a",bw:f.winner_side==="b",swap:!!f.swap,motm:f.motm?f.motm.name:null,when:whenTxt,
+        const D={title:ctx.t.name,round:m.round_number,roundName:tnRoundNames[m.id],a,b,ga:m.score_a??f.summary.a_games,gb:m.score_b??f.summary.b_games,aw:f.winner_side==="a",bw:f.winner_side==="b",swap:!!f.swap,motm:f.motm?f.motm.name:null,when:whenTxt,
           boards:f.boards.map(x=>({no:x.board_no,an:x.a.name,bn:x.b.name,sa:x.score_a,sb:x.score_b,wo:x.wo_side}))};
         await presentCard(drawTrioResult(D),"bpc-trio-r"+m.round_number+"-"+slug(a)+"-v-"+slug(b)+".png","Result card: "+a+" v "+b);
       }else{
@@ -4070,24 +4070,42 @@ $("playersBody").innerHTML = shown.map(p =>
     const cardOpts=m=>{const done=["approved","completed"].includes(m.status),open=["scheduled","rejected"].includes(m.status);
       const foot='<span class="tn-meta">Match '+m.match_number+'</span>'+(open&&ended?'<span class="tn-due none">Not played</span>':open?dueCh(m.deadline_at,false):'')+(m.status==="rejected"?'<span class="tn-due late">Last score rejected</span>':'')+(TN_MATCH[m.status]?'<span class="tn-due none">'+esc(TN_MATCH[m.status])+'</span>':'');
       return {a:nameOf(m.participant_a_id),b:nameOf(m.participant_b_id),done,foot,mineA:myPartIds.has(m.participant_a_id),mineB:myPartIds.has(m.participant_b_id),ended};};
-    const rounds=[...new Set(live.map(m=>m.round_number))].sort((a,b)=>a-b);
-    const firstOpen=rounds.find(r=>live.some(m=>m.round_number===r&&["scheduled","rejected"].includes(m.status)));
+    // Rounds are kept apart per stage, so knockout rounds don't merge into league round 1,
+    // and knockout rounds are named by size (Quarter Final, Semi Final, Final).
+    const stInfo={};(stages||[]).forEach(sg=>stInfo[sg.id]=sg);
+    const rk=m=>(Number(stInfo[m.stage_id]?.sequence_number)||1)*1000+m.round_number;
+    const koName=n=>n===1?"Final":n===2?"Semi Final":n===4?"Quarter Final":null;
+    const rName={};
+    [...new Set(matches.map(rk))].forEach(k=>{const ms=matches.filter(m=>rk(m)===k),sg=stInfo[ms[0].stage_id];
+      rName[k]=sg&&sg.stage_type==="knockout"?(koName(ms.length)||(sg.name+" round "+ms[0].round_number)):"Round "+ms[0].round_number;});
+    tnRoundNames={};matches.forEach(m=>{tnRoundNames[m.id]=rName[rk(m)];});
+    const rounds=[...new Set(live.map(rk))].sort((a,b)=>a-b);
+    // the next knockout round, shown as a bracket slot until an admin generates it
+    let nextKo=null;
+    const koStage=(stages||[]).filter(sg=>sg.stage_type==="knockout").sort((a,b)=>b.sequence_number-a.sequence_number)[0];
+    if(koStage){const km=matches.filter(m=>m.stage_id===koStage.id);if(km.length){const lr=Math.max(...km.map(m=>m.round_number)),lm=km.filter(m=>m.round_number===lr).sort((a,b)=>a.match_number-b.match_number);
+      if(lm.length>1){const k=rk({stage_id:koStage.id,round_number:lr+1});const nm=koName(lm.length/2)||"Next round";rName[k]=nm;rounds.push(k);
+        const prevName=rName[rk(lm[0])];const slots=[];for(let i=0;i<lm.length;i+=2)slots.push([lm[i],lm[i+1]]);
+        const who=m=>{if(!m)return"TBD";if(m.winner_participant_id)return nameOf(m.winner_participant_id);return"Winner of "+prevName+" "+m.match_number;};
+        nextKo={k,html:slots.map(([x,y])=>'<div class="tx-ko-slot"><span>'+esc(who(x))+'</span><b>v</b><span>'+esc(who(y))+'</span></div>').join("")+'<p class="tn-meta">Fixtures appear here once '+(lm.length===2?'both semi-finals are':'every '+esc(prevName).toLowerCase()+' is')+' decided and an admin generates the '+esc(nm).toLowerCase()+'.</p>'};}}}
+    const firstOpen=rounds.find(r=>live.some(m=>rk(m)===r&&["scheduled","rejected"].includes(m.status)));
     const selRound=rounds.includes(tnRoundSel)?tnRoundSel:(firstOpen??rounds[rounds.length-1]);
     // featured ticket
-    const open=live.filter(m=>["scheduled","rejected"].includes(m.status)&&fx[m.id]).sort((a,b)=>a.round_number-b.round_number||a.match_number-b.match_number);
+    const open=live.filter(m=>["scheduled","rejected"].includes(m.status)&&fx[m.id]).sort((a,b)=>rk(a)-rk(b)||a.match_number-b.match_number);
     const myOpen=open.find(m=>myPartIds.has(m.participant_a_id)||myPartIds.has(m.participant_b_id));
-    const lastDone=[...live].filter(m=>["approved","completed"].includes(m.status)&&fx[m.id]).sort((a,b)=>b.round_number-a.round_number||b.match_number-a.match_number)[0];
+    const lastDone=[...live].filter(m=>["approved","completed"].includes(m.status)&&fx[m.id]).sort((a,b)=>rk(b)-rk(a)||b.match_number-a.match_number)[0];
     const fm=myOpen||open[0]||lastDone;
     let ticket="";
     if(fm){const o=cardOpts(fm),f=fx[fm.id];const lbl=myOpen?"Your next match":open[0]?"Next match":"Latest result";
       const sm=f.summary,shown=o.done?[fm.score_a,fm.score_b]:sm.approved?[sm.a_games,sm.b_games]:null;
-      ticket='<article class="tx-ticket"><div class="tx-tk-main"><span class="tx-tk-lbl">'+lbl+'</span><div class="tx-tk-teams"><div>'+mono(o.a,true)+'<b>'+esc(o.a)+'</b></div><span class="tx-tk-v">'+(shown?shown[0]+'–'+shown[1]:'v')+'</span><div>'+mono(o.b,true)+'<b>'+esc(o.b)+'</b></div></div><div class="tx-meta">'+'<span class="tn-meta">Round '+fm.round_number+'</span>'+o.foot+'</div></div><div class="tx-tk-stub"><small>'+esc(trioState(fm,f,o))+'</small><button type="button" class="primary" data-centre-open="'+esc(fm.id)+'">'+(trioNeedsMe(f)&&!ended?'Your move':'Match centre')+'</button></div></article>';}
+      ticket='<article class="tx-ticket"><div class="tx-tk-main"><span class="tx-tk-lbl">'+lbl+'</span><div class="tx-tk-teams"><div>'+mono(o.a,true)+'<b>'+esc(o.a)+'</b></div><span class="tx-tk-v">'+(shown?shown[0]+'–'+shown[1]:'v')+'</span><div>'+mono(o.b,true)+'<b>'+esc(o.b)+'</b></div></div><div class="tx-meta">'+'<span class="tn-meta">'+esc(rName[rk(fm)])+'</span>'+o.foot+'</div></div><div class="tx-tk-stub"><small>'+esc(trioState(fm,f,o))+'</small><button type="button" class="primary" data-centre-open="'+esc(fm.id)+'">'+(trioNeedsMe(f)&&!ended?'Your move':'Match centre')+'</button></div></article>';}
     // rounds
-    const strip=rounds.length>1?'<div class="tx-rounds" role="tablist" aria-label="Rounds">'+rounds.map(r=>'<button type="button" role="tab" class="'+(r===selRound?'on':'')+'" data-tx-round="'+r+'">Round '+r+'</button>').join("")+'</div>':'';
+    const strip=rounds.length>1?'<div class="tx-rounds" role="tablist" aria-label="Rounds">'+rounds.map(r=>'<button type="button" role="tab" class="'+(r===selRound?'on':'')+'" data-tx-round="'+r+'">'+esc(rName[r])+'</button>').join("")+'</div>':'';
     const roundSecs=rounds.map(r=>{
-      const rm=live.filter(m=>m.round_number===r).sort((a,b)=>a.match_number-b.match_number);
+      if(nextKo&&r===nextKo.k)return '<section class="tx-round" data-round="'+r+'"'+(r===selRound?'':' hidden')+'><div class="tx-round-head"><h3>'+esc(rName[r])+'</h3></div>'+nextKo.html+'</section>';
+      const rm=live.filter(m=>rk(m)===r).sort((a,b)=>a.match_number-b.match_number);
       const dl=rm.map(m=>m.deadline_at).find(Boolean),roundOpen=rm.some(m=>["scheduled","rejected"].includes(m.status));
-      return '<section class="tx-round" data-round="'+r+'"'+(r===selRound?'':' hidden')+'><div class="tx-round-head"><h3>Round '+r+'</h3>'+(roundOpen&&!ended?dueCh(dl,true):'')+(st.tnAdmin&&roundOpen&&!ended?'<button type="button" class="secondary" data-set-deadline="'+esc(rm[0].stage_id)+'" data-round="'+r+'">'+(dl?'Change deadline':'Set deadline')+'</button>':'')+'</div>'
+      return '<section class="tx-round" data-round="'+r+'"'+(r===selRound?'':' hidden')+'><div class="tx-round-head"><h3>'+esc(rName[r])+'</h3>'+(roundOpen&&!ended?dueCh(dl,true):'')+(st.tnAdmin&&roundOpen&&!ended?'<button type="button" class="secondary" data-set-deadline="'+esc(rm[0].stage_id)+'" data-round="'+rm[0].round_number+'">'+(dl?'Change deadline':'Set deadline')+'</button>':'')+'</div>'
         +rm.map(m=>fx[m.id]?trioRow(m,fx[m.id],cardOpts(m)):'').join("")+'</section>';
     }).join("");
     const byes=matches.filter(m=>!m.participant_b_id).map(m=>'<div class="tn-bye"><span><b>'+esc(nameOf(m.participant_a_id))+'</b> advances with a bye</span></div>').join("");

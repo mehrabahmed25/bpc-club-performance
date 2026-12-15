@@ -3390,3 +3390,10 @@ html:not(.th-on) .sky-day #stGrass stop:first-child{stop-color:#169a5e}html:not(
 .opp-hit em{font-style:normal;font-size:.72rem;font-weight:700;padding:3px 8px;border-radius:999px;background:#e8eefc;color:#14306f;white-space:nowrap}
 .opp-hit em.t-other{background:#eef1f4;color:#4a5566}
 .opp-none{padding:12px;color:#6b7686;font-size:.9rem}
+
+/* Trio knockout: placeholder slot for the next round (e.g. Final) */
+.tx-ko-slot{display:flex;align-items:center;justify-content:center;gap:14px;padding:16px;border:1px dashed rgba(127,140,170,.55);border-radius:14px;margin:10px 0;text-align:center;font-weight:600}
+.tx-ko-slot b{font-size:.8rem;opacity:.6}
+.tx-ko-slot span{flex:1}
+.tx-split>*,.tx-main{min-width:0}
+.tx-ko-slot span{overflow-wrap:anywhere}
