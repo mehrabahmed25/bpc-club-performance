@@ -4427,7 +4427,8 @@ $("playersBody").innerHTML = shown.map(p =>
     if(state.tnAdmin){
       const setup=ended?'':'<button type="button" class="secondary" id="tournamentAddEntrant">Add entrant</button><button type="button" class="secondary" id="tournamentAddStage">Create stage</button><button type="button" class="secondary" id="tournamentSetupStages">Set up default stages</button>';
       const life=t.status==="draft"?'':t.status==="archived"?'<button type="button" class="secondary" id="tnRestore">Restore tournament</button>'+(t.hidden_at?'<button type="button" class="secondary" id="tnUnhide">Unhide</button>':'<button type="button" class="secondary" id="tnHide">Hide from list</button>'):ended?'<button type="button" class="secondary danger" id="tnArchive">Archive</button>':'<button type="button" class="secondary danger" id="tnEnd">End tournament</button><button type="button" class="secondary danger" id="tnArchive">Archive</button>';
-      adminBar='<div class="tn-admin-bar" data-tn-actions>'+setup+life+'</div>';
+      const reg=t.status==="registration_open"?'<button type="button" class="secondary" id="tnRegClose">Close sign-ups</button>':t.status==="registration_closed"?'<button type="button" class="secondary" id="tnRegOpen">Reopen sign-ups</button>':'';
+      adminBar='<div class="tn-admin-bar" data-tn-actions>'+reg+setup+life+'</div>';
     }
     const hero='<header class="tn-hero" id="tnHero"><div class="tn-hero-top"><button type="button" class="tn-back" id="tnBack"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>All tournaments</button>'+tnStateHtml(t.status)+'</div>'+(isTrio?'<span class="tn-ghost" aria-hidden="true">'+(Number(t.rules_json?.team_size)||tGames)+'v'+(Number(t.rules_json?.team_size)||tGames)+'</span>':'')+'<h2>'+esc(t.name)+'</h2>'+(t.description?'<p class="tn-lede">'+esc(t.description)+'</p>':'')
       +'<div class="tn-chips"><span class="tn-chip">'+esc(TN_FORMAT[t.format]||t.format)+'</span><span class="tn-chip">'+(t.competition_type==="team"?"Team":"Individual")+'</span></div><ul class="tn-facts">'+facts.map(f=>'<li><span>'+esc(f[0])+'</span><b>'+esc(f[1])+'</b></li>').join("")+'</ul>'+(isTrio?'<ol class="tn-how"><li><b>Lock</b><span>Captains pick who plays each board</span></li><li><b>Play</b><span>'+tGames+' separate 1v1 games</span></li><li><b>Win</b><span>More games takes the 3 points</span></li></ol>':'')+regBtn+mineLine+adminBar+'</header>';
@@ -4558,6 +4559,14 @@ $("playersBody").innerHTML = shown.map(p =>
     bindScoreForms(detail,kind=>{openTournament(id);toast(kind==="admin"?"Result saved and approved.":t.score_workflow==="participant_opponent_admin"?"Score submitted. Your opponent needs to confirm it.":"Score submitted. An admin will review it.");},msg=>{status("tournamentStatus",msg,"error");toast(msg);});
     $("tnBack")?.addEventListener("click",()=>{tnOpen=null;setRoute("tournaments");document.title="Tournaments · "+SITE_TITLE;applyTnVisibility();loadTournaments();window.scrollTo({top:0,behavior:"smooth"});});
     $("tnEnd")?.addEventListener("click",()=>tnLifecycle(t,"completed"));
+    const tnReg=async open=>{
+      if(!confirm(open?"Reopen sign-ups for “"+t.name+"”? Members can register again.":"Close sign-ups for “"+t.name+"”? Nobody new can register. Already registered players stay in, and fixtures work as normal. You can reopen it any time."))return;
+      const {error}=await client.rpc("tournament_admin_set_registration",{p_tournament_id:t.id,p_open:open});
+      if(error){status("tournamentStatus",error.message,"error");toast(error.message);return;}
+      toast(open?"Sign-ups reopened.":"Sign-ups closed.");await loadTournaments();openTournament(t.id);
+    };
+    $("tnRegClose")?.addEventListener("click",()=>tnReg(false));
+    $("tnRegOpen")?.addEventListener("click",()=>tnReg(true));
     $("tnArchive")?.addEventListener("click",()=>tnLifecycle(t,"archived"));
     $("tnRestore")?.addEventListener("click",()=>tnLifecycle(t,"completed"));
     $("tnHide")?.addEventListener("click",()=>tnHide(t,true));
