@@ -175,7 +175,7 @@
   // ---- Rules page (editable by admins) ----
   let rulesData=null,rulesDraft=null;
   const RULES_DEF={title:"Rules",subtitle:"How matches count, how the monthly award works, and how BPC competitions are run.",sections:[
-    {title:"Monthly league",body:"- Every approved and counted friendly match earns points: 3 for a win, 1 for a draw, 0 for a loss.\n- At most **80 counted matches** per player each month.\n- At most **5 counted matches** between the same two players each month. This includes matches either of you submitted.\n- Matches over these limits are still approved and kept in your history, but they do not count for the table.\n- The table is ordered by points, then goal difference, then wins, then head-to-head points."},
+    {title:"Monthly league",body:"- Every approved and counted friendly match earns points: 3 for a win, 1 for a draw, 0 for a loss.\n- At most **80 counted matches** per player each month.\n- At most **5 counted matches** between the same two players each month. This includes matches either of you submitted.\n- Matches over these limits are still approved and kept in your history. They don't count for the table, but they do count in Head to Head, along with tournament games.\n- The table is ordered by points, then goal difference, then wins, then head-to-head points."},
     {title:"Monthly award",body:"To be eligible for the monthly award, a player needs, within the same month:\n- at least **40 counted matches**,\n- of which at least **25 against COBEG XI players**,\n- covering at least **5 different COBEG XI players**.\n\nThe award ring on the leaderboard and the tracker on your dashboard show your progress."},
     {title:"Submitting results",body:"- Enter the final score exactly as played, with the correct opponent and date.\n- A result counts only after an admin approves it. Pending or rejected results do not affect the table.\n- An admin may reject a result that is wrong, duplicated or cannot be confirmed."},
     {title:"BPC Trio",body:"- **Teams.** Each team has 3 players in a fixed original lineup: 1st, 2nd and 3rd pick. Only the Management Committee can change it.\n- **Fixtures.** Each fixture is three 1v1 games: 1st pick v 1st pick, 2nd v 2nd, 3rd v 3rd. The team that wins more games takes 3 points; a draw is 1 point.\n- **Home and swap.** Every fixture has a home team, and home games are shared out evenly. Only the home captain may switch their 1st and 2nd pick, once per fixture, before the deadline and before boards 1 or 2 are played. The 3rd pick stays, and there is no counter-swap.\n- **Walkover.** If a player cannot play a round, their captain reports it and an admin confirms. That board goes 3–0 to the opponent. If both players are missing, neither team gets the board.\n- **Replacement.** A player who leaves the tournament is replaced by the Management Committee in the same slot, before the round starts. Each team has up to 2 replacements.\n- **Man of the Match.** The winning captain chooses the MOTM from their own players who played, within 24 hours. After that, an admin chooses."},
@@ -320,8 +320,8 @@
       return '<div class="lim-row'+(full?' full':near?' near':'')+'"><div class="lim-top"><span>'+label+'</span><b>'+used+' of '+max+'</b></div><div class="lim-bar"><i style="width:'+pct+'%"></i></div>'
         +(pend?'<small>'+pend+' more waiting for approval.</small>':'')+(full?'<small class="lim-warn">'+warnTxt+'</small>':near?'<small class="lim-warn">Your pending results will reach the limit if approved.</small>':'')+'</div>';
     };
-    box.innerHTML=meter('Counted v '+esc(opp)+' in '+esc(data.month),data.pair_total,data.pair_pending,data.pair_max,'Limit reached. Another match v '+esc(opp)+' this month will be approved but not counted.')
-      +meter('Your counted matches in '+esc(data.month),data.month_total,data.month_pending,data.month_max,'Monthly limit reached. More matches this month will not count.');
+    box.innerHTML=meter('Counted v '+esc(opp)+' in '+esc(data.month),data.pair_total,data.pair_pending,data.pair_max,'5 of 5 reached. You can still submit: more matches v '+esc(opp)+' this month go to Head to Head only and don’t count for the leaderboard.')
+      +meter('Your counted matches in '+esc(data.month),data.month_total,data.month_pending,data.month_max,'80 of 80 reached. More matches this month go to Head to Head only and don’t count for the leaderboard.');
     box.classList.remove("hidden");
   }
   ["opponentType","cobegOpponent","otherOpponent","matchDate"].forEach(id=>{const el=$(id);if(el)el.addEventListener("change",refreshSubmitLimits);});
@@ -2072,16 +2072,21 @@ $("playersBody").innerHTML = shown.map(p =>
     }
     renderH2h();loadLegends();
   }
+  let h2hSrc="all";
   async function renderH2h(){
     const a=$("h2hA").value,b=$("h2hB").value,box=$("h2hResult");
     const P=id=>(state.h2hPlayers||[]).find(p=>p.id===id);
     if(!a||!b||a===b){
-      box.innerHTML='<div class="h2h-empty"><b>'+(a&&a===b?"Pick two different players.":"Choose two players to start the rivalry.")+'</b><span>Every counted result between them shows up here.</span></div>';return;
+      box.innerHTML='<div class="h2h-empty"><b>'+(a&&a===b?"Pick two different players.":"Choose two players to start the rivalry.")+'</b><span>Every result between them shows up here: league, extra friendlies and tournament games.</span></div>';return;
     }
     box.innerHTML=skel("cards");
-    const {data,error}=await client.rpc("get_head_to_head",{p_a:a,p_b:b});
+    let {data,error}=await client.rpc("get_head_to_head_all",{p_a:a,p_b:b});
+    if(error){const r=await client.rpc("get_head_to_head",{p_a:a,p_b:b});data=(r.data||[]).map(m=>Object.assign({source:"league",label:"League"},m));error=r.error;}
     if(error){box.innerHTML='<div class="h2h-empty"><b>Could not load this rivalry.</b><span>'+esc(error.message)+'</span></div>';return;}
-    const A=nameOf(P(a)),B=nameOf(P(b)),ms=data||[];
+    const allMs=data||[],cnt={all:allMs.length,friendly:allMs.filter(m=>m.source!=="tournament").length,tournament:allMs.filter(m=>m.source==="tournament").length};
+    if(!cnt[h2hSrc])h2hSrc="all";
+    const A=nameOf(P(a)),B=nameOf(P(b)),ms=allMs.filter(m=>h2hSrc==="all"||(h2hSrc==="tournament"?m.source==="tournament":m.source!=="tournament"));
+    const chips=allMs.length&&cnt.tournament&&cnt.friendly?'<div class="h2h-src" role="tablist" aria-label="Which matches">'+[["all","All"],["friendly","Friendlies"],["tournament","Tournaments"]].map(([k,l])=>'<button type="button" role="tab" aria-selected="'+(k===h2hSrc)+'" class="'+(k===h2hSrc?'on':'')+'" data-h2h-src="'+k+'">'+l+' <i>'+cnt[k]+'</i></button>').join("")+'</div>':'';
     const n=ms.length;
     const t={w:[0,0],gf:[0,0],cs:[0,0],big:[0,0],d:0,streak:[0,0]};
     let run=[0,0];
@@ -2121,7 +2126,7 @@ $("playersBody").innerHTML = shown.map(p =>
       const x=side?m.b_goals:m.a_goals,y=side?m.a_goals:m.b_goals;
       return '<i class="fm '+(x>y?'w':x<y?'l':'d')+'">'+(x>y?'W':x<y?'L':'D')+'</i>';
     }).join("")||'<em>—</em>';
-    box.innerHTML=
+    box.innerHTML=chips+
       '<div class="h2h-arena">'+
         '<div class="h2h-side h2h-left link-player'+(lead===0?' is-lead':'')+'" data-player="'+esc(a)+'">'+avBig(A,a,"h2h-av")+'<b class="h2h-name">'+esc(A)+'</b><span class="h2h-wins">'+t.w[0]+'<small>wins</small></span><span class="h2h-form">'+form(0)+'</span></div>'+
         '<div class="h2h-mid"><span class="h2h-vs">VS</span><span class="h2h-played">'+n+' meeting'+(n===1?'':'s')+'</span></div>'+
@@ -2136,8 +2141,9 @@ $("playersBody").innerHTML = shown.map(p =>
       '</div>'+
       '<h3 class="h2h-hist-title">Match history</h3><div class="h2h-hist">'+ms.map(m=>{
         const r=m.a_goals>m.b_goals?"a":m.a_goals<m.b_goals?"b":"d";
-        return '<div class="h2h-m r-'+r+'"><span class="d">'+prettyDate(m.match_date)+'</span><span class="n l'+(r==="a"?' win':'')+'">'+esc(A)+'</span><span class="sc">'+m.a_goals+' – '+m.b_goals+'</span><span class="n r'+(r==="b"?' win':'')+'">'+esc(B)+'</span></div>';
+        return '<div class="h2h-m r-'+r+'"><span class="d">'+prettyDate(m.match_date)+'<em class="h2h-tag t-'+esc(m.source||"league")+'">'+esc(m.label||"League")+'</em></span><span class="n l'+(r==="a"?' win':'')+'">'+esc(A)+'</span><span class="sc">'+m.a_goals+' – '+m.b_goals+'</span><span class="n r'+(r==="b"?' win':'')+'">'+esc(B)+'</span></div>';
       }).join("")+'</div>':'');
+    box.querySelectorAll("[data-h2h-src]").forEach(x=>x.addEventListener("click",()=>{h2hSrc=x.dataset.h2hSrc;renderH2h();}));
   }
   $("h2hA").addEventListener("change",renderH2h);
   $("h2hB").addEventListener("change",renderH2h);
@@ -2904,6 +2910,7 @@ $("playersBody").innerHTML = shown.map(p =>
       '<div class="pf-scope"><button type="button" class="'+(pfScope.mode==="all"?'on':'')+'" data-pfs="all">All time</button><button type="button" class="'+(pfScope.mode==="month"?'on':'')+'" data-pfs="month">Month</button>'+(pfScope.mode==="month"?'<input type="month" id="pfMonth" value="'+esc(pfScope.month)+'">':'')+'</div>'+
       '<div class="pf-tiles">'+
         [["Matches",st.n],["Win rate",st.rate+"%"],["W · D · L",st.w+" · "+st.d+" · "+st.l],["Goals",st.gf+" – "+st.ga],["Clean sheets",st.cs],["Points",st.pts]].map(t=>'<div class="pf-tile"><b>'+t[1]+'</b><span>'+t[0]+'</span></div>').join("")+'</div>'+
+      '<div class="pf-alltime" id="pfAllTime" hidden></div>'+
       '<div class="pf-grid">'+
         '<section class="pf-card"><h3>Recent form</h3><div class="pf-form">'+(form.map(r=>'<i class="fm '+pfRes(r)+'">'+pfRes(r).toUpperCase()+'</i>').join("")||'<em>No matches yet</em>')+'</div>'+
           '<h3>Points by month</h3>'+chart+(bestM&&bestM.p?'<p class="pf-note">Best month: '+monthLabel(bestM.k)+' with '+bestM.p+' points.</p>':'')+'</section>'+
@@ -2916,6 +2923,13 @@ $("playersBody").innerHTML = shown.map(p =>
       '<section class="pf-card pf-wide"><h3>Latest matches</h3><div class="pf-ms">'+recent+'</div></section>'+
       '';
     bindPlayerCard(box);
+    // all-time record across everything: league, extra friendlies and tournament games
+    cached("at:"+id,60000,()=>client.rpc("get_player_alltime",{p_player:id})).then(r=>{
+      const x=r&&r.data&&r.data[0],el=$("pfAllTime");if(!x||!el||state.viewPlayerId!==id||!x.played)return;
+      const extra=[x.extra?x.extra+" extra friendl"+(x.extra===1?"y":"ies"):"",x.tournament?x.tournament+" tournament game"+(x.tournament===1?"":"s"):""].filter(Boolean).join(" and ");
+      el.innerHTML='<b>All-time v everyone</b><span>'+x.played+' played · '+x.wins+'W '+x.draws+'D '+x.losses+'L · goals '+x.goals_for+'–'+x.goals_against+'</span>'+(extra?'<small>Includes '+extra+' that don’t count for the leaderboard.</small>':'');
+      el.hidden=false;
+    }).catch(()=>{});
     box.querySelectorAll("[data-pfs]").forEach(b=>b.addEventListener("click",()=>{pfScope.mode=b.dataset.pfs;renderPlayerPage();}));
     const pm=$("pfMonth");if(pm)pm.addEventListener("change",()=>{pfScope.month=pm.value||monthNow;renderPlayerPage();});
     $("pfShare").addEventListener("click",async e=>{

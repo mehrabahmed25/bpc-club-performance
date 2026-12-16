@@ -3397,3 +3397,20 @@ html:not(.th-on) .sky-day #stGrass stop:first-child{stop-color:#169a5e}html:not(
 .tx-ko-slot span{flex:1}
 .tx-split>*,.tx-main{min-width:0}
 .tx-ko-slot span{overflow-wrap:anywhere}
+
+/* Head to Head: all sources */
+.h2h-src{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}
+.h2h-src button{border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:999px;padding:7px 14px;font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.h2h-src button i{font-style:normal;opacity:.6;margin-left:3px}
+.h2h-src button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.h2h-m .d{display:flex;flex-direction:column;gap:3px}
+.h2h-tag{font-style:normal;font-size:10.5px;font-weight:700;line-height:1.2;color:#14306f;background:#e8eefc;border-radius:6px;padding:2px 6px;width:max-content;max-width:100%}
+.h2h-tag.t-extra{color:#6a4b00;background:#fdf1d6}
+.h2h-tag.t-tournament{color:#0d5b3a;background:#dcf3e6}
+/* over-limit friendly: an information note, not an error */
+.lim-row.full .lim-bar i{background:var(--flood)}
+.lim-row.full .lim-warn{color:var(--muted)}
+/* profile: all-time record */
+.pf-alltime{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:12px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;font-size:14px}
+.pf-alltime b{font-family:var(--display)}
+.pf-alltime small{flex-basis:100%;color:var(--muted);font-size:12px}
