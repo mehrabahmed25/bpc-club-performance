@@ -3414,3 +3414,54 @@ html:not(.th-on) .sky-day #stGrass stop:first-child{stop-color:#169a5e}html:not(
 .pf-alltime{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;margin:12px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:#fff;font-size:14px}
 .pf-alltime b{font-family:var(--display)}
 .pf-alltime small{flex-basis:100%;color:var(--muted);font-size:12px}
+
+/* ===== Home spotlight ===== */
+.spot{margin:0 0 18px}
+.spot-card{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(240px,340px);gap:22px;align-items:center;padding:24px;border-radius:22px;overflow:hidden;color:#eef2ff;
+  background:radial-gradient(120% 140% at 0% 0%,#1d3a80 0%,#0b1b45 55%,#060e26 100%);box-shadow:0 18px 40px rgba(6,14,38,.28);border:1px solid rgba(246,183,60,.25)}
+.spot-card.no-poster{grid-template-columns:1fr}
+.spot-card:before{content:"";position:absolute;inset:auto -10% -60% 40%;height:120%;background:radial-gradient(closest-side,rgba(246,183,60,.18),transparent);pointer-events:none}
+.spot-copy{position:relative;display:grid;gap:10px;justify-items:start}
+.spot-tag{font-size:12px;font-weight:800;letter-spacing:.04em;color:#1a1200;background:#f6b73c;border-radius:999px;padding:4px 10px}
+.spot-copy h2{margin:0;font-family:var(--display);font-size:clamp(26px,4.2vw,42px);line-height:1.05;color:#fff}
+.spot-copy p{margin:0;color:#c9d4f2;font-size:15px;max-width:52ch}
+.spot-btn{display:inline-flex;align-items:center;gap:9px;margin-top:6px;padding:12px 18px;border-radius:12px;background:#f6b73c;color:#1a1200;font-weight:800;text-decoration:none;box-shadow:0 6px 18px rgba(246,183,60,.35);transition:transform .15s}
+.spot-btn:hover{transform:translateY(-1px)}
+.spot-btn.is-discord{background:#5865f2;color:#fff;box-shadow:0 6px 18px rgba(88,101,242,.4)}
+.spot-btn svg{width:20px;height:20px}
+.spot-x{position:absolute;top:10px;right:10px;width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.12);color:#fff;font-size:14px;cursor:pointer}
+.spot-x:hover{background:rgba(255,255,255,.22)}
+.spot-img{margin:0;position:relative}
+.spot-img img{display:block;width:100%;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+/* match poster drawn by the site */
+.spot-poster{position:relative;aspect-ratio:4/5;border-radius:18px;overflow:hidden;display:grid;grid-template-rows:auto auto 1fr auto;padding:18px;gap:6px;text-align:center;
+  background:linear-gradient(180deg,#0a1636 0%,#10265e 55%,#0a1636 100%);border:1px solid rgba(246,183,60,.45);box-shadow:0 14px 34px rgba(0,0,0,.4),inset 0 0 60px rgba(246,183,60,.08)}
+.spot-beam{position:absolute;top:-30%;width:40%;height:140%;background:linear-gradient(180deg,rgba(255,246,214,.22),transparent 70%);filter:blur(6px);pointer-events:none}
+.spot-beam.b1{left:-8%;transform:rotate(18deg)}
+.spot-beam.b2{right:-8%;transform:rotate(-18deg)}
+.spot-ph{position:relative;display:flex;align-items:center;justify-content:center;gap:8px;font-size:12px;font-weight:700;color:#f6d58a;letter-spacing:.03em}
+.spot-crest{width:30px;height:30px;border-radius:50%}
+.spot-kicker{position:relative;font-family:var(--display);font-weight:800;font-size:clamp(40px,7vw,58px);line-height:1;letter-spacing:.02em;color:transparent;
+  background:linear-gradient(180deg,#fff3c4,#f6b73c 60%,#b9801b);-webkit-background-clip:text;background-clip:text;text-shadow:0 0 30px rgba(246,183,60,.25)}
+.spot-vs{position:relative;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px}
+.spot-vs em{font-style:normal;font-weight:800;font-size:14px;color:#f6b73c;opacity:.9}
+.spot-team{display:grid;justify-items:center;gap:8px;min-width:0}
+.spot-team b{font-size:14px;line-height:1.15;color:#fff;overflow-wrap:anywhere}
+.spot-mono{display:grid;place-items:center;width:64px;height:64px;border-radius:18px;font-family:var(--display);font-weight:800;font-size:20px;color:#fff;
+  background:linear-gradient(145deg,hsl(var(--h) 65% 48%),hsl(var(--h) 70% 30%));box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 0 0 2px rgba(255,255,255,.18)}
+.spot-at{position:relative;font-size:12.5px;font-weight:700;color:#0b1b45;background:#f6b73c;border-radius:10px;padding:7px 10px;justify-self:center}
+@media (max-width:700px){
+  .spot-card{grid-template-columns:1fr;padding:20px 18px;gap:16px}
+  .spot-poster{max-width:340px;width:100%;justify-self:center}
+}
+/* admin editor */
+.spot-admin{display:grid;gap:14px}
+.spot-admin .spot-on{display:flex;align-items:center;gap:8px;font-weight:700}
+.spot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.spot-grid .wide{grid-column:1/-1}
+.spot-fs{border:1px solid var(--line);border-radius:12px;padding:12px}
+.spot-fs legend{font-weight:700;padding:0 6px}
+.spot-actions{display:flex;gap:10px;flex-wrap:wrap}
+@media (max-width:640px){.spot-grid{grid-template-columns:1fr}}
+@media (max-width:700px){.spot-poster{aspect-ratio:auto;min-height:300px}}
+.spot-x{z-index:2}

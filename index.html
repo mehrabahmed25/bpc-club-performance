@@ -112,6 +112,7 @@
   </section>
   <section id="view-home" class="view">
     <div class="nn-strip hidden" id="nnStrip" role="status"></div>
+    <section id="homeSpot" class="spot hidden" aria-label="Club spotlight"></section>
     <section id="homeClips" class="clips hidden" aria-roledescription="carousel" aria-label="Highlight clips"></section>
     <div class="home-hero sdm-hero">
       <svg class="sdm-art" viewBox="0 0 1200 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
@@ -374,6 +375,36 @@
         <div id="clipAdminStatus" class="status"></div>
       </form>
       <div id="clipAdminList" class="poster-admin-list"></div>
+      <div class="section-head compact" id="adm-spotlight"><h2>Home spotlight</h2><p>A message at the top of the Home page, with a button link (Discord, a form, a stream) and a poster. Reuse it for finals, events and big announcements.</p></div>
+      <form id="spotForm" class="panel spot-admin">
+        <label class="spot-on"><input type="checkbox" id="spotOn"> Show the spotlight on Home</label>
+        <div class="spot-grid">
+          <label>Small tag<input id="spotTag" maxlength="30" placeholder="e.g. Tonight"></label>
+          <label>Headline<input id="spotTitle" maxlength="90" placeholder="e.g. Are you guys ready for the final?" required></label>
+          <label class="wide">Message<textarea id="spotText" maxlength="240" rows="2" placeholder="Optional short line under the headline"></textarea></label>
+          <label>Button text<input id="spotBtn" maxlength="30" placeholder="e.g. Join us on Discord"></label>
+          <label>Button link<input id="spotUrl" type="url" placeholder="https://discord.gg/..."></label>
+          <label>Hide automatically after<input id="spotUntil" type="datetime-local"></label>
+          <label>Poster<select id="spotPosterType"><option value="matchup">Match poster (made by the site, no upload)</option><option value="image">An announcement image</option><option value="none">No poster</option></select></label>
+        </div>
+        <fieldset id="spotMatchup" class="spot-fs"><legend>Match poster</legend>
+          <div class="spot-grid">
+            <label>Fill from a fixture<select id="spotTour"><option value="">Choose tournament</option></select></label>
+            <label>&nbsp;<select id="spotFixture" disabled><option value="">Choose fixture</option></select></label>
+            <label>Big word<input id="spotKicker" maxlength="20" placeholder="e.g. FINAL"></label>
+            <label>Competition<input id="spotComp" maxlength="40" placeholder="e.g. BPC Trio"></label>
+            <label>Side A<input id="spotA" maxlength="40"></label>
+            <label>Side B<input id="spotB" maxlength="40"></label>
+            <label>Kick-off / deadline<input id="spotAt" type="datetime-local"></label>
+          </div>
+        </fieldset>
+        <fieldset id="spotImage" class="spot-fs hidden"><legend>Announcement image</legend>
+          <label>Image<select id="spotPosterId"><option value="">Choose a posted announcement</option></select></label>
+          <p class="small">Images are posted in Announcements below. Keep them small (under 300 KB) to save bandwidth.</p>
+        </fieldset>
+        <div class="spot-actions"><button class="primary" type="submit">Save spotlight</button><button class="secondary" type="button" id="spotOff">Turn off</button></div>
+        <div id="spotStatus" class="status"></div>
+      </form>
       <div class="section-head compact"><h2>Announcements</h2><p>Post an announcement image (champions, new tournaments, finals). Active announcements rotate on the Home page until you remove them.</p></div>
       <form id="posterForm" class="panel poster-admin-form">
         <label>Title<input id="posterUploadTitle" maxlength="120" placeholder="e.g. November champion" required></label>

@@ -124,7 +124,7 @@
     $("nav").classList.remove("open");
     if(name!=="home")clipsPause();
     document.body.dataset.view=name;
-    if(name==="home"){applySky();setTimeout(parallax,0);maybeAutoPotm();loadHomeClips();loadHomeMatchday();loadPublicPoster();loadHomeTicker();loadHomeAuction();loadHomeTeam();loadHomeHouses();loadHomeStories();}
+    if(name==="home"){applySky();setTimeout(parallax,0);maybeAutoPotm();loadSpot();loadHomeClips();loadHomeMatchday();loadPublicPoster();loadHomeTicker();loadHomeAuction();loadHomeTeam();loadHomeHouses();loadHomeStories();}
     else { $("uclPosterSection").classList.add("hidden"); if(posterTimer){clearInterval(posterTimer);posterTimer=null;} }
     if(name==="leaderboard")loadLeaderboard();
     if(name==="h2h")loadH2hPage();
@@ -473,6 +473,119 @@
     $("authSubmit").disabled=true;$("matchSubmit").disabled=true;
   }
 
+
+  /* ================= Home spotlight (admin-managed message + link + poster) ================= */
+  // Stored in site_content key "spotlight". The match poster is drawn by the site from saved text,
+  // so it costs no storage or bandwidth and works for signed-out visitors too.
+  let spotCfg=null,spotTick=null;
+  const spotInitials=n=>String(n||"?").trim().split(/\s+/).map(w=>w[0]).join("").slice(0,3).toUpperCase();
+  const spotHue=n=>{let h=0;for(const ch of String(n))h=(h*31+ch.charCodeAt(0))%360;return h;};
+  function spotWhen(at){
+    if(!at)return "";
+    const d=new Date(at),diff=d-Date.now();
+    const clock=d.toLocaleString("en-GB",{weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit",hour12:true,timeZone:"Asia/Dhaka"});
+    if(diff<=0)return clock;
+    const h=Math.floor(diff/3600000),m=Math.floor(diff%3600000/60000);
+    return clock+" · in "+(h?h+"h ":"")+m+"m";
+  }
+  function spotPosterHtml(c){
+    const p=c.poster||{};
+    if(p.type==="image"&&p.image_path){
+      const u=client.storage.from("bpc-posters").getPublicUrl(p.image_path).data.publicUrl;
+      return '<figure class="spot-img"><img src="'+esc(u)+'" alt="'+esc(c.title||"Poster")+'" loading="lazy"></figure>';
+    }
+    if(p.type!=="matchup"||!(p.a||p.b))return "";
+    const side=(n,k)=>'<div class="spot-team t-'+k+'" style="--h:'+spotHue(n)+'"><span class="spot-mono">'+esc(spotInitials(n))+'</span><b>'+esc(n||"TBD")+'</b></div>';
+    return '<div class="spot-poster" role="img" aria-label="'+esc((p.kicker||"Match")+": "+(p.a||"TBD")+" v "+(p.b||"TBD"))+'">'+
+      '<i class="spot-beam b1"></i><i class="spot-beam b2"></i>'+
+      '<div class="spot-ph"><img src="icons/icon-192.png" alt="" class="spot-crest"><span>'+esc(p.comp||"Brahmanbaria Pes Club")+'</span></div>'+
+      '<div class="spot-kicker">'+esc(p.kicker||"MATCHDAY")+'</div>'+
+      '<div class="spot-vs">'+side(p.a,"a")+'<em>VS</em>'+side(p.b,"b")+'</div>'+
+      (p.at?'<div class="spot-at" data-spot-at="'+esc(p.at)+'">'+esc(spotWhen(p.at))+'</div>':'')+
+    '</div>';
+  }
+  function renderSpot(){
+    const box=$("homeSpot");if(!box)return;
+    const c=spotCfg;
+    const closed=(()=>{try{return localStorage.getItem("bpc_spot_closed");}catch(e){return null;}})();
+    if(!c||!c.on||(c.until&&new Date(c.until)<new Date())||closed===String(c.v)){box.classList.add("hidden");box.innerHTML="";return;}
+    const url=/^https?:\/\//i.test(c.url||"")?c.url:"";
+    const discord=/discord\.(gg|com)/i.test(url);
+    const poster=spotPosterHtml(c);
+    box.innerHTML='<div class="spot-card'+(poster?'':' no-poster')+'">'+
+      '<div class="spot-copy">'+(c.tag?'<span class="spot-tag">'+esc(c.tag)+'</span>':'')+
+        '<h2>'+esc(c.title||"")+'</h2>'+(c.text?'<p>'+esc(c.text)+'</p>':'')+
+        (url?'<a class="spot-btn'+(discord?' is-discord':'')+'" href="'+esc(url)+'" target="_blank" rel="noopener">'+(discord?'<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18 18 0 0 0-5.6 0L8.6 3a19.6 19.6 0 0 0-4.9 1.4C.6 9-.3 13.5.1 18a19.8 19.8 0 0 0 6 3l1.3-2.1a12.8 12.8 0 0 1-2-1l.5-.4a14 14 0 0 0 12.2 0l.5.4c-.6.4-1.3.7-2 1L18 21a19.7 19.7 0 0 0 6-3c.5-5.2-.8-9.7-3.7-13.6ZM8 15.3c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4Z"/></svg>':'')+esc(c.btn||"Open link")+'</a>':'')+
+      '</div>'+poster+
+      '<button type="button" class="spot-x" aria-label="Hide this message">✕</button></div>';
+    box.classList.remove("hidden");
+    box.querySelector(".spot-x").onclick=()=>{try{localStorage.setItem("bpc_spot_closed",String(c.v));}catch(e){}box.classList.add("hidden");};
+    clearInterval(spotTick);
+    const at=box.querySelector("[data-spot-at]");
+    if(at)spotTick=setInterval(()=>{if(!document.body.contains(at)){clearInterval(spotTick);return;}at.textContent=spotWhen(at.dataset.spotAt);},30000);
+  }
+  async function loadSpot(){
+    if(!client)return;
+    try{const {data}=await client.from("site_content").select("value").eq("key","spotlight").maybeSingle();spotCfg=(data&&data.value)||null;}catch(e){spotCfg=null;}
+    renderSpot();
+  }
+  // ---- admin editor ----
+  const spotLocal=iso=>{if(!iso)return "";const d=new Date(iso);const p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes());};
+  const spotIso=v=>v?new Date(v).toISOString():null;
+  let spotAdminReady=false,spotFixtures=[];
+  async function loadSpotAdmin(){
+    const f=$("spotForm");if(!f||!state.isAdmin)return;
+    if(!spotCfg)await loadSpot();
+    const c=spotCfg||{},p=c.poster||{type:"matchup"};
+    $("spotOn").checked=!!c.on;$("spotTag").value=c.tag||"";$("spotTitle").value=c.title||"";$("spotText").value=c.text||"";
+    $("spotBtn").value=c.btn||"";$("spotUrl").value=c.url||"";$("spotUntil").value=spotLocal(c.until);
+    $("spotPosterType").value=p.type||"matchup";$("spotKicker").value=p.kicker||"";$("spotComp").value=p.comp||"";
+    $("spotA").value=p.a||"";$("spotB").value=p.b||"";$("spotAt").value=spotLocal(p.at);
+    const showFs=()=>{$("spotMatchup").classList.toggle("hidden",$("spotPosterType").value!=="matchup");$("spotImage").classList.toggle("hidden",$("spotPosterType").value!=="image");};
+    showFs();
+    const {data:tours}=await client.from("tournament_tournaments").select("id,name,status,hidden_at").not("status","in","(archived,cancelled,draft)").is("hidden_at",null).order("created_at",{ascending:false});
+    $("spotTour").innerHTML='<option value="">Choose tournament</option>'+(tours||[]).map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>').join("");
+    const {data:posters}=await client.from("site_posters").select("id,title,image_path").eq("is_active",true).order("published_at",{ascending:false}).limit(30);
+    $("spotPosterId").innerHTML='<option value="">Choose a posted announcement</option>'+(posters||[]).map(x=>'<option value="'+esc(x.image_path)+'"'+(x.image_path===p.image_path?' selected':'')+'>'+esc(x.title||"Announcement")+'</option>').join("");
+    if(spotAdminReady)return;spotAdminReady=true;
+    $("spotPosterType").addEventListener("change",showFs);
+    $("spotTour").addEventListener("change",async()=>{
+      const tid=$("spotTour").value,sel=$("spotFixture");sel.disabled=true;sel.innerHTML='<option value="">Loading…</option>';
+      if(!tid){sel.innerHTML='<option value="">Choose fixture</option>';return;}
+      const tour=(tours||[]).find(t=>t.id===tid);
+      const [{data:ms},{data:ros},{data:parts}]=await Promise.all([
+        client.from("tournament_matches").select("id,stage_id,round_number,match_number,participant_a_id,participant_b_id,status,deadline_at").eq("tournament_id",tid).not("participant_b_id","is",null).order("round_number",{ascending:false}).order("match_number"),
+        client.rpc("tournament_rosters",{p_tournament_id:tid}),
+        client.from("tournament_participants").select("id,external_name,user_id").eq("tournament_id",tid)]);
+      const names={};(ros||[]).forEach(r=>{if(r.team_name)names[r.participant_id]=r.team_name;});
+      const uids=(parts||[]).filter(x=>x.user_id&&!names[x.id]).map(x=>x.user_id);
+      if(uids.length){const {data:pl}=await client.from("players").select("user_id,display_name").in("user_id",uids);const byU={};(pl||[]).forEach(x=>byU[x.user_id]=x.display_name);(parts||[]).forEach(x=>{if(!names[x.id])names[x.id]=x.external_name||byU[x.user_id]||"TBD";});}
+      (parts||[]).forEach(x=>{if(!names[x.id])names[x.id]=x.external_name||"TBD";});
+      const open=(ms||[]).filter(m=>!["approved","completed","cancelled"].includes(m.status));
+      const list=(open.length?open:(ms||[])).slice(0,30);
+      const labels=await Promise.all(list.map(m=>client.rpc("tn_round_label",{p_match_id:m.id}).then(r=>r.data||("Round "+m.round_number),()=>"Round "+m.round_number)));
+      spotFixtures=list.map((m,i)=>({id:m.id,round:labels[i],a:names[m.participant_a_id]||"TBD",b:names[m.participant_b_id]||"TBD",at:m.deadline_at,comp:tour?tour.name:""}));
+      sel.innerHTML='<option value="">Choose fixture</option>'+spotFixtures.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.round+": "+x.a+" v "+x.b)+'</option>').join("");
+      sel.disabled=false;
+    });
+    $("spotFixture").addEventListener("change",()=>{
+      const x=spotFixtures.find(y=>y.id===$("spotFixture").value);if(!x)return;
+      $("spotA").value=x.a;$("spotB").value=x.b;$("spotComp").value=x.comp;$("spotKicker").value=String(x.round).replace(/^Round /,"Round ").toUpperCase();
+      if(x.at)$("spotAt").value=spotLocal(x.at);
+    });
+    const save=async on=>{
+      const v={on,v:Date.now(),tag:$("spotTag").value.trim(),title:$("spotTitle").value.trim(),text:$("spotText").value.trim(),btn:$("spotBtn").value.trim(),url:$("spotUrl").value.trim(),until:spotIso($("spotUntil").value),
+        poster:{type:$("spotPosterType").value,kicker:$("spotKicker").value.trim(),comp:$("spotComp").value.trim(),a:$("spotA").value.trim(),b:$("spotB").value.trim(),at:spotIso($("spotAt").value),image_path:$("spotPosterId").value||null}};
+      if(v.url&&!/^https?:\/\//i.test(v.url)){status("spotStatus","The button link must start with https://","error");return;}
+      if(on&&!v.title){status("spotStatus","Add a headline first.","error");return;}
+      const {error}=await client.from("site_content").upsert({key:"spotlight",value:v,updated_at:new Date().toISOString(),updated_by:state.session.user.id});
+      if(error){status("spotStatus","Could not save: "+error.message,"error");return;}
+      spotCfg=v;$("spotOn").checked=on;renderSpot();
+      status("spotStatus",on?"Saved. It's live at the top of Home.":"Turned off. Your text is kept for next time.","success");toast(on?"Spotlight is live.":"Spotlight turned off.");
+    };
+    $("spotForm").addEventListener("submit",e=>{e.preventDefault();save($("spotOn").checked);});
+    $("spotOff").addEventListener("click",()=>save(false));
+  }
   function renderPosterSlide(){
     const section=$("uclPosterSection");
     if(!posterSlides.length){section.classList.add("hidden");return;}
@@ -1320,6 +1433,7 @@ async function loadHistory(){
     await loadIdentity();
     $("adminDenied").classList.toggle("hidden",state.isAdmin);
     $("adminContent").classList.toggle("hidden",!state.isAdmin);
+    if(state.isAdmin)loadSpotAdmin().catch(()=>{});
     if(!state.isAdmin)return;
     loadAdminInbox();buildAdminJump();
     Promise.all([loadTheme(),loadThemeHidden()]).then(themeAdminRender);
@@ -4811,7 +4925,7 @@ $("playersBody").innerHTML = shown.map(p =>
       }
     }
     if(!state.recoveryMode&&!(recoveryHash&&!state.session))routeFromHash();
-    await loadMembers();await loadPublicPoster();await loadHomeClips();
+    await loadMembers();loadSpot();await loadPublicPoster();await loadHomeClips();
   }
   boot();
 })();
