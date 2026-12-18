@@ -546,9 +546,27 @@
     const {data:tours}=await client.from("tournament_tournaments").select("id,name,status,hidden_at").not("status","in","(archived,cancelled,draft)").is("hidden_at",null).order("created_at",{ascending:false});
     $("spotTour").innerHTML='<option value="">Choose tournament</option>'+(tours||[]).map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>').join("");
     const {data:posters}=await client.from("site_posters").select("id,title,image_path").eq("is_active",true).order("published_at",{ascending:false}).limit(30);
-    $("spotPosterId").innerHTML='<option value="">Choose a posted announcement</option>'+(posters||[]).map(x=>'<option value="'+esc(x.image_path)+'"'+(x.image_path===p.image_path?' selected':'')+'>'+esc(x.title||"Announcement")+'</option>').join("");
+    $("spotPosterId").innerHTML='<option value="">Choose a posted announcement</option>'+(p.image_path&&!(posters||[]).some(x=>x.image_path===p.image_path)?'<option value="'+esc(p.image_path)+'" selected>Current spotlight poster</option>':'')+(posters||[]).map(x=>'<option value="'+esc(x.image_path)+'"'+(x.image_path===p.image_path?' selected':'')+'>'+esc(x.title||"Announcement")+'</option>').join("");
     if(spotAdminReady)return;spotAdminReady=true;
     $("spotPosterType").addEventListener("change",showFs);
+    const preview=()=>{const pth=$("spotPosterId").value,box=$("spotPreview");if(!pth){box.classList.add("hidden");box.innerHTML="";return;}
+      box.innerHTML='<img src="'+esc(client.storage.from("bpc-posters").getPublicUrl(pth).data.publicUrl)+'" alt="Poster preview">';box.classList.remove("hidden");};
+    $("spotPosterId").addEventListener("change",preview);preview();
+    $("spotFile").addEventListener("change",async()=>{
+      const file=$("spotFile").files?.[0];if(!file)return;
+      if(file.size>8*1024*1024){status("spotStatus","Image must be 8 MB or smaller.","error");return;}
+      if(!["image/jpeg","image/png","image/webp"].includes(file.type)){status("spotStatus","Please choose a JPG, PNG or WEBP image.","error");return;}
+      status("spotStatus","Uploading poster…");
+      try{
+        const small=await shrinkImage(file,1200);
+        const path="spotlight/"+Date.now()+"-"+(small.name||file.name||"poster").replace(/[^a-zA-Z0-9._-]/g,"_");
+        const up=await withTimeout(client.storage.from("bpc-posters").upload(path,small,{contentType:small.type||file.type,upsert:false,cacheControl:"31536000"}),120000,"The upload");
+        if(up.error)throw up.error;
+        const sel=$("spotPosterId"),o=document.createElement("option");o.value=path;o.textContent="Uploaded: "+(file.name||"poster");sel.insertBefore(o,sel.options[1]||null);sel.value=path;
+        $("spotPosterType").value="image";showFs();preview();$("spotFile").value="";
+        status("spotStatus","Poster uploaded ("+Math.round((small.size||file.size)/1024)+" KB). Press Save spotlight to put it live.","success");
+      }catch(err){status("spotStatus","Could not upload the poster: "+(err.message||"unknown error"),"error");}
+    });
     $("spotTour").addEventListener("change",async()=>{
       const tid=$("spotTour").value,sel=$("spotFixture");sel.disabled=true;sel.innerHTML='<option value="">Loading…</option>';
       if(!tid){sel.innerHTML='<option value="">Choose fixture</option>';return;}

@@ -385,7 +385,7 @@
           <label>Button text<input id="spotBtn" maxlength="30" placeholder="e.g. Join us on Discord"></label>
           <label>Button link<input id="spotUrl" type="url" placeholder="https://discord.gg/..."></label>
           <label>Hide automatically after<input id="spotUntil" type="datetime-local"></label>
-          <label>Poster<select id="spotPosterType"><option value="matchup">Match poster (made by the site, no upload)</option><option value="image">An announcement image</option><option value="none">No poster</option></select></label>
+          <label>Poster<select id="spotPosterType"><option value="matchup">Match poster (made by the site, no upload)</option><option value="image">Upload or pick an image</option><option value="none">No poster</option></select></label>
         </div>
         <fieldset id="spotMatchup" class="spot-fs"><legend>Match poster</legend>
           <div class="spot-grid">
@@ -399,8 +399,10 @@
           </div>
         </fieldset>
         <fieldset id="spotImage" class="spot-fs hidden"><legend>Announcement image</legend>
-          <label>Image<select id="spotPosterId"><option value="">Choose a posted announcement</option></select></label>
-          <p class="small">Images are posted in Announcements below. Keep them small (under 300 KB) to save bandwidth.</p>
+          <label>Upload a poster<input id="spotFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <label>Or pick an image already posted<select id="spotPosterId"><option value="">Choose a posted announcement</option></select></label>
+          <div id="spotPreview" class="spot-preview hidden"></div>
+          <p class="small">Uploads are shrunk on your device before sending (about 1200 px wide), so they stay light. JPG, PNG or WEBP up to 8 MB.</p>
         </fieldset>
         <div class="spot-actions"><button class="primary" type="submit">Save spotlight</button><button class="secondary" type="button" id="spotOff">Turn off</button></div>
         <div id="spotStatus" class="status"></div>

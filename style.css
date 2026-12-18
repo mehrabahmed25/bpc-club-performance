@@ -3465,3 +3465,4 @@ html:not(.th-on) .sky-day #stGrass stop:first-child{stop-color:#169a5e}html:not(
 @media (max-width:640px){.spot-grid{grid-template-columns:1fr}}
 @media (max-width:700px){.spot-poster{aspect-ratio:auto;min-height:300px}}
 .spot-x{z-index:2}
+.spot-preview img{display:block;max-width:240px;width:100%;border-radius:12px;border:1px solid var(--line)}
