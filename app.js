@@ -4577,7 +4577,10 @@ $("playersBody").innerHTML = shown.map(p =>
     const accountIds=participants.map(p=>p.user_id).filter(Boolean);
     const memberIds=participants.map(p=>p.cobeg_member_id).filter(Boolean);
     const participantIds=participants.map(p=>p.id);
-    if(accountIds.length){const q=await client.from("profiles").select("id,display_name").in("id",accountIds);(q.data||[]).forEach(x=>entrantNames[x.id]=x.display_name);}
+    // names for everyone (members can't read other accounts directly); club player name first
+    {const q=await client.rpc("tournament_entrant_names",{p_tournament_id:id});
+     if(!q.error&&q.data)q.data.forEach(x=>{entrantNames[x.participant_id]=x.name;if(x.user_id)entrantNames[x.user_id]=x.name;});
+     else if(accountIds.length){const q2=await client.from("profiles").select("id,display_name").in("id",accountIds);(q2.data||[]).forEach(x=>entrantNames[x.id]=x.display_name);}}
     if(memberIds.length){const q=await client.from("cobeg_members").select("id,name").in("id",memberIds);(q.data||[]).forEach(x=>entrantNames[x.id]=x.name);}
     if(participantIds.length){const q=await client.from("tournament_teams").select("participant_id,team_name").in("participant_id",participantIds);(q.data||[]).forEach(x=>entrantNames[x.participant_id]=x.team_name);}
     const tGames=Number(t.rules_json?.games_per_fixture)||1,isTrio=t.competition_type==="team"&&tGames>1;
