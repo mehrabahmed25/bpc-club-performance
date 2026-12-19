@@ -3511,3 +3511,17 @@ html:not(.th-on) .sky-day #stGrass stop:first-child{stop-color:#169a5e}html:not(
 .tn-ko-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12px;flex-basis:100%}
 .tn-ko-pick button{padding:4px 10px;font-size:12px}
 .wc-thirds .table-wrap{max-width:560px}
+/* Home: submit tournament scores right from Your matchday */
+.md-sub{cursor:default;transition:opacity .3s,transform .3s}
+.md-sub:hover{background:#ffffff0f}
+.md-sub.md-gone{opacity:0;transform:translateX(24px)}
+.md-sub-row{display:grid;grid-template-columns:minmax(0,1fr) 44px auto 44px minmax(0,1fr);gap:8px;align-items:center}
+.md-sub-row b{min-width:0;overflow-wrap:anywhere;line-height:1.2}
+.md-opp{text-align:right}
+.md-in-s{width:44px;height:42px;border-radius:10px;border:1px solid #ffffff40;background:#ffffff14;color:#fff;text-align:center;font:800 19px var(--display);padding:0}
+.md-in-s:focus{outline:2px solid var(--flood);outline-offset:1px}
+.md-dash{color:#aab7d3;font-weight:800}
+.md-sub-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px}
+.md-sub-foot a{color:#aab7d3;text-decoration:none}.md-sub-foot a:hover{text-decoration:underline}
+.md-send{padding:8px 16px!important;font-size:14px}
+.md-rej{color:#ffb3b3!important;font-weight:700}

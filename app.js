@@ -3144,10 +3144,34 @@ $("playersBody").innerHTML = shown.map(p =>
       try{
         if(!signed){heroBoard("you",[]);you.innerHTML='<p>Sign in to see your fixtures, deadlines and what needs your score.</p><div class="md-act"><button type="button" class="primary" data-md-go="account">Sign in</button><button type="button" class="ghost" data-md-go="leaderboard">See the table</button></div>';return;}
         const {data}=await client.rpc("tournament_my_matches");
-        const todo=(data||[]).filter(r=>!["approved","completed","bye"].includes(r.status)&&["scheduled","rejected"].includes(r.status)).sort((a,b)=>(a.deadline_at?new Date(a.deadline_at):Infinity)-(b.deadline_at?new Date(b.deadline_at):Infinity)).slice(0,3);
+        const todo=(data||[]).filter(r=>!["approved","completed","bye"].includes(r.status)&&["scheduled","rejected"].includes(r.status)).sort((a,b)=>(a.deadline_at?new Date(a.deadline_at):Infinity)-(b.deadline_at?new Date(b.deadline_at):Infinity)).slice(0,6);
         heroBoard("you",todo.filter(r=>r.deadline_at).slice(0,1).map(r=>({label:"Your next deadline",big:()=>timeLeft(r.deadline_at)||"Past deadline",foot:r.my_name+" v "+(r.opponent_name||"TBD")+" · "+r.tournament_name})));
-        const rows=todo.map(r=>{const left=r.deadline_at?timeLeft(r.deadline_at):null;const when=!r.deadline_at?"No deadline":left?"Due in "+left:"Past deadline";return '<button type="button" class="md-fix'+(r.deadline_at&&!left?' late':'')+'" data-md-tour="'+esc(r.tournament_id)+'"><span><b>'+esc(r.my_name)+'</b> v <b>'+esc(r.opponent_name||"TBD")+'</b></span><small>'+esc(r.tournament_name)+' · '+esc(when)+'</small></button>';}).join("");
-        you.innerHTML='<p class="md-hi">Hi'+(who?' '+esc(who):'')+'.</p>'+(rows||'<p>No tournament fixtures waiting on you.</p>')+'<div class="md-act"><button type="button" class="primary" data-md-go="submit">Submit a result</button><button type="button" class="ghost" data-md-go="profile">My profile</button></div>';
+        // which side of each fixture I'm on, so the score is saved the right way round
+        const side={};
+        if(todo.length){const q=await client.from("tournament_matches").select("id,participant_a_id").in("id",todo.map(r=>r.match_id));(q.data||[]).forEach(m=>{const r=todo.find(x=>x.match_id===m.id);if(r)side[m.id]=m.participant_a_id===r.my_participant_id;});}
+        const rows=todo.map(r=>{
+          const left=r.deadline_at?timeLeft(r.deadline_at):null;const when=!r.deadline_at?"No deadline":left?"Due in "+left:"Past deadline";
+          const where=esc(r.tournament_name)+(r.group_name?' · Group '+esc(r.group_name):'')+(r.stage_type==="group"?' · Matchday '+r.round_number:'')+' · '+esc(when);
+          const rej=r.status==="rejected"?'<small class="md-rej">Score rejected, send it again</small>':'';
+          if(!r.can_submit||!(r.match_id in side))return '<button type="button" class="md-fix'+(r.deadline_at&&!left?' late':'')+'" data-md-tour="'+esc(r.tournament_id)+'"><span><b>'+esc(r.my_name)+'</b> v <b>'+esc(r.opponent_name||"TBD")+'</b></span><small>'+where+'</small>'+rej+'</button>';
+          return '<form class="md-fix md-sub'+(r.deadline_at&&!left?' late':'')+'" data-md-score="'+esc(r.match_id)+'" data-mine-a="'+(side[r.match_id]?1:0)+'" data-me="'+esc(r.my_name)+'" data-opp="'+esc(r.opponent_name||"Opponent")+'" novalidate>'
+            +'<div class="md-sub-row"><b class="md-me">'+esc(r.my_name)+'</b><input inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="Your goals" class="md-in-s"><span class="md-dash">–</span><input inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="'+esc(r.opponent_name||"Opponent")+' goals" class="md-in-s"><b class="md-opp">'+esc(r.opponent_name||"TBD")+'</b></div>'
+            +'<div class="md-sub-foot"><small><a href="#" data-md-open="'+esc(r.tournament_id)+'">'+where+'</a></small><button type="submit" class="primary md-send">Submit</button></div>'+rej+'</form>';
+        }).join("");
+        you.innerHTML='<p class="md-hi">Hi'+(who?' '+esc(who):'')+'.</p>'+(rows||'<p>No tournament fixtures waiting on you.</p>')+'<div class="md-act"><button type="button" class="ghost" data-md-go="profile">My profile</button></div>';
+        you.querySelectorAll("[data-md-open]").forEach(a=>a.addEventListener("click",ev=>{ev.preventDefault();ev.stopPropagation();showView("tournaments");setTimeout(()=>openTournament(a.dataset.mdOpen),80);}));
+        you.querySelectorAll("form[data-md-score]").forEach(f=>f.addEventListener("submit",async ev=>{
+          ev.preventDefault();
+          const ins=f.querySelectorAll(".md-in-s"),mine=ins[0].value.trim(),theirs=ins[1].value.trim();
+          if(!/^\d{1,2}$/.test(mine)||!/^\d{1,2}$/.test(theirs)){toast("Enter a whole-number score in both boxes.");return;}
+          if(!confirm("Submit "+f.dataset.me+" "+mine+" – "+theirs+" "+f.dataset.opp+"?"))return;
+          const btn=f.querySelector(".md-send");btn.disabled=true;btn.textContent="Sending…";
+          const aIsMe=f.dataset.mineA==="1";
+          const {error}=await client.rpc("tournament_submit_result",{p_match_id:f.dataset.mdScore,p_score_a:Number(aIsMe?mine:theirs),p_score_b:Number(aIsMe?theirs:mine),p_note:null});
+          if(error){btn.disabled=false;btn.textContent="Submit";toast(error.message);loadHomeMatchday();return;}
+          toast("Score sent. It's waiting for admin approval.");
+          f.classList.add("md-gone");setTimeout(()=>{f.remove();if(!you.querySelector(".md-fix"))you.querySelector(".md-hi").insertAdjacentHTML("afterend",'<p>No tournament fixtures waiting on you.</p>');},350);
+        }));
       }catch(e){you.innerHTML='<p class="md-dim">Fixtures are unavailable right now.</p>';}
     })();
     // live tournaments
