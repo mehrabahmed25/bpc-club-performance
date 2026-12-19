@@ -4220,7 +4220,7 @@ $("playersBody").innerHTML = shown.map(p =>
     // and knockout rounds are named by size (Quarter Final, Semi Final, Final).
     const stInfo={};(stages||[]).forEach(sg=>stInfo[sg.id]=sg);
     const rk=m=>(Number(stInfo[m.stage_id]?.sequence_number)||1)*1000+m.round_number;
-    const koName=n=>n===1?"Final":n===2?"Semi Final":n===4?"Quarter Final":null;
+    const koName=n=>n===1?"Final":n===2?"Semi Final":n===4?"Quarter Final":n===8?"Round of 16":n===16?"Round of 32":null;
     const rName={};
     [...new Set(matches.map(rk))].forEach(k=>{const ms=matches.filter(m=>rk(m)===k),sg=stInfo[ms[0].stage_id];
       rName[k]=sg&&sg.stage_type==="knockout"?(koName(ms.length)||(sg.name+" round "+ms[0].round_number)):"Round "+ms[0].round_number;});
@@ -4463,14 +4463,98 @@ $("playersBody").innerHTML = shown.map(p =>
       again("Winner saved.");
     }));
   }
-    async function openTournament(id,opts){
+  
+  /* ================= World Cup 48 format: the draw and group tables ================= */
+  let wcPoll=null;
+  async function wcDraw(id,t,stages,matches,nameOf,ended){
+    const body=$("wcDrawBody");if(!body)return;
+    clearInterval(wcPoll);
+    const gs=stages.find(s=>s.stage_type==="group");
+    const [eq,gq]=await Promise.all([
+      client.from("tournament_draw_entries").select("participant_id,pot,rating,games,rank_no,group_id,draw_order,drawn_at").eq("tournament_id",id).order("rank_no"),
+      gs?client.from("tournament_groups").select("id,name,sequence_number").eq("stage_id",gs.id).order("sequence_number"):Promise.resolve({data:[]})
+    ]);
+    const E=eq.data||[],G=gq.data||[];
+    if(!E.length){body.innerHTML='<div class="tn-empty">The pots have not been set yet.</div>';return;}
+    const drawn=E.filter(e=>e.drawn_at).sort((a,b)=>a.draw_order-b.draw_order),started=drawn.length>0,complete=drawn.length===E.length;
+    const last=drawn[drawn.length-1],gName=gid=>(G.find(g=>g.id===gid)||{}).name||"?";
+    const admin=state.tnAdmin&&!ended;
+    const potCount=[1,2,3,4].map(p=>E.filter(e=>e.pot===p).length);
+    const curPot=complete?null:Math.min(...E.filter(e=>!e.drawn_at).map(e=>e.pot));
+    const head=complete?'<div class="wc-status done"><b>Draw complete.</b> '+(matches.some(m=>m.stage_id===(gs&&gs.id))?'Matchday 1 fixtures are below.':'')+'</div>'
+      :started?'<div class="wc-status live"><span class="wc-dot"></span><b>Draw in progress</b> · '+drawn.length+' of '+E.length+' drawn · Pot '+curPot+'</div>'
+      :'<div class="wc-status"><b>The draw hasn’t started.</b> '+(admin?'Check the pots, move anyone who is in the wrong pot, then start the draw.':'Groups appear here live when the admins start the draw.')+'</div>';
+    const latest=last&&!complete?'<div class="wc-latest" key="'+esc(last.participant_id)+'"><span>Pot '+last.pot+'</span><b>'+esc(nameOf(last.participant_id))+'</b><em>Group '+esc(gName(last.group_id))+'</em></div>':'';
+    const groups='<div class="wc-groups">'+G.map(g=>{
+      const inG=E.filter(e=>e.group_id===g.id&&e.drawn_at).sort((a,b)=>a.pot-b.pot);
+      return '<div class="wc-group'+(last&&last.group_id===g.id&&!complete?' hot':'')+'"><h5>Group '+esc(g.name)+'</h5><ol>'+[1,2,3,4].map(p=>{const x=inG.find(e=>e.pot===p);
+        return '<li class="'+(x?'in':'')+(last&&x&&x.participant_id===last.participant_id&&!complete?' new':'')+'"><i>'+p+'</i>'+(x?esc(nameOf(x.participant_id)):'<span>Pot '+p+'</span>')+'</li>';}).join("")+'</ol></div>';
+    }).join("")+'</div>';
+    const pots=complete?'':'<div class="wc-pots">'+[1,2,3,4].filter(p=>!started||E.some(e=>e.pot===p&&!e.drawn_at)).map(p=>'<div class="wc-pot'+(p===curPot&&started?' cur':'')+'"><h5>Pot '+p+' <small>'+potCount[p-1]+'/12</small></h5><ul>'+E.filter(e=>e.pot===p).map(e=>
+      '<li class="'+(e.drawn_at?'gone':'')+'"><span>'+esc(nameOf(e.participant_id))+'</span>'+(admin&&!started?'<select data-wc-pot="'+esc(e.participant_id)+'" aria-label="Pot for '+esc(nameOf(e.participant_id))+'">'+[1,2,3,4].map(n=>'<option value="'+n+'"'+(n===e.pot?' selected':'')+'>Pot '+n+'</option>').join("")+'</select>':'')+'<small title="Rating · games played">'+Number(e.rating).toFixed(2)+' · '+e.games+'g</small></li>').join("")+'</ul></div>').join("")+'</div>';
+    const potsOk=potCount.every(n=>n===12);
+    const ctrls=admin&&!complete?'<div class="wc-ctrls">'
+      +(!started&&!potsOk?'<p class="small wc-warn">Each pot needs exactly 12 players before the draw (now '+potCount.join(" / ")+').</p>':'')
+      +'<button type="button" class="primary" data-wc-draw="next"'+(!started&&!potsOk?' disabled':'')+'>'+(started?'Draw next':'Start the draw')+'</button>'
+      +'<button type="button" class="secondary" data-wc-draw="pot"'+(!started&&!potsOk?' disabled':'')+'>Draw the rest of Pot '+(curPot||1)+'</button>'
+      +'<button type="button" class="secondary" data-wc-draw="all"'+(!started&&!potsOk?' disabled':'')+'>Draw everything</button>'
+      +(!started?'<button type="button" class="secondary" data-wc-recalc>Recalculate pots</button>':'')
+      +'<p class="small">BPC Trio teammates are never drawn into the same group. When the last player is drawn, Matchday 1 is published with a 2-day deadline.</p></div>':'';
+    const help=!started?'<p class="small">Ratings use every game on the site (league, extra friendlies and tournaments). Players with few games are pulled towards the club average.</p>':'';
+    body.innerHTML=head+latest+ctrls+(started?groups+pots:pots+help+groups);
+    body.querySelectorAll("[data-wc-pot]").forEach(sel=>sel.addEventListener("change",async()=>{
+      const {error}=await client.rpc("tournament_wc_set_pot",{p_tid:id,p_participant:sel.dataset.wcPot,p_pot:Number(sel.value)});
+      if(error){toast(error.message);}
+      wcDraw(id,t,stages,matches,nameOf,ended);
+    }));
+    body.querySelector("[data-wc-recalc]")?.addEventListener("click",async()=>{
+      if(!confirm("Recalculate every player's rating and pot? Manual pot changes will be lost."))return;
+      const {error}=await client.rpc("tournament_wc_recompute_pots",{p_tid:id});if(error)toast(error.message);
+      wcDraw(id,t,stages,matches,nameOf,ended);
+    });
+    body.querySelectorAll("[data-wc-draw]").forEach(b=>b.addEventListener("click",async()=>{
+      const mode=b.dataset.wcDraw;
+      if(mode==="all"&&!confirm("Draw every remaining player now?"))return;
+      if(!started&&!confirm("Start the draw? Pots are locked once the first player is drawn."))return;
+      body.querySelectorAll("[data-wc-draw]").forEach(x=>x.disabled=true);
+      const {data,error}=await client.rpc("tournament_wc_draw",{p_tid:id,p_mode:mode});
+      if(error){toast(error.message);status("tournamentStatus",error.message,"error");}
+      if(data&&data.relaxed)toast("Heads up: some BPC Trio teammates had to share a group in this pot.");
+      if(data&&data.remaining===0){toast("Draw complete. Matchday 1 is live.");await openTournament(id,{keep:true});return;}
+      wcDraw(id,t,stages,matches,nameOf,ended);
+    }));
+    // live updates for everyone watching while the draw is running
+    if(started&&!complete){
+      wcPoll=setInterval(async()=>{
+        if(!document.body.contains(body)||document.hidden){if(!document.body.contains(body))clearInterval(wcPoll);return;}
+        const {data}=await client.from("tournament_draw_entries").select("draw_order").eq("tournament_id",id).not("drawn_at","is",null).order("draw_order",{ascending:false}).limit(1);
+        const n=data&&data[0]?data[0].draw_order:0;
+        if(n!==(last?last.draw_order:0)){clearInterval(wcPoll);if(n===E.length)openTournament(id,{keep:true});else wcDraw(id,t,stages,matches,nameOf,ended);}
+      },4000);
+    }
+  }
+  async function wcTables(stageId,target,nameOf){
+    if(!target)return;
+    const {data,error}=await client.rpc("tournament_wc_group_table",{p_stage_id:stageId});
+    if(error){target.innerHTML='<div class="tn-empty">'+esc(error.message)+'</div>';return;}
+    const rows=data||[];if(!rows.length){target.innerHTML='';return;}
+    const groups=[...new Set(rows.map(r=>r.group_name))];
+    const cls=r=>r.pos<=2?'wc-q':r.pos===3&&r.qualified?'wc-q3':'';
+    const tbl=list=>'<div class="table-wrap"><table class="wc-table"><thead><tr><th>#</th><th>Player</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>'+list.map(r=>'<tr class="'+cls(r)+'"><td>'+r.pos+'</td><td>'+esc(r.entrant_name)+'</td><td>'+r.played+'</td><td>'+r.wins+'</td><td>'+r.draws+'</td><td>'+r.losses+'</td><td>'+(r.gd>0?'+':'')+r.gd+'</td><td><b>'+r.points+'</b></td></tr>').join("")+'</tbody></table></div>';
+    const thirds=rows.filter(r=>r.pos===3).sort((a,b)=>a.third_rank-b.third_rank);
+    target.innerHTML='<div class="tn-gstand">'+groups.map(g=>'<div><div class="tn-group-tag"><span>Group '+esc(g)+'</span></div>'+tbl(rows.filter(r=>r.group_name===g))+'</div>').join("")+'</div>'
+      +'<div class="wc-thirds"><h5>Best third-placed players</h5><div class="table-wrap"><table class="wc-table"><thead><tr><th>#</th><th>Player</th><th>Group</th><th>Pts</th><th>GD</th><th>GF</th></tr></thead><tbody>'
+      +thirds.map(r=>'<tr class="'+(r.third_rank<=8?'wc-q3':'wc-out')+(r.third_rank===8?' wc-cut':'')+'"><td>'+r.third_rank+'</td><td>'+esc(r.entrant_name)+'</td><td>'+esc(r.group_name)+'</td><td><b>'+r.points+'</b></td><td>'+(r.gd>0?'+':'')+r.gd+'</td><td>'+r.gf+'</td></tr>').join("")+'</tbody></table></div></div>'
+      +'<p class="small wc-key"><span class="k q"></span>Top 2: through · <span class="k q3"></span>Best 8 third-placed: through. Level on points: head-to-head result first, then goal difference, then goals scored.</p>';
+  }
+  async function openTournament(id,opts){
     const keepY=window.scrollY;
     const {data:t,error}=await client.from("tournament_tournaments").select("*").eq("id",id).maybeSingle();
     if(error||!t){status("tournamentStatus",error?.message||"Tournament unavailable.","error");return;}
     const [pr,mr,sr,rr]=await Promise.all([
       client.from("tournament_participants").select("id,entrant_type,user_id,cobeg_member_id,external_name,status,seed,registered_at").eq("tournament_id",id).order("registered_at"),
-      client.from("tournament_matches").select("id,stage_id,group_id,round_number,match_number,participant_a_id,participant_b_id,score_a,score_b,status,scheduled_at,deadline_at").eq("tournament_id",id).order("round_number").order("match_number"),
-      client.from("tournament_stages").select("id,name,stage_type,sequence_number,status").eq("tournament_id",id).order("sequence_number"),
+      client.from("tournament_matches").select("id,stage_id,group_id,round_number,match_number,participant_a_id,participant_b_id,score_a,score_b,status,scheduled_at,deadline_at,winner_participant_id").eq("tournament_id",id).order("round_number").order("match_number"),
+      client.from("tournament_stages").select("id,name,stage_type,sequence_number,status,settings_json").eq("tournament_id",id).order("sequence_number"),
       client.from("tournament_result_submissions").select("id,match_id,score_a,score_b,status,note,created_at,submitted_by").in("match_id", (await client.from("tournament_matches").select("id").eq("tournament_id",id)).data?.map(m=>m.id)||[]).in("status",["pending","disputed","awaiting_opponent"]).order("created_at")
     ]);
     if(pr.error||mr.error||sr.error||rr.error){status("tournamentStatus",pr.error?.message||mr.error?.message||sr.error?.message||rr.error?.message||"Could not load tournament details.","error");return;}
@@ -4513,13 +4597,31 @@ $("playersBody").innerHTML = shown.map(p =>
     const myCanSubmit=new Set(myRows.filter(x=>x.can_submit).map(x=>x.match_id));
     const myPartIds=new Set([...participants.filter(p=>p.user_id===uid).map(p=>p.id),...myRows.map(x=>x.my_participant_id)]);
     const nameOf=pid=>{const p=participants.find(x=>x.id===pid);return p?entrantLabel(p):"TBD";};
+    const isWC=!!(t.rules_json&&t.rules_json.wc48);
+    // Round names: Matchday n (World Cup groups), Round of 32/16, Quarter Final, Semi Final, Final, 3rd place match
+    const roundLabel=rm=>{
+      const sg=stages.find(x=>x.id===rm[0].stage_id),rn=rm[0].round_number;
+      if(sg&&sg.stage_type==="knockout"){
+        if(sg.settings_json&&sg.settings_json.third_place)return "3rd place match";
+        const n=rm.length;return n===1?"Final":n===2?"Semi Final":n===4?"Quarter Final":n===8?"Round of 16":n===16?"Round of 32":"Round "+rn;
+      }
+      return (sg&&sg.stage_type==="group"&&isWC?"Matchday ":"Round ")+rn;
+    };
+    // a level knockout game: show who went through, or let an admin record the penalty winner
+    const koTie=(m,a,b)=>{
+      const sg=stages.find(x=>x.id===m.stage_id);
+      if(!sg||sg.stage_type!=="knockout"||!["approved","completed"].includes(m.status)||m.score_a==null||m.score_a!==m.score_b)return "";
+      if(m.winner_participant_id)return '<span class="tn-due none">'+esc(nameOf(m.winner_participant_id))+' won on penalties</span>';
+      if(state.tnAdmin&&!ended)return '<span class="tn-ko-pick">Level: who won on penalties? <button type="button" class="secondary" data-ko-win="'+esc(m.id)+'" data-ko-pid="'+esc(m.participant_a_id)+'">'+esc(a)+'</button><button type="button" class="secondary" data-ko-win="'+esc(m.id)+'" data-ko-pid="'+esc(m.participant_b_id)+'">'+esc(b)+'</button></span>';
+      return '<span class="tn-due late">Penalty winner to be confirmed</span>';
+    };
     const renderFixtures=list=>{
       const rounds=[...new Set(list.map(m=>m.round_number))].sort((a,b)=>a-b);
       return rounds.map(rn=>{
         const rm=list.filter(m=>m.round_number===rn).sort((a,b)=>a.match_number-b.match_number);
         const dl=rm.map(m=>m.deadline_at).find(Boolean);
         const roundOpen=rm.some(m=>["scheduled","rejected"].includes(m.status));
-        const head='<div class="tn-round"><b>Round '+rn+'</b>'+(roundOpen&&!ended?dueChip(dl,true):'')+(state.tnAdmin&&roundOpen&&!ended?'<button type="button" class="secondary" data-set-deadline="'+esc(rm[0].stage_id)+'" data-round="'+rn+'">'+(dl?'Change deadline':'Set deadline')+'</button>':'')+'</div>';
+        const head='<div class="tn-round"><b>'+esc(roundLabel(rm))+'</b>'+(roundOpen&&!ended?dueChip(dl,true):'')+(state.tnAdmin&&roundOpen&&!ended?'<button type="button" class="secondary" data-set-deadline="'+esc(rm[0].stage_id)+'" data-round="'+rn+'">'+(dl?'Change deadline':'Set deadline')+'</button>':'')+'</div>';
         const mkCard=m=>{
           const a=nameOf(m.participant_a_id);
           if(!m.participant_b_id)return '<div class="tn-bye"><span class="tn-av" aria-hidden="true"'+av(a)+'>'+esc(initials(a))+'</span><span><b>'+esc(a)+'</b> advances with a bye</span></div>';
@@ -4530,7 +4632,8 @@ $("playersBody").innerHTML = shown.map(p =>
           const foot='<span class="tn-meta">Match '+m.match_number+'</span>'
             +(open&&ended?'<span class="tn-due none">Not played</span>':open?dueChip(m.deadline_at,false):'')
             +(m.status==="rejected"?'<span class="tn-due late">Last score rejected</span>':'')
-            +(TN_MATCH[m.status]?'<span class="tn-due none">'+esc(TN_MATCH[m.status])+'</span>':'');
+            +(TN_MATCH[m.status]?'<span class="tn-due none">'+esc(TN_MATCH[m.status])+'</span>':'')
+            +koTie(m,a,b);
           const mineA=myPartIds.has(m.participant_a_id),mineB=myPartIds.has(m.participant_b_id);
           return renderBoard({id:m.id,mode,done,foot,mine:mineA||mineB,left:{name:a,you:mineA,score:m.score_a},right:{name:b,you:mineB,score:m.score_b}});
         };
@@ -4573,8 +4676,9 @@ $("playersBody").innerHTML = shown.map(p =>
     if(state.tnAdmin){
       const setup=ended?'':'<button type="button" class="secondary" id="tournamentAddEntrant">Add entrant</button><button type="button" class="secondary" id="tournamentAddStage">Create stage</button><button type="button" class="secondary" id="tournamentSetupStages">Set up default stages</button>';
       const life=t.status==="draft"?'':t.status==="archived"?'<button type="button" class="secondary" id="tnRestore">Restore tournament</button>'+(t.hidden_at?'<button type="button" class="secondary" id="tnUnhide">Unhide</button>':'<button type="button" class="secondary" id="tnHide">Hide from list</button>'):ended?'<button type="button" class="secondary danger" id="tnArchive">Archive</button>':'<button type="button" class="secondary danger" id="tnEnd">End tournament</button><button type="button" class="secondary danger" id="tnArchive">Archive</button>';
+      const wcSetup=!ended&&t.competition_type==="individual"&&t.format==="group_knockout"&&!stages.length?'<button type="button" class="primary" id="tnWcSetup">Set up World Cup format (48)</button>':'';
       const reg=t.status==="registration_open"?'<button type="button" class="secondary" id="tnRegClose">Close sign-ups</button>':t.status==="registration_closed"?'<button type="button" class="secondary" id="tnRegOpen">Reopen sign-ups</button>':'';
-      adminBar='<div class="tn-admin-bar" data-tn-actions>'+reg+setup+life+'</div>';
+      adminBar='<div class="tn-admin-bar" data-tn-actions>'+wcSetup+reg+setup+life+'</div>';
     }
     const hero='<header class="tn-hero" id="tnHero"><div class="tn-hero-top"><button type="button" class="tn-back" id="tnBack"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>All tournaments</button>'+tnStateHtml(t.status)+'</div>'+(isTrio?'<span class="tn-ghost" aria-hidden="true">'+(Number(t.rules_json?.team_size)||tGames)+'v'+(Number(t.rules_json?.team_size)||tGames)+'</span>':'')+'<h2>'+esc(t.name)+'</h2>'+(t.description?'<p class="tn-lede">'+esc(t.description)+'</p>':'')
       +'<div class="tn-chips"><span class="tn-chip">'+esc(TN_FORMAT[t.format]||t.format)+'</span><span class="tn-chip">'+(t.competition_type==="team"?"Team":"Individual")+'</span></div><ul class="tn-facts">'+facts.map(f=>'<li><span>'+esc(f[0])+'</span><b>'+esc(f[1])+'</b></li>').join("")+'</ul>'+(isTrio?'<ol class="tn-how"><li><b>Lock</b><span>Captains pick who plays each board</span></li><li><b>Play</b><span>'+tGames+' separate 1v1 games</span></li><li><b>Win</b><span>More games takes the 3 points</span></li></ol>':'')+regBtn+mineLine+adminBar+'</header>';
@@ -4595,7 +4699,23 @@ $("playersBody").innerHTML = shown.map(p =>
     const queue=state.tnAdmin?'<section class="tn-section"><div class="tn-section-head"><h3>Results waiting for review</h3>'+(pendingSubmissions.length?'<span class="tn-count">'+pendingSubmissions.length+'</span>':'')+'</div>'+(pendingSubmissions.length?pendingSubmissions.map(x=>'<div class="tn-review">'+queueBoard(x)+'<div class="tn-actions"><button type="button" class="primary" data-review-result="'+esc(x.id)+'" data-review-decision="approve">Approve</button><button type="button" class="secondary" data-review-result="'+esc(x.id)+'" data-review-decision="reject">Reject</button><button type="button" class="secondary" data-review-result="'+esc(x.id)+'" data-review-decision="dispute">Dispute</button></div></div>').join(""):'<div class="tn-empty">Nothing waiting. Submitted scores will show up here for approval.</div>')+'</section>':'';
     const confirmList=!state.tnAdmin&&t.score_workflow==="participant_opponent_admin"?pendingSubmissions.filter(x=>x.status==="awaiting_opponent"&&x.submitted_by!==uid&&matches.some(m=>m.id===x.match_id&&(myPartIds.has(m.participant_a_id)||myPartIds.has(m.participant_b_id)))):[];
     const confirmHtml=confirmList.length?'<section class="tn-section"><div class="tn-section-head"><h3>Confirm your opponent’s score</h3></div>'+confirmList.map(x=>'<div class="tn-review">'+queueBoard(x)+'<div class="tn-actions"><button type="button" class="primary" data-confirm-result="'+esc(x.id)+'" data-confirm-value="true">Confirm score</button><button type="button" class="secondary" data-confirm-result="'+esc(x.id)+'" data-confirm-value="false">Dispute score</button></div></div>').join("")+'</section>':'';
-    const fixturesHtml='<section class="tn-section"><div class="tn-section-head"><h3>Fixtures</h3></div>'+(stages.length?stages.map(s=>'<div class="tn-stage"><div class="tn-stage-head"><div><h4>'+esc(s.name)+'</h4><span class="small">'+esc(s.stage_type.replaceAll("_"," "))+', '+esc(s.status)+'</span></div><div class="tn-stage-actions">'+(state.tnAdmin&&!ended?(s.stage_type==="group"&&!matches.some(m=>m.stage_id===s.id)?'<button type="button" class="secondary" data-redraw-groups="'+esc(s.id)+'">Redraw groups</button>':'')+'<button type="button" class="primary" data-generate-stage="'+esc(s.id)+'">Generate next round</button>'+(t.format==="group_knockout"&&s.stage_type==="group"?'<button type="button" class="secondary" data-advance-groups="'+esc(id)+'">Advance group qualifiers</button>':''):'')+'<button type="button" class="secondary" data-stage-standings="'+esc(s.id)+'">Standings</button></div></div><div id="standings-'+esc(s.id)+'"></div>'+(renderFixtures(matches.filter(m=>m.stage_id===s.id))||'<div class="tn-empty">No fixtures in this stage yet.'+(state.tnAdmin&&!ended?' Generate round 1 once entrants are confirmed.':'')+'</div>')+'</div>').join(""):'<div class="tn-empty">Fixtures have not been generated yet.'+(state.tnAdmin&&!ended?' Set up stages, then generate round 1.':'')+'</div>')+'</section>';
+    const semisDone=sm=>{const rs=[...new Set(sm.map(m=>m.round_number))].filter(r=>sm.filter(m=>m.round_number===r).length===2);if(!rs.length)return false;const r=Math.max(...rs);return sm.filter(m=>m.round_number===r).every(m=>["approved","completed"].includes(m.status)&&m.winner_participant_id);};
+    const wcStageActions=s=>{
+      const sm=matches.filter(m=>m.stage_id===s.id),third=!!(s.settings_json&&s.settings_json.third_place);
+      if(s.stage_type==="group"){
+        const rounds=new Set(sm.map(m=>m.round_number)).size;
+        return sm.length&&rounds<3?'<button type="button" class="primary" data-generate-stage="'+esc(s.id)+'">Publish Matchday '+(rounds+1)+'</button>':'';
+      }
+      if(third)return '';
+      if(!sm.length){const gm=matches.filter(m=>m.stage_id===s.settings_json?.source_stage_id||stages.some(x=>x.id===m.stage_id&&x.stage_type==="group"));
+        return gm.length>=72&&gm.every(m=>["approved","completed"].includes(m.status))?'<button type="button" class="primary" data-wc-advance="'+esc(id)+'">Start the Round of 32</button>':'';}
+      const lastRound=Math.max(...sm.map(m=>m.round_number)),lastN=sm.filter(m=>m.round_number===lastRound).length;
+      const thirdExists=stages.some(x=>x.settings_json&&x.settings_json.third_place);
+      return (lastN>1?'<button type="button" class="primary" data-generate-stage="'+esc(s.id)+'">Publish the '+esc(lastN===2?"Final":lastN===4?"Semi Finals":lastN===8?"Quarter Finals":"Round of 16")+'</button>':'')
+        +(!thirdExists&&semisDone(sm)?'<button type="button" class="secondary" data-wc-third="'+esc(id)+'">Create 3rd place match</button>':'');
+    };
+    const drawHtml=isWC?'<section class="tn-section" id="wcDraw"><div class="tn-section-head"><h3>The draw</h3><span class="small">12 groups of 4, one player from each pot. Top 2 and the 8 best third-placed players reach the Round of 32.</span></div><div id="wcDrawBody"><div class="tn-empty">Loading the draw…</div></div></section>':'';
+    const fixturesHtml='<section class="tn-section"><div class="tn-section-head"><h3>Fixtures</h3></div>'+(stages.length?stages.map(s=>'<div class="tn-stage"><div class="tn-stage-head"><div><h4>'+esc(s.name)+'</h4><span class="small">'+esc(s.stage_type.replaceAll("_"," "))+', '+esc(s.status)+'</span></div><div class="tn-stage-actions">'+(state.tnAdmin&&!ended?(isWC?wcStageActions(s):(s.stage_type==="group"&&!matches.some(m=>m.stage_id===s.id)?'<button type="button" class="secondary" data-redraw-groups="'+esc(s.id)+'">Redraw groups</button>':'')+'<button type="button" class="primary" data-generate-stage="'+esc(s.id)+'">Generate next round</button>'+(t.format==="group_knockout"&&s.stage_type==="group"?'<button type="button" class="secondary" data-advance-groups="'+esc(id)+'">Advance group qualifiers</button>':'')):'')+'<button type="button" class="secondary" data-stage-standings="'+esc(s.id)+'">Standings</button></div></div><div id="standings-'+esc(s.id)+'"></div>'+(renderFixtures(matches.filter(m=>m.stage_id===s.id))||'<div class="tn-empty">No fixtures in this stage yet.'+(state.tnAdmin&&!ended?' Generate round 1 once entrants are confirmed.':'')+'</div>')+'</div>').join(""):'<div class="tn-empty">Fixtures have not been generated yet.'+(state.tnAdmin&&!ended?' Set up stages, then generate round 1.':'')+'</div>')+'</section>';
     const peopleHtml='<section class="tn-section"><div class="tn-section-head"><h3>Participants</h3><span class="tn-count">'+visibleParticipants.length+'</span></div>'+(visibleParticipants.length?'<div class="tn-people">'+visibleParticipants.map(p=>{
       const nm=entrantLabel(p);
       const pill=p.status==="confirmed"?'<span class="pill good">confirmed</span>':p.status==="pending"?'<span class="pill pending">pending</span>':'<span class="pill">'+esc(p.status)+'</span>';
@@ -4613,7 +4733,8 @@ $("playersBody").innerHTML = shown.map(p =>
     if(isTrio){
       detail.innerHTML=trioPage({t,id,matches,stages,fx,nameOf,myPartIds,ended,rosters,rosterHtml,tGames,isTrio,facts,regBtn,adminBar,banner,checklist,queue,confirmHtml,peopleHtml,participants,state,dueCh:dueChip});
       bindTrioPage(detail);loadTrioPerf(id);if(matches.length)loadTrioLadder(stages,matches,myPartIds);
-    }else detail.innerHTML=hero+banner+checklist+confirmHtml+queue+(early?rosterHtml:"")+ladderHtml+fixturesHtml+(early?"":rosterHtml)+perfHtml+peopleHtml;
+    }else detail.innerHTML=hero+banner+(isWC?"":checklist)+confirmHtml+queue+(early?rosterHtml:"")+ladderHtml+drawHtml+fixturesHtml+(early?"":rosterHtml)+perfHtml+peopleHtml;
+    if(isWC)wcDraw(id,t,stages,matches,nameOf,ended);
     bindRosters(detail,id,rosters,t);
     bindTrio(detail,id);
     applyTnVisibility();
@@ -4632,6 +4753,29 @@ $("playersBody").innerHTML = shown.map(p =>
       await openTournament(id);toast("Default stages created.");
     });
     $("tournamentAddEntrant")?.addEventListener("click",()=>tournamentShowAddEntrant(id));
+    $("tnWcSetup")?.addEventListener("click",async()=>{
+      if(!confirm("Set up the World Cup format? 12 groups of 4 (A–L), pots from player ratings, then a Round of 32. It needs exactly 48 confirmed players."))return;
+      const {error}=await client.rpc("tournament_wc_setup",{p_tid:id});
+      if(error){status("tournamentStatus",error.message,"error");toast(error.message);return;}
+      toast("World Cup format ready. Check the pots, then start the draw.");await openTournament(id);
+    });
+    detail.querySelectorAll("[data-wc-advance]").forEach(b=>b.addEventListener("click",async()=>{
+      if(!confirm("Close the group stage and create the Round of 32? Top 2 in each group and the 8 best third-placed players go through. Deadline: 2 days."))return;
+      b.disabled=true;const {data,error}=await client.rpc("tournament_wc_advance",{p_tid:id});
+      if(error){b.disabled=false;status("tournamentStatus",error.message,"error");toast(error.message);return;}
+      toast("Round of 32 created."+(data&&data.same_group_pairs?" Note: "+data.same_group_pairs+" pair(s) are from the same group.":""));await openTournament(id);
+    }));
+    detail.querySelectorAll("[data-wc-third]").forEach(b=>b.addEventListener("click",async()=>{
+      b.disabled=true;const {error}=await client.rpc("tournament_wc_third_place",{p_tid:id});
+      if(error){b.disabled=false;status("tournamentStatus",error.message,"error");toast(error.message);return;}
+      toast("3rd place match created.");await openTournament(id);
+    }));
+    detail.querySelectorAll("[data-ko-win]").forEach(b=>b.addEventListener("click",async()=>{
+      const who=b.textContent;if(!confirm(who+" won on penalties?"))return;
+      const {error}=await client.rpc("tournament_admin_set_ko_winner",{p_match_id:b.dataset.koWin,p_winner:b.dataset.koPid,p_note:"Won on penalties"});
+      if(error){status("tournamentStatus",error.message,"error");toast(error.message);return;}
+      toast(who+" goes through.");await openTournament(id,{keep:true});
+    }));
     $("tnSignInBtn")?.addEventListener("click",()=>showView("account"));
     detail.querySelectorAll("[data-cl]").forEach(b=>b.addEventListener("click",async()=>{
       const k=b.dataset.cl;
@@ -4725,7 +4869,9 @@ $("playersBody").innerHTML = shown.map(p =>
       toast("Groups redrawn.");await openTournament(id);
     }));
     document.querySelectorAll("[data-stage-standings]").forEach(b=>b.addEventListener("click",async()=>{
-      const stageId=b.dataset.stageStandings;const {data,error}=await client.rpc("tournament_standings_for_stage",{p_stage_id:stageId});
+      const stageId=b.dataset.stageStandings;
+      const stgW=stages.find(x=>x.id===stageId);
+      if(isWC&&stgW&&stgW.stage_type==="group"){wcTables(stageId,$("standings-"+stageId),nameOf);return;}const {data,error}=await client.rpc("tournament_standings_for_stage",{p_stage_id:stageId});
       if(error){status("tournamentStatus",error.message,"error");return;}
       const target=$("standings-"+stageId);
       const stg=stages.find(x=>x.id===stageId);
