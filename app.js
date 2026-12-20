@@ -4701,7 +4701,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const [pr,mr,sr,rr]=await Promise.all([
       client.from("tournament_participants").select("id,entrant_type,user_id,cobeg_member_id,external_name,status,seed,registered_at").eq("tournament_id",id).order("registered_at"),
       client.from("tournament_matches").select("id,stage_id,group_id,round_number,match_number,participant_a_id,participant_b_id,score_a,score_b,status,scheduled_at,deadline_at,winner_participant_id").eq("tournament_id",id).order("round_number").order("match_number"),
-      client.from("tournament_stages").select("id,name,stage_type,sequence_number,status,settings_json").eq("tournament_id",id).order("sequence_number"),
+      client.from("tournament_stages").select("id,name,stage_type,sequence_number,status,settings_json,hide_matches,hide_standings").eq("tournament_id",id).order("sequence_number"),
       client.from("tournament_result_submissions").select("id,match_id,score_a,score_b,status,note,created_at,submitted_by").in("match_id", (await client.from("tournament_matches").select("id").eq("tournament_id",id)).data?.map(m=>m.id)||[]).in("status",["pending","disputed","awaiting_opponent"]).order("created_at")
     ]);
     if(pr.error||mr.error||sr.error||rr.error){status("tournamentStatus",pr.error?.message||mr.error?.message||sr.error?.message||rr.error?.message||"Could not load tournament details.","error");return;}
@@ -4868,7 +4868,59 @@ $("playersBody").innerHTML = shown.map(p =>
         +(!thirdExists&&semisDone(sm)?'<button type="button" class="secondary" data-wc-third="'+esc(id)+'">Create 3rd place match</button>':'');
     };
     const drawHtml=isWC?'<section class="tn-section" id="wcDraw"><div class="tn-section-head"><h3>The draw</h3><span class="small">12 groups of 4, one player from each pot. Top 2 and the 8 best third-placed players reach the Round of 32.</span></div><div id="wcDrawBody"><div class="tn-empty">Loading the draw…</div></div></section>':'';
-    const fixturesHtml='<section class="tn-section"><div class="tn-section-head"><h3>Fixtures</h3></div>'+(stages.length?stages.map(s=>'<div class="tn-stage"><div class="tn-stage-head"><div><h4>'+esc(s.name)+'</h4><span class="small">'+esc(s.stage_type.replaceAll("_"," "))+', '+esc(s.status)+'</span></div><div class="tn-stage-actions">'+(state.tnAdmin&&!ended?(isWC?wcStageActions(s):(s.stage_type==="group"&&!matches.some(m=>m.stage_id===s.id)?'<button type="button" class="secondary" data-redraw-groups="'+esc(s.id)+'">Redraw groups</button>':'')+'<button type="button" class="primary" data-generate-stage="'+esc(s.id)+'">Generate next round</button>'+(t.format==="group_knockout"&&s.stage_type==="group"?'<button type="button" class="secondary" data-advance-groups="'+esc(id)+'">Advance group qualifiers</button>':'')):'')+'<button type="button" class="secondary" data-stage-standings="'+esc(s.id)+'">Standings</button></div></div><div id="standings-'+esc(s.id)+'"></div>'+(renderFixtures(matches.filter(m=>m.stage_id===s.id))||'<div class="tn-empty">No fixtures in this stage yet.'+(state.tnAdmin&&!ended?' Generate round 1 once entrants are confirmed.':'')+'</div>')+'</div>').join(""):'<div class="tn-empty">Fixtures have not been generated yet.'+(state.tnAdmin&&!ended?' Set up stages, then generate round 1.':'')+'</div>')+'</section>';
+    // Knockout bracket: round 1 in match order, each later match fed by matches 2k-1 and 2k of the round before.
+    const bracketHtml=(s,sm)=>{
+      if(s.stage_type!=="knockout"||(s.settings_json&&s.settings_json.third_place))return "";
+      const r1=sm.filter(m=>m.round_number===1).sort((a,b)=>a.match_number-b.match_number);
+      const N=r1.length;if(N<2||(N&(N-1))!==0)return "";
+      const colName=n=>n===16?"Round of 32":n===8?"Round of 16":n===4?"Quarter-finals":n===2?"Semi-finals":n===1?"Final":"Round of "+(n*2);
+      const short=n=>n===16?"R32":n===8?"R16":n===4?"QF":n===2?"SF":"Final";
+      const winOf=m=>m&&["approved","completed","bye"].includes(m.status)?m.winner_participant_id:null;
+      const cols=[];let prev=null;
+      for(let k=1,n=N;n>=1;k++,n/=2){
+        const rm=sm.filter(m=>m.round_number===k).sort((a,b)=>a.match_number-b.match_number);
+        const slots=[];
+        for(let j=1;j<=n;j++){
+          const m=rm.find(x=>x.match_number===j)||null;
+          let a,b;
+          if(m){a={pid:m.participant_a_id};b={pid:m.participant_b_id};}
+          else if(prev){const pa=prev[2*j-2],pb=prev[2*j-1];
+            a=winOf(pa.m)?{pid:winOf(pa.m)}:{ph:"Winner "+short(n*2)+" "+(2*j-1)};
+            b=winOf(pb.m)?{pid:winOf(pb.m)}:{ph:"Winner "+short(n*2)+" "+(2*j)};}
+          else{a={ph:"TBD"};b={ph:"TBD"};}
+          slots.push({m,a,b,j});
+        }
+        cols.push({n,slots});prev=slots;
+      }
+      const row=(side,m,sc)=>{
+        if(!side.pid)return '<div class="br-row ph"><span>'+esc(side.ph||"TBD")+'</span><b></b></div>';
+        const w=winOf(m),won=!!w&&w===side.pid,lost=!!w&&w!==side.pid,you=myPartIds.has(side.pid);
+        const pens=won&&m&&m.score_a!=null&&m.score_a===m.score_b?' <i>pens</i>':'';
+        return '<div class="br-row'+(won?' win':'')+(lost?' out':'')+(you?' you':'')+'"><span>'+esc(nameOf(side.pid))+pens+'</span><b>'+(sc==null||!m||!["approved","completed"].includes(m.status)?'':esc(sc))+'</b></div>';
+      };
+      const tie=(x,label)=>{
+        const m=x.m,mine=(x.a.pid&&myPartIds.has(x.a.pid))||(x.b.pid&&myPartIds.has(x.b.pid));
+        const live=m&&["scheduled","rejected","pending_result","pending_confirmation","disputed"].includes(m.status);
+        return '<div class="br-tie'+(mine?' mine':'')+(live?' live':'')+'"><small>'+esc(label)+'</small>'+row(x.a,m,m&&m.score_a)+row(x.b,m,m&&m.score_b)+'</div>';
+      };
+      const fin=cols[cols.length-1].slots[0],champ=winOf(fin.m);
+      return '<div class="br-wrap" aria-label="Knockout bracket"><div class="br">'+cols.map(c=>'<div class="br-col"><h5>'+esc(colName(c.n))+'</h5><div class="br-ties">'+c.slots.map(x=>tie(x,c.n===1?"Final":short(c.n)+" "+x.j)).join("")+'</div></div>').join("")
+        +'<div class="br-col br-champ"><h5>Champion</h5><div class="br-ties"><div class="br-cup'+(champ?' won':'')+'"><span aria-hidden="true">&#127942;</span><b>'+esc(champ?nameOf(champ):"To be decided")+'</b></div></div></div></div></div>';
+    };
+    const stageVisBtns=s=>state.tnAdmin&&!isTrio?'<button type="button" class="secondary" data-stage-hide="'+esc(s.id)+'" data-part="matches" data-val="'+(s.hide_matches?'0':'1')+'">'+(s.hide_matches?'Show matches':'Hide matches')+'</button><button type="button" class="secondary" data-stage-hide="'+esc(s.id)+'" data-part="standings" data-val="'+(s.hide_standings?'0':'1')+'">'+(s.hide_standings?'Show standings':'Hide standings')+'</button>':'';
+    const stageHtml=s=>{
+      const sm=matches.filter(m=>m.stage_id===s.id);
+      const hideM=!!s.hide_matches&&!state.tnAdmin,hideS=!!s.hide_standings&&!state.tnAdmin;
+      const hidParts=[s.hide_matches?'matches':'',s.hide_standings?'standings':''].filter(Boolean);
+      const hidTag=state.tnAdmin&&hidParts.length?'<span class="tn-hidden-tag">Hidden from players: '+hidParts.join(' and ')+'</span>':'';
+      const actions=(state.tnAdmin&&!ended?(isWC?wcStageActions(s):(s.stage_type==="group"&&!sm.length?'<button type="button" class="secondary" data-redraw-groups="'+esc(s.id)+'">Redraw groups</button>':'')+'<button type="button" class="primary" data-generate-stage="'+esc(s.id)+'">Generate next round</button>'+(t.format==="group_knockout"&&s.stage_type==="group"?'<button type="button" class="secondary" data-advance-groups="'+esc(id)+'">Advance group qualifiers</button>':'')):'')
+        +stageVisBtns(s)+(hideS?'':'<button type="button" class="secondary" data-stage-standings="'+esc(s.id)+'">Standings</button>');
+      const body=hideM&&hideS?'<div class="tn-empty tiny">The admins have hidden this stage for now.</div>'
+        :hideM?'<div class="tn-empty tiny">The admins have hidden these matches for now.</div>'
+        :bracketHtml(s,sm)+(renderFixtures(sm)||'<div class="tn-empty">No fixtures in this stage yet.'+(state.tnAdmin&&!ended?' Generate round 1 once entrants are confirmed.':'')+'</div>');
+      return '<div class="tn-stage"><div class="tn-stage-head"><div><h4>'+esc(s.name)+'</h4><span class="small">'+esc(s.stage_type.replaceAll("_"," "))+', '+esc(s.status)+'</span>'+hidTag+'</div><div class="tn-stage-actions">'+actions+'</div></div>'+(hideS?'':'<div id="standings-'+esc(s.id)+'"></div>')+body+'</div>';
+    };
+    const fixturesHtml='<section class="tn-section"><div class="tn-section-head"><h3>Fixtures</h3></div>'+(stages.length?stages.map(stageHtml).join(""):'<div class="tn-empty">Fixtures have not been generated yet.'+(state.tnAdmin&&!ended?' Set up stages, then generate round 1.':'')+'</div>')+'</section>';
     const peopleHtml='<section class="tn-section"><div class="tn-section-head"><h3>Participants</h3><span class="tn-count">'+visibleParticipants.length+'</span></div>'+(visibleParticipants.length?'<div class="tn-people">'+visibleParticipants.map(p=>{
       const nm=entrantLabel(p);
       const pill=p.status==="confirmed"?'<span class="pill good">confirmed</span>':p.status==="pending"?'<span class="pill pending">pending</span>':'<span class="pill">'+esc(p.status)+'</span>';
@@ -4928,6 +4980,15 @@ $("playersBody").innerHTML = shown.map(p =>
       const {error}=await client.rpc("tournament_admin_set_ko_winner",{p_match_id:b.dataset.koWin,p_winner:b.dataset.koPid,p_note:"Won on penalties"});
       if(error){status("tournamentStatus",error.message,"error");toast(error.message);return;}
       toast(who+" goes through.");await openTournament(id,{keep:true});
+    }));
+    detail.querySelectorAll("[data-stage-hide]").forEach(b=>b.addEventListener("click",async()=>{
+      if(!state.tnAdmin)return;
+      const part=b.dataset.part,hide=b.dataset.val==="1";
+      if(hide&&!confirm("Hide the "+part+" of this stage from players? Admins and tournament managers still see everything. You can show them again at any time."))return;
+      b.disabled=true;
+      const {error}=await client.rpc("tournament_admin_set_stage_visibility",{p_stage_id:b.dataset.stageHide,p_hide_matches:part==="matches"?hide:null,p_hide_standings:part==="standings"?hide:null});
+      if(error){b.disabled=false;status("tournamentStatus",error.message,"error");toast(error.message);return;}
+      toast((part==="matches"?"Matches":"Standings")+(hide?" hidden from players.":" shown to players again."));await openTournament(id,{keep:true});
     }));
     $("tnSignInBtn")?.addEventListener("click",()=>showView("account"));
     detail.querySelectorAll("[data-cl]").forEach(b=>b.addEventListener("click",async()=>{
