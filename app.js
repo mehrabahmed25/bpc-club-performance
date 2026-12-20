@@ -4619,6 +4619,39 @@ $("playersBody").innerHTML = shown.map(p =>
     });
     ctx.fillStyle="#9fb0d4";ctx.font="600 25px "+F;ctx.fillText("Ranked by points, then goal difference, then goals scored.",64,1230);
   }
+
+  function wcAllCard(ctx,crest,tour,rows,W,H){
+    const F="'Bricolage Grotesque',system-ui,sans-serif";
+    const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,"#0c1a38");g.addColorStop(1,"#050b18");ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    ctx.fillStyle="#f6b73c";ctx.fillRect(0,0,W,14);
+    if(crest){ctx.save();ctx.beginPath();ctx.arc(130,128,66,0,Math.PI*2);ctx.clip();ctx.drawImage(crest,64,62,132,132);ctx.restore();ctx.strokeStyle="rgba(246,183,60,.7)";ctx.lineWidth=4;ctx.beginPath();ctx.arc(130,128,67,0,Math.PI*2);ctx.stroke();}
+    ctx.fillStyle="#9fb0d4";ctx.font="700 32px "+F;ctx.fillText(tour.toUpperCase().slice(0,40),224,106);
+    ctx.fillStyle="#fff";ctx.font="800 92px "+F;ctx.fillText("Group stage tables",224,192);
+    const played=rows.reduce((a,r)=>a+r.played,0)/2;
+    ctx.fillStyle="#f6b73c";ctx.font="700 30px "+F;ctx.fillText(played+" of 72 matches played · top 2 and 8 best third-placed go through",64,262);
+    const groups=[...new Set(rows.map(r=>r.group_name))];
+    const cols=3,pad=48,gap=30,cw=(W-pad*2-gap*(cols-1))/cols,ch=430,top=310;
+    groups.forEach((gn,i)=>{
+      const x=pad+(i%cols)*(cw+gap),y=top+Math.floor(i/cols)*(ch+gap);
+      ctx.fillStyle="rgba(255,255,255,.05)";wcRR(ctx,x,y,cw,ch,26);ctx.fill();
+      ctx.fillStyle="#f6b73c";wcRR(ctx,x+20,y+20,170,52,26);ctx.fill();
+      ctx.fillStyle="#1a1200";ctx.font="800 32px "+F;ctx.textAlign="center";ctx.fillText("Group "+gn,x+105,y+57);
+      ctx.fillStyle="#7f8fb2";ctx.font="700 22px "+F;[["P",cw-210],["GD",cw-130],["PTS",cw-50]].forEach(([t,dx])=>ctx.fillText(t,x+dx,y+56));
+      ctx.textAlign="left";
+      rows.filter(r=>r.group_name===gn).sort((a,b)=>a.pos-b.pos).forEach((r,k)=>{
+        const ry=y+92+k*82,top2=r.pos<=2,third=r.pos===3&&r.qualified;
+        ctx.fillStyle=top2?"rgba(19,164,107,.22)":third?"rgba(70,120,255,.18)":"rgba(255,255,255,.03)";wcRR(ctx,x+14,ry,cw-28,70,16);ctx.fill();
+        ctx.fillStyle=top2?"#3ee39a":third?"#8fb0ff":"#7f8fb2";ctx.font="800 32px "+F;ctx.textAlign="center";ctx.fillText(String(r.pos),x+48,ry+47);
+        ctx.textAlign="left";ctx.fillStyle="#fff";wcFit(ctx,r.entrant_name,cw-330,30,"700");ctx.fillText(r.entrant_name,x+80,ry+46);
+        ctx.textAlign="center";ctx.fillStyle="#c9d4ec";ctx.font="700 30px "+F;ctx.fillText(String(r.played),x+cw-210,ry+46);ctx.fillText((r.gd>0?"+":"")+r.gd,x+cw-130,ry+46);
+        ctx.fillStyle="#f6b73c";ctx.font="800 34px "+F;ctx.fillText(String(r.points),x+cw-50,ry+47);ctx.textAlign="left";
+      });
+    });
+    const fy=H-60;ctx.font="600 26px "+F;
+    ctx.fillStyle="rgba(19,164,107,.6)";wcRR(ctx,64,fy-24,28,28,6);ctx.fill();ctx.fillStyle="#9fb0d4";ctx.fillText("Through",104,fy);
+    ctx.fillStyle="rgba(70,120,255,.6)";wcRR(ctx,230,fy-24,28,28,6);ctx.fill();ctx.fillStyle="#9fb0d4";ctx.fillText("Best-third spot (for now)",270,fy);
+    const now=new Date();ctx.fillStyle="#7f8fb2";ctx.textAlign="right";ctx.fillText("Updated "+now.toLocaleDateString([], {day:"numeric",month:"short"})+", "+now.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})+" · Brahmanbaria Pes Club",W-64,fy);ctx.textAlign="left";
+  }
   async function wcMakeCards(rows,box,tour,btn){
     if(!box)return;btn.disabled=true;btn.textContent="Drawing cards…";
     try{await document.fonts.load("800 40px 'Bricolage Grotesque'");await document.fonts.load("700 40px 'Bricolage Grotesque'");}catch(e){}
@@ -4626,7 +4659,8 @@ $("playersBody").innerHTML = shown.map(p =>
     const groups=[...new Set(rows.map(r=>r.group_name))];
     const slug=tour.replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").toLowerCase()||"tournament";
     const cards=[];
-    const draw=(fn,name)=>{const c=document.createElement("canvas");c.width=1080;c.height=1350;fn(c.getContext("2d"));cards.push({name,canvas:c});};
+    const draw=(fn,name,w,h,label)=>{const c=document.createElement("canvas");c.width=w||1080;c.height=h||1350;fn(c.getContext("2d"));cards.push({name,canvas:c,label});};
+    draw(ctx=>wcAllCard(ctx,crest,tour,rows,2160,2300),slug+"-all-groups.png",2160,2300,"All 12 groups");
     groups.forEach(g=>draw(ctx=>wcGroupCard(ctx,crest,tour,g,rows.filter(r=>r.group_name===g).sort((a,b)=>a.pos-b.pos)),slug+"-group-"+g.toLowerCase()+".png"));
     draw(ctx=>wcThirdCard(ctx,crest,tour,rows.filter(r=>r.pos===3).sort((a,b)=>a.third_rank-b.third_rank)),slug+"-best-thirds.png");
     const blobs=await Promise.all(cards.map(c=>new Promise(r=>c.canvas.toBlob(b=>r(b),"image/png"))));
@@ -4635,7 +4669,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const canShareAll=navigator.canShare&&navigator.canShare({files});
     box.hidden=false;
     box.innerHTML='<div class="wc-cards-top"><b>'+cards.length+' cards ready</b><button type="button" class="primary" data-wc-all>'+(canShareAll?'Share / save all':'Download all')+'</button></div><div class="wc-cards-grid">'
-      +cards.map((c,i)=>'<a class="wc-card" href="'+urls[i]+'" download="'+esc(c.name)+'"><img src="'+urls[i]+'" alt="'+esc(c.name)+'" loading="lazy"><span>'+(i<groups.length?'Group '+esc(groups[i]):'Best thirds')+' · Download</span></a>').join("")+'</div>';
+      +cards.map((c,i)=>'<a class="wc-card" href="'+urls[i]+'" download="'+esc(c.name)+'"><img src="'+urls[i]+'" alt="'+esc(c.name)+'" loading="lazy"><span>'+esc(c.label||(i<=groups.length?'Group '+groups[i-1]:'Best thirds'))+' · Download</span></a>').join("")+'</div>';
     box.querySelector("[data-wc-all]").addEventListener("click",async()=>{
       if(canShareAll){try{await navigator.share({files,title:tour+" tables"});return;}catch(e){if(e&&e.name==="AbortError")return;}}
       for(let i=0;i<cards.length;i++){const a=document.createElement("a");a.href=urls[i];a.download=cards[i].name;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,350));}
@@ -4655,7 +4689,7 @@ $("playersBody").innerHTML = shown.map(p =>
     target.innerHTML='<div class="tn-gstand">'+groups.map(g=>'<div><div class="tn-group-tag"><span>Group '+esc(g)+'</span></div>'+tbl(rows.filter(r=>r.group_name===g))+'</div>').join("")+'</div>'
       +'<div class="wc-thirds"><h5>Best third-placed players</h5><div class="table-wrap"><table class="wc-table"><thead><tr><th>#</th><th>Player</th><th>Group</th><th>Pts</th><th>GD</th><th>GF</th></tr></thead><tbody>'
       +thirds.map(r=>'<tr class="'+(r.third_rank<=8?'wc-q3':'wc-out')+(r.third_rank===8?' wc-cut':'')+'"><td>'+r.third_rank+'</td><td>'+esc(r.entrant_name)+'</td><td>'+esc(r.group_name)+'</td><td><b>'+r.points+'</b></td><td>'+(r.gd>0?'+':'')+r.gd+'</td><td>'+r.gf+'</td></tr>').join("")+'</tbody></table></div></div>'
-      +'<div class="wc-cards-bar"><button type="button" class="secondary" data-wc-cards>Make table cards (12 groups + best thirds)</button></div><div class="wc-cards" hidden></div>'
+      +'<div class="wc-cards-bar"><button type="button" class="secondary" data-wc-cards>Make table cards (all groups, each group, best thirds)</button></div><div class="wc-cards" hidden></div>'
       +'<p class="small wc-key"><span class="k q"></span>Top 2: through · <span class="k q3"></span>Best 8 third-placed: through. Level on points: head-to-head result first, then goal difference, then goals scored.</p>';
       const tName=tourName||"Tournament";
     target.querySelector("[data-wc-cards]")?.addEventListener("click",ev=>wcMakeCards(rows,target.querySelector(".wc-cards"),tName.trim(),ev.currentTarget));
