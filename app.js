@@ -4701,7 +4701,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const [pr,mr,sr,rr]=await Promise.all([
       client.from("tournament_participants").select("id,entrant_type,user_id,cobeg_member_id,external_name,status,seed,registered_at").eq("tournament_id",id).order("registered_at"),
       client.from("tournament_matches").select("id,stage_id,group_id,round_number,match_number,participant_a_id,participant_b_id,score_a,score_b,status,scheduled_at,deadline_at,winner_participant_id").eq("tournament_id",id).order("round_number").order("match_number"),
-      client.from("tournament_stages").select("id,name,stage_type,sequence_number,status,settings_json,hide_matches,hide_standings").eq("tournament_id",id).order("sequence_number"),
+      client.from("tournament_stages").select("id,name,stage_type,sequence_number,status,settings_json").eq("tournament_id",id).order("sequence_number"),
       client.from("tournament_result_submissions").select("id,match_id,score_a,score_b,status,note,created_at,submitted_by").in("match_id", (await client.from("tournament_matches").select("id").eq("tournament_id",id)).data?.map(m=>m.id)||[]).in("status",["pending","disputed","awaiting_opponent"]).order("created_at")
     ]);
     if(pr.error||mr.error||sr.error||rr.error){status("tournamentStatus",pr.error?.message||mr.error?.message||sr.error?.message||rr.error?.message||"Could not load tournament details.","error");return;}
@@ -4867,7 +4867,10 @@ $("playersBody").innerHTML = shown.map(p =>
       return (lastN>1?'<button type="button" class="primary" data-generate-stage="'+esc(s.id)+'">Publish the '+esc(lastN===2?"Final":lastN===4?"Semi Finals":lastN===8?"Quarter Finals":"Round of 16")+'</button>':'')
         +(!thirdExists&&semisDone(sm)?'<button type="button" class="secondary" data-wc-third="'+esc(id)+'">Create 3rd place match</button>':'');
     };
-    const drawHtml=isWC?'<section class="tn-section" id="wcDraw"><div class="tn-section-head"><h3>The draw</h3><span class="small">12 groups of 4, one player from each pot. Top 2 and the 8 best third-placed players reach the Round of 32.</span></div><div id="wcDrawBody"><div class="tn-empty">Loading the draw…</div></div></section>':'';
+    const ssGet=k=>{try{return sessionStorage.getItem(k);}catch(e){return null;}};
+    const drawFolded=isWC&&matches.length>0;
+    const drawHtml=!isWC?'':drawFolded?'<details class="tn-section tn-stage-fold tn-draw-fold" id="wcDraw" data-stage-fold="draw-'+esc(id)+'"'+(ssGet("bpc-stage-open-draw-"+id)==="1"?' open':'')+'><summary class="tn-stage-sum"><div><h4>The draw</h4><span class="small">12 groups of 4, one player from each pot</span></div><span class="tn-fold-ico" aria-hidden="true"></span></summary><div id="wcDrawBody"><div class="tn-empty">Loading the draw…</div></div></details>'
+      :'<section class="tn-section" id="wcDraw"><div class="tn-section-head"><h3>The draw</h3><span class="small">12 groups of 4, one player from each pot. Top 2 and the 8 best third-placed players reach the Round of 32.</span></div><div id="wcDrawBody"><div class="tn-empty">Loading the draw…</div></div></section>';
     // Knockout bracket: round 1 in match order, each later match fed by matches 2k-1 and 2k of the round before.
     const bracketHtml=(s,sm)=>{
       if(s.stage_type!=="knockout"||(s.settings_json&&s.settings_json.third_place))return "";
@@ -4907,20 +4910,21 @@ $("playersBody").innerHTML = shown.map(p =>
       return '<div class="br-wrap" aria-label="Knockout bracket"><div class="br">'+cols.map(c=>'<div class="br-col"><h5>'+esc(colName(c.n))+'</h5><div class="br-ties">'+c.slots.map(x=>tie(x,c.n===1?"Final":short(c.n)+" "+x.j)).join("")+'</div></div>').join("")
         +'<div class="br-col br-champ"><h5>Champion</h5><div class="br-ties"><div class="br-cup'+(champ?' won':'')+'"><span aria-hidden="true">&#127942;</span><b>'+esc(champ?nameOf(champ):"To be decided")+'</b></div></div></div></div></div>';
     };
-    const stageVisBtns=s=>state.tnAdmin&&!isTrio?'<button type="button" class="secondary" data-stage-hide="'+esc(s.id)+'" data-part="matches" data-val="'+(s.hide_matches?'0':'1')+'">'+(s.hide_matches?'Show matches':'Hide matches')+'</button><button type="button" class="secondary" data-stage-hide="'+esc(s.id)+'" data-part="standings" data-val="'+(s.hide_standings?'0':'1')+'">'+(s.hide_standings?'Show standings':'Hide standings')+'</button>':'';
+    // Each stage opens and closes; newest stage on top. Open by default: the newest stage and any active one.
+    // A stage the viewer opened or closed keeps that state while they stay on the site.
+    const stageKey=sid=>"bpc-stage-open-"+sid;
+    const newestSeq=stages.length?Math.max(...stages.map(x=>x.sequence_number||0)):0;
+    const stageOpen=s=>{const v=ssGet(stageKey(s.id));if(v!==null)return v==="1";return (s.sequence_number||0)===newestSeq||s.status==="active";};
     const stageHtml=s=>{
       const sm=matches.filter(m=>m.stage_id===s.id);
-      const hideM=!!s.hide_matches&&!state.tnAdmin,hideS=!!s.hide_standings&&!state.tnAdmin;
-      const hidParts=[s.hide_matches?'matches':'',s.hide_standings?'standings':''].filter(Boolean);
-      const hidTag=state.tnAdmin&&hidParts.length?'<span class="tn-hidden-tag">Hidden from players: '+hidParts.join(' and ')+'</span>':'';
+      const played=sm.filter(m=>["approved","completed"].includes(m.status)).length,live=sm.filter(m=>m.participant_b_id&&!["approved","completed","bye","cancelled"].includes(m.status)).length;
+      const meta=sm.length?(live?live+" to play":"All played")+" · "+played+" result"+(played===1?"":"s"):"No fixtures yet";
       const actions=(state.tnAdmin&&!ended?(isWC?wcStageActions(s):(s.stage_type==="group"&&!sm.length?'<button type="button" class="secondary" data-redraw-groups="'+esc(s.id)+'">Redraw groups</button>':'')+'<button type="button" class="primary" data-generate-stage="'+esc(s.id)+'">Generate next round</button>'+(t.format==="group_knockout"&&s.stage_type==="group"?'<button type="button" class="secondary" data-advance-groups="'+esc(id)+'">Advance group qualifiers</button>':'')):'')
-        +stageVisBtns(s)+(hideS?'':'<button type="button" class="secondary" data-stage-standings="'+esc(s.id)+'">Standings</button>');
-      const body=hideM&&hideS?'<div class="tn-empty tiny">The admins have hidden this stage for now.</div>'
-        :hideM?'<div class="tn-empty tiny">The admins have hidden these matches for now.</div>'
-        :bracketHtml(s,sm)+(renderFixtures(sm)||'<div class="tn-empty">No fixtures in this stage yet.'+(state.tnAdmin&&!ended?' Generate round 1 once entrants are confirmed.':'')+'</div>');
-      return '<div class="tn-stage"><div class="tn-stage-head"><div><h4>'+esc(s.name)+'</h4><span class="small">'+esc(s.stage_type.replaceAll("_"," "))+', '+esc(s.status)+'</span>'+hidTag+'</div><div class="tn-stage-actions">'+actions+'</div></div>'+(hideS?'':'<div id="standings-'+esc(s.id)+'"></div>')+body+'</div>';
+        +'<button type="button" class="secondary" data-stage-standings="'+esc(s.id)+'">Standings</button>';
+      const body=bracketHtml(s,sm)+(renderFixtures(sm)||'<div class="tn-empty">No fixtures in this stage yet.'+(state.tnAdmin&&!ended?' Generate round 1 once entrants are confirmed.':'')+'</div>');
+      return '<details class="tn-stage tn-stage-fold" data-stage-fold="'+esc(s.id)+'"'+(stageOpen(s)?' open':'')+'><summary class="tn-stage-sum"><div><h4>'+esc(s.name)+'</h4><span class="small">'+esc(s.stage_type.replaceAll("_"," "))+', '+esc(s.status)+' · '+esc(meta)+'</span></div><span class="tn-fold-ico" aria-hidden="true"></span></summary><div class="tn-stage-head"><div class="tn-stage-actions">'+actions+'</div></div><div id="standings-'+esc(s.id)+'"></div>'+body+'</details>';
     };
-    const fixturesHtml='<section class="tn-section"><div class="tn-section-head"><h3>Fixtures</h3></div>'+(stages.length?stages.map(stageHtml).join(""):'<div class="tn-empty">Fixtures have not been generated yet.'+(state.tnAdmin&&!ended?' Set up stages, then generate round 1.':'')+'</div>')+'</section>';
+    const fixturesHtml='<section class="tn-section"><div class="tn-section-head"><h3>Fixtures</h3></div>'+(stages.length?[...stages].sort((x,y)=>(y.sequence_number||0)-(x.sequence_number||0)).map(stageHtml).join(""):'<div class="tn-empty">Fixtures have not been generated yet.'+(state.tnAdmin&&!ended?' Set up stages, then generate round 1.':'')+'</div>')+'</section>';
     const peopleHtml='<section class="tn-section"><div class="tn-section-head"><h3>Participants</h3><span class="tn-count">'+visibleParticipants.length+'</span></div>'+(visibleParticipants.length?'<div class="tn-people">'+visibleParticipants.map(p=>{
       const nm=entrantLabel(p);
       const pill=p.status==="confirmed"?'<span class="pill good">confirmed</span>':p.status==="pending"?'<span class="pill pending">pending</span>':'<span class="pill">'+esc(p.status)+'</span>';
@@ -4938,7 +4942,7 @@ $("playersBody").innerHTML = shown.map(p =>
     if(isTrio){
       detail.innerHTML=trioPage({t,id,matches,stages,fx,nameOf,myPartIds,ended,rosters,rosterHtml,tGames,isTrio,facts,regBtn,adminBar,banner,checklist,queue,confirmHtml,peopleHtml,participants,state,dueCh:dueChip});
       bindTrioPage(detail);loadTrioPerf(id);if(matches.length)loadTrioLadder(stages,matches,myPartIds);
-    }else detail.innerHTML=hero+banner+(isWC?"":checklist)+confirmHtml+queue+(early?rosterHtml:"")+ladderHtml+drawHtml+fixturesHtml+(early?"":rosterHtml)+perfHtml+peopleHtml;
+    }else detail.innerHTML=hero+banner+(isWC?"":checklist)+confirmHtml+queue+(early?rosterHtml:"")+ladderHtml+(drawFolded?"":drawHtml)+fixturesHtml+(drawFolded?drawHtml:"")+(early?"":rosterHtml)+perfHtml+peopleHtml;
     if(isWC)wcDraw(id,t,stages,matches,nameOf,ended);
     bindRosters(detail,id,rosters,t);
     bindTrio(detail,id);
@@ -4981,15 +4985,7 @@ $("playersBody").innerHTML = shown.map(p =>
       if(error){status("tournamentStatus",error.message,"error");toast(error.message);return;}
       toast(who+" goes through.");await openTournament(id,{keep:true});
     }));
-    detail.querySelectorAll("[data-stage-hide]").forEach(b=>b.addEventListener("click",async()=>{
-      if(!state.tnAdmin)return;
-      const part=b.dataset.part,hide=b.dataset.val==="1";
-      if(hide&&!confirm("Hide the "+part+" of this stage from players? Admins and tournament managers still see everything. You can show them again at any time."))return;
-      b.disabled=true;
-      const {error}=await client.rpc("tournament_admin_set_stage_visibility",{p_stage_id:b.dataset.stageHide,p_hide_matches:part==="matches"?hide:null,p_hide_standings:part==="standings"?hide:null});
-      if(error){b.disabled=false;status("tournamentStatus",error.message,"error");toast(error.message);return;}
-      toast((part==="matches"?"Matches":"Standings")+(hide?" hidden from players.":" shown to players again."));await openTournament(id,{keep:true});
-    }));
+    detail.querySelectorAll("[data-stage-fold]").forEach(d=>d.addEventListener("toggle",()=>{try{sessionStorage.setItem(stageKey(d.dataset.stageFold),d.open?"1":"0");}catch(e){}}));
     $("tnSignInBtn")?.addEventListener("click",()=>showView("account"));
     detail.querySelectorAll("[data-cl]").forEach(b=>b.addEventListener("click",async()=>{
       const k=b.dataset.cl;
