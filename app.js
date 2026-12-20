@@ -4557,7 +4557,93 @@ $("playersBody").innerHTML = shown.map(p =>
       },4000);
     }
   }
-  async function wcTables(stageId,target,nameOf){
+
+  /* ---- Downloadable table cards (drawn in code, 1080x1350) ---- */
+  let wcCrest=null;
+  function wcLoadCrest(){if(wcCrest)return wcCrest;wcCrest=new Promise(res=>{const im=new Image();im.onload=()=>res(im);im.onerror=()=>res(null);im.src="icons/icon-512.png";});return wcCrest;}
+  function wcFit(ctx,text,max,size,weight){let s=size;ctx.font=weight+" "+s+"px 'Bricolage Grotesque',system-ui,sans-serif";while(ctx.measureText(text).width>max&&s>18){s-=2;ctx.font=weight+" "+s+"px 'Bricolage Grotesque',system-ui,sans-serif";}return s;}
+  function wcRR(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+  function wcBase(ctx,crest,tour,title,sub){
+    const W=1080,H=1350,F="'Bricolage Grotesque',system-ui,sans-serif";
+    const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,"#0c1a38");g.addColorStop(1,"#050b18");ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+    // faint pitch lines
+    ctx.strokeStyle="rgba(255,255,255,.045)";ctx.lineWidth=4;ctx.beginPath();ctx.arc(W/2,H+40,330,Math.PI,2*Math.PI);ctx.stroke();ctx.strokeRect(-10,H-120,W+20,200);
+    for(let x=0;x<W;x+=120){ctx.fillStyle=x/120%2?"rgba(255,255,255,.012)":"rgba(0,0,0,0)";ctx.fillRect(x,0,120,H);}
+    ctx.fillStyle="#f6b73c";ctx.fillRect(0,0,W,12);
+    if(crest){ctx.save();ctx.beginPath();ctx.arc(126,126,62,0,Math.PI*2);ctx.clip();ctx.drawImage(crest,64,64,124,124);ctx.restore();ctx.strokeStyle="rgba(246,183,60,.7)";ctx.lineWidth=4;ctx.beginPath();ctx.arc(126,126,63,0,Math.PI*2);ctx.stroke();}
+    ctx.fillStyle="#9fb0d4";ctx.font="700 30px "+F;ctx.textBaseline="alphabetic";ctx.fillText(tour.toUpperCase().slice(0,40),crest?214:64,108);
+    ctx.fillStyle="#fff";wcFit(ctx,title,W-(crest?214:64)-64,96,"800");ctx.fillText(title,crest?214:64,192);
+    if(sub){ctx.fillStyle="#f6b73c";ctx.font="700 28px "+F;ctx.fillText(sub,64,262);}
+    const now=new Date();ctx.fillStyle="#7f8fb2";ctx.font="600 24px "+F;
+    ctx.fillText("Updated "+now.toLocaleDateString([], {day:"numeric",month:"short",year:"numeric"})+", "+now.toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}),64,H-56);
+    ctx.textAlign="right";ctx.fillText("Brahmanbaria Pes Club",W-64,H-56);ctx.textAlign="left";
+    return F;
+  }
+  function wcGroupCard(ctx,crest,tour,g,list){
+    const W=1080,F=wcBase(ctx,crest,tour,"Group "+g,"Group table · "+list.reduce((a,r)=>a+r.played,0)/2+" of 6 matches played");
+    const cols=[["P",560],["W",630],["D",695],["L",760],["GD",850],["PTS",975]];
+    ctx.fillStyle="#7f8fb2";ctx.font="700 26px "+F;ctx.textAlign="center";cols.forEach(([t,x])=>ctx.fillText(t,x,340));ctx.textAlign="left";ctx.fillText("PLAYER",150,340);
+    list.forEach((r,i)=>{
+      const y=370+i*190,h=168,top2=r.pos<=2,third=r.pos===3;
+      ctx.fillStyle=top2?"rgba(19,164,107,.20)":third?"rgba(70,120,255,.16)":"rgba(255,255,255,.05)";wcRR(ctx,48,y,W-96,h,26);ctx.fill();
+      ctx.fillStyle=top2?"#13a46b":third?"#5b8cff":"#3a4766";wcRR(ctx,48,y,14,h,7);ctx.fill();
+      ctx.fillStyle=top2?"#3ee39a":third?"#8fb0ff":"#9fb0d4";ctx.font="800 58px "+F;ctx.textAlign="center";ctx.fillText(String(r.pos),110,y+h/2+20);
+      ctx.textAlign="left";ctx.fillStyle="#fff";wcFit(ctx,r.entrant_name,370,44,"800");ctx.fillText(r.entrant_name,150,y+h/2+4);
+      ctx.font="600 24px "+F;ctx.fillStyle=top2?"#7fe9b8":third?"#a9c0ff":"#7f8fb2";
+      ctx.fillText(top2?"Round of 32 spot":third?"Best-third race · #"+r.third_rank+" of 12":"",150,y+h/2+44);
+      ctx.textAlign="center";
+      [[r.played,560],[r.wins,630],[r.draws,695],[r.losses,760]].forEach(([v,x])=>{ctx.fillStyle="#c9d4ec";ctx.font="700 40px "+F;ctx.fillText(String(v),x,y+h/2+14);});
+      ctx.fillStyle="#c9d4ec";ctx.fillText((r.gd>0?"+":"")+r.gd,850,y+h/2+14);
+      ctx.fillStyle="#f6b73c";wcRR(ctx,915,y+h/2-48,120,96,20);ctx.fill();ctx.fillStyle="#1a1200";ctx.font="800 56px "+F;ctx.fillText(String(r.points),975,y+h/2+20);
+      ctx.textAlign="left";
+    });
+    ctx.fillStyle="#9fb0d4";ctx.font="600 25px "+F;
+    ctx.fillText("Top 2 and the 8 best third-placed players reach the Round of 32.",64,1150);
+    ctx.fillText("Level on points: head-to-head, then goal difference, then goals scored.",64,1190);
+  }
+  function wcThirdCard(ctx,crest,tour,list){
+    const W=1080,F=wcBase(ctx,crest,tour,"Best third-placed","All 12 groups · top 8 reach the Round of 32");
+    const cols=[["GRP",600],["P",690],["GD",790],["GF",880],["PTS",985]];
+    ctx.fillStyle="#7f8fb2";ctx.font="700 24px "+F;ctx.textAlign="center";cols.forEach(([t,x])=>ctx.fillText(t,x,330));ctx.textAlign="left";ctx.fillText("PLAYER",150,330);
+    list.forEach((r,i)=>{
+      const y=350+i*66+(i>=8?22:0),h=58,ok=r.third_rank<=8;
+      ctx.fillStyle=ok?"rgba(70,120,255,.17)":"rgba(255,255,255,.04)";wcRR(ctx,48,y,W-96,h,16);ctx.fill();
+      ctx.textAlign="center";ctx.fillStyle=ok?"#8fb0ff":"#6c7a9a";ctx.font="800 32px "+F;ctx.fillText(String(r.third_rank),104,y+41);
+      ctx.textAlign="left";ctx.fillStyle=ok?"#fff":"#9aa6c2";wcFit(ctx,r.entrant_name,420,32,"700");ctx.fillText(r.entrant_name,150,y+40);
+      ctx.textAlign="center";ctx.font="700 30px "+F;
+      ctx.fillStyle=ok?"#c9d4ec":"#7f8aa4";
+      ctx.fillText(r.group_name,600,y+40);ctx.fillText(String(r.played),690,y+40);ctx.fillText((r.gd>0?"+":"")+r.gd,790,y+40);ctx.fillText(String(r.gf),880,y+40);
+      ctx.fillStyle=ok?"#f6b73c":"#8c7a52";ctx.font="800 34px "+F;ctx.fillText(String(r.points),985,y+41);ctx.textAlign="left";
+      if(i===7){ctx.strokeStyle="#f6b73c";ctx.lineWidth=3;ctx.setLineDash([14,10]);ctx.beginPath();ctx.moveTo(48,y+h+20);ctx.lineTo(W-48,y+h+20);ctx.stroke();ctx.setLineDash([]);
+        ctx.fillStyle="#0a1530";ctx.fillRect(W/2-150,y+h+6,300,28);ctx.fillStyle="#f6b73c";ctx.font="700 22px "+F;ctx.textAlign="center";ctx.fillText("Top 8 go through",W/2,y+h+28);ctx.textAlign="left";}
+    });
+    ctx.fillStyle="#9fb0d4";ctx.font="600 25px "+F;ctx.fillText("Ranked by points, then goal difference, then goals scored.",64,1230);
+  }
+  async function wcMakeCards(rows,box,tour,btn){
+    if(!box)return;btn.disabled=true;btn.textContent="Drawing cards…";
+    try{await document.fonts.load("800 40px 'Bricolage Grotesque'");await document.fonts.load("700 40px 'Bricolage Grotesque'");}catch(e){}
+    const crest=await wcLoadCrest();
+    const groups=[...new Set(rows.map(r=>r.group_name))];
+    const slug=tour.replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").toLowerCase()||"tournament";
+    const cards=[];
+    const draw=(fn,name)=>{const c=document.createElement("canvas");c.width=1080;c.height=1350;fn(c.getContext("2d"));cards.push({name,canvas:c});};
+    groups.forEach(g=>draw(ctx=>wcGroupCard(ctx,crest,tour,g,rows.filter(r=>r.group_name===g).sort((a,b)=>a.pos-b.pos)),slug+"-group-"+g.toLowerCase()+".png"));
+    draw(ctx=>wcThirdCard(ctx,crest,tour,rows.filter(r=>r.pos===3).sort((a,b)=>a.third_rank-b.third_rank)),slug+"-best-thirds.png");
+    const blobs=await Promise.all(cards.map(c=>new Promise(r=>c.canvas.toBlob(b=>r(b),"image/png"))));
+    const urls=blobs.map(b=>URL.createObjectURL(b));
+    const files=blobs.map((b,i)=>new File([b],cards[i].name,{type:"image/png"}));
+    const canShareAll=navigator.canShare&&navigator.canShare({files});
+    box.hidden=false;
+    box.innerHTML='<div class="wc-cards-top"><b>'+cards.length+' cards ready</b><button type="button" class="primary" data-wc-all>'+(canShareAll?'Share / save all':'Download all')+'</button></div><div class="wc-cards-grid">'
+      +cards.map((c,i)=>'<a class="wc-card" href="'+urls[i]+'" download="'+esc(c.name)+'"><img src="'+urls[i]+'" alt="'+esc(c.name)+'" loading="lazy"><span>'+(i<groups.length?'Group '+esc(groups[i]):'Best thirds')+' · Download</span></a>').join("")+'</div>';
+    box.querySelector("[data-wc-all]").addEventListener("click",async()=>{
+      if(canShareAll){try{await navigator.share({files,title:tour+" tables"});return;}catch(e){if(e&&e.name==="AbortError")return;}}
+      for(let i=0;i<cards.length;i++){const a=document.createElement("a");a.href=urls[i];a.download=cards[i].name;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,350));}
+    });
+    btn.disabled=false;btn.textContent="Redraw cards";
+    box.scrollIntoView({behavior:"smooth",block:"start"});
+  }
+  async function wcTables(stageId,target,nameOf,tourName){
     if(!target)return;
     const {data,error}=await client.rpc("tournament_wc_group_table",{p_stage_id:stageId});
     if(error){target.innerHTML='<div class="tn-empty">'+esc(error.message)+'</div>';return;}
@@ -4569,7 +4655,10 @@ $("playersBody").innerHTML = shown.map(p =>
     target.innerHTML='<div class="tn-gstand">'+groups.map(g=>'<div><div class="tn-group-tag"><span>Group '+esc(g)+'</span></div>'+tbl(rows.filter(r=>r.group_name===g))+'</div>').join("")+'</div>'
       +'<div class="wc-thirds"><h5>Best third-placed players</h5><div class="table-wrap"><table class="wc-table"><thead><tr><th>#</th><th>Player</th><th>Group</th><th>Pts</th><th>GD</th><th>GF</th></tr></thead><tbody>'
       +thirds.map(r=>'<tr class="'+(r.third_rank<=8?'wc-q3':'wc-out')+(r.third_rank===8?' wc-cut':'')+'"><td>'+r.third_rank+'</td><td>'+esc(r.entrant_name)+'</td><td>'+esc(r.group_name)+'</td><td><b>'+r.points+'</b></td><td>'+(r.gd>0?'+':'')+r.gd+'</td><td>'+r.gf+'</td></tr>').join("")+'</tbody></table></div></div>'
+      +'<div class="wc-cards-bar"><button type="button" class="secondary" data-wc-cards>Make table cards (12 groups + best thirds)</button></div><div class="wc-cards" hidden></div>'
       +'<p class="small wc-key"><span class="k q"></span>Top 2: through · <span class="k q3"></span>Best 8 third-placed: through. Level on points: head-to-head result first, then goal difference, then goals scored.</p>';
+      const tName=tourName||"Tournament";
+    target.querySelector("[data-wc-cards]")?.addEventListener("click",ev=>wcMakeCards(rows,target.querySelector(".wc-cards"),tName.trim(),ev.currentTarget));
   }
   async function openTournament(id,opts){
     const keepY=window.scrollY;
@@ -4901,7 +4990,7 @@ $("playersBody").innerHTML = shown.map(p =>
     document.querySelectorAll("[data-stage-standings]").forEach(b=>b.addEventListener("click",async()=>{
       const stageId=b.dataset.stageStandings;
       const stgW=stages.find(x=>x.id===stageId);
-      if(isWC&&stgW&&stgW.stage_type==="group"){wcTables(stageId,$("standings-"+stageId),nameOf);return;}const {data,error}=await client.rpc("tournament_standings_for_stage",{p_stage_id:stageId});
+      if(isWC&&stgW&&stgW.stage_type==="group"){wcTables(stageId,$("standings-"+stageId),nameOf,t.name);return;}const {data,error}=await client.rpc("tournament_standings_for_stage",{p_stage_id:stageId});
       if(error){status("tournamentStatus",error.message,"error");return;}
       const target=$("standings-"+stageId);
       const stg=stages.find(x=>x.id===stageId);
