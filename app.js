@@ -4654,11 +4654,14 @@ $("playersBody").innerHTML = shown.map(p =>
           if(!m.participant_b_id)return '<div class="tn-bye"><span class="tn-av" aria-hidden="true"'+av(a)+'>'+esc(initials(a))+'</span><span><b>'+esc(a)+'</b> advances with a bye</span></div>';
           const b=nameOf(m.participant_b_id),done=["approved","completed"].includes(m.status),open=["scheduled","rejected"].includes(m.status);
           let mode="view";
-          if(!ended&&state.tnAdmin&&t.score_workflow==="admin_entered"&&open)mode="admin";
+          // Admins and tournament managers can enter the score of any unsubmitted match, deadline passed or not.
+          // In their own match, while they can still submit as a player, they get the normal player form.
+          if(!ended&&state.tnAdmin&&open&&(t.score_workflow==="admin_entered"||!myCanSubmit.has(m.id)))mode="admin";
           else if(myCanSubmit.has(m.id))mode="player";
           const foot='<span class="tn-meta">Match '+m.match_number+'</span>'
             +(open&&ended?'<span class="tn-due none">Not played</span>':open?dueChip(m.deadline_at,false):'')
             +(m.status==="rejected"?'<span class="tn-due late">Last score rejected</span>':'')
+            +(mode==="admin"&&t.score_workflow!=="admin_entered"?'<span class="tn-due none">Admin entry</span>':'')
             +(TN_MATCH[m.status]?'<span class="tn-due none">'+esc(TN_MATCH[m.status])+'</span>':'')
             +koTie(m,a,b);
           const mineA=myPartIds.has(m.participant_a_id),mineB=myPartIds.has(m.participant_b_id);
