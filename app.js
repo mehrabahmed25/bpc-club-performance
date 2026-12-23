@@ -2911,7 +2911,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const badge=f.status==="done"?'<span class="pill good">Full time</span>':f.status==="playing"?'<span class="pill">Playing · '+lv.n+'/'+(f.games||[]).length+' in</span>':'<span class="pill">Lineups '+((f.home_in?1:0)+(f.away_in?1:0))+'/2</span>';
     return '<div class="bid-card'+(mine?' mine':'')+(open?' open':'')+'"><button type="button" class="bid-row" data-bidfx="'+esc(f.id)+'" aria-expanded="'+open+'">'
       +'<span class="bid-t">'+bidCrest(H,30)+'<b>'+esc(H?H.name:"")+'</b></span>'+score+'<span class="bid-t r"><b>'+esc(A?A.name:"")+'</b>'+bidCrest(A,30)+'</span></button>'
-      +'<div class="bid-meta">'+(f.group?'<span>Group '+esc(f.group)+'</span>':'')+badge+(f.status!=="done"?'<span>'+esc(bidWhen(f.deadline))+'</span>':'')+(lv.d&&f.status!=="lineups"?'<span>'+(f.status==="done"?f.dr:lv.d)+' drawn</span>':'')+'</div>'
+      +'<div class="bid-meta">'+(f.group?'<span>Group '+esc(f.group)+'</span>':'')+badge+(f.status!=="done"?'<span>'+esc(bidWhen(f.deadline))+'</span>':'')+(lv.d&&f.status!=="lineups"?'<span>'+(f.status==="done"?f.dr:lv.d)+' drawn</span>':'')+(f.motm?'<span class="bid-star">★ '+esc((bidPl(f.motm)||{}).name||"")+'</span>':'')+'</div>'
       +(open?bidDetailHtml(f):'')+'</div>';
   }
   function bidLineupForm(f,team){
@@ -2937,8 +2937,21 @@ $("playersBody").innerHTML = shown.map(p =>
         return '<div class="bid-game"><span class="bid-n">'+g.slot+'</span><span class="bid-p">'+esc(hp?hp.name:"?")+'</span>'+res+'<span class="bid-p r">'+esc(ap?ap.name:"?")+'</span>'+form+rev+'</div>';
       }).join("")+'</div>';
       h+='<p class="small">The team with more match wins takes the fixture. Goals don’t count. Drawn matches count for neither side.</p>';
+      if(f.status==="done")h+=bidCardsHtml(f);
     }
     return h+'</div>';
+  }
+  function bidCardsHtml(f){
+    const adm=bidC.is_admin,H=bidTeam(f.home),A=bidTeam(f.away),win=f.hw>f.aw?H:f.aw>f.hw?A:null;
+    let h='<section class="bid-cards"><h4>Match cards</h4>';
+    if(f.motm){const p=bidPl(f.motm);h+='<div class="bid-motm-set"><span aria-hidden="true">★</span><div><small>Man of the Match</small><b>'+esc(p?p.name:"")+'</b><em>'+esc(p?p.team.name:"")+'</em></div></div>';}
+    const can=adm||(!f.motm&&(win?win.is_mine:(H.is_mine||A.is_mine)));
+    if(can){
+      const games=f.games||[],ids=[];games.forEach(g=>{if(!win||win.id===f.home)ids.push(g.hp);if(!win||win.id===f.away)ids.push(g.ap);});
+      h+='<form class="bid-motm-form" data-bidmotm="'+esc(f.id)+'"><label>'+(f.motm?'Change the Man of the Match':(win?esc(win.name)+' won. Pick your Man of the Match':'It finished level. Either manager can pick from both teams'))+'<select name="p" required><option value="">Choose player</option>'+ids.map(id=>{const p=bidPl(id);return '<option value="'+esc(id)+'"'+(f.motm===id?' selected':'')+'>'+esc(p?p.name+" ("+p.team.name+")":"")+'</option>';}).join("")+'</select></label><button class="primary" type="submit">Save</button></form>';
+    }else if(!f.motm)h+='<p class="small">'+(win?esc(win.name)+'’s manager picks the Man of the Match.':'Either manager can pick the Man of the Match.')+'</p>';
+    h+='<div class="au-act"><button type="button" class="primary" data-bidcard="result" data-f="'+esc(f.id)+'">Result card</button>'+(f.motm?'<button type="button" class="secondary" data-bidcard="motm" data-f="'+esc(f.id)+'">Man of the Match card</button>':'')+'</div></section>';
+    return h;
   }
   function bidTablesHtml(){
     const S=bidC.standings,q=bidC.comp.qualify_per_group;if(!S.length)return '<div class="panel soft"><p>Tables appear once teams are in groups.</p></div>';
@@ -2993,6 +3006,155 @@ $("playersBody").innerHTML = shown.map(p =>
     if(pend)h+='<div class="panel au-reqs"><h3>'+pend+' match score'+(pend>1?'s':'')+' to approve</h3><p class="small">Open the fixture to approve or reject.</p></div>';
     return h;
   }
+  // ---- Bid Cup official cards: result + Man of the Match (drawn in the browser) ----
+  const BC_D="'Bricolage Grotesque',Inter,system-ui,sans-serif",BC_B="Inter,system-ui,sans-serif";
+  function bcShade(hex,k){const n=parseInt(String(hex||"#1d4ed8").slice(1),16);let r=n>>16,g=(n>>8)&255,b=n&255;r=Math.round(r*k);g=Math.round(g*k);b=Math.round(b*k);return "rgb("+Math.min(255,r)+","+Math.min(255,g)+","+Math.min(255,b)+")";}
+  function bcAlpha(hex,a){const n=parseInt(String(hex||"#1d4ed8").slice(1),16);return "rgba("+(n>>16)+","+((n>>8)&255)+","+(n&255)+","+a+")";}
+  function bcSpace(c,px){try{c.letterSpacing=px+"px";}catch(e){}}
+  function bcShield(c,cx,cy,s,col,name,noText){
+    const w=s,h=s*1.12,x=cx-w/2,y=cy-h/2;
+    const path=()=>{c.beginPath();c.moveTo(cx,y);c.lineTo(x+w,y+h*.14);c.lineTo(x+w,y+h*.5);c.bezierCurveTo(x+w,y+h*.8,cx+w*.22,y+h*.95,cx,y+h);c.bezierCurveTo(cx-w*.22,y+h*.95,x,y+h*.8,x,y+h*.5);c.lineTo(x,y+h*.14);c.closePath();};
+    c.save();c.shadowColor="rgba(0,0,0,.55)";c.shadowBlur=s*.25;c.shadowOffsetY=s*.08;path();const g=c.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,bcShade(col,1.25));g.addColorStop(1,bcShade(col,.62));c.fillStyle=g;c.fill();c.restore();
+    c.save();path();c.clip();c.fillStyle="rgba(255,255,255,.14)";c.beginPath();c.moveTo(cx,y);c.lineTo(x+w,y+h*.14);c.lineTo(x+w,y+h);c.lineTo(cx,y+h);c.closePath();c.fill();c.restore();
+    path();c.lineWidth=Math.max(3,s*.035);c.strokeStyle="rgba(255,255,255,.92)";c.stroke();
+    if(!noText){c.fillStyle="#fff";c.textAlign="center";c.textBaseline="middle";c.font="800 "+Math.round(s*(initials(name).length>1?.32:.4))+"px "+BC_D;bcSpace(c,0);c.fillText(initials(name),cx,cy+s*.04);c.textBaseline="alphabetic";}
+  }
+  function bcFit(c,txt,max,size,weight,fam){let fs=size;c.font=weight+" "+fs+"px "+(fam||BC_D);while(c.measureText(txt).width>max&&fs>16){fs-=2;c.font=weight+" "+fs+"px "+(fam||BC_D);}return fs;}
+  function bcHeader(c,W,crest,comp,round,tag){
+    c.fillStyle="#f6b73c";c.fillRect(0,0,W,10);
+    if(crest){c.save();c.beginPath();c.arc(96,92,40,0,7);c.clip();c.drawImage(crest,56,52,80,80);c.restore();c.lineWidth=3;c.strokeStyle="rgba(246,183,60,.9)";c.beginPath();c.arc(96,92,41,0,7);c.stroke();}
+    c.textAlign="left";bcSpace(c,4);c.fillStyle="#f6b73c";bcFit(c,comp.toUpperCase(),620,26,"800");c.fillText(comp.toUpperCase(),156,84);
+    bcSpace(c,1);c.fillStyle="#e6ecfa";c.font="600 24px "+BC_B;c.fillText(round,156,120);
+    if(tag){bcSpace(c,3);c.font="800 20px "+BC_D;const tw=c.measureText(tag).width+44;c.strokeStyle="rgba(255,255,255,.55)";c.lineWidth=2;rrect(c,W-60-tw,66,tw,48,24);c.stroke();c.fillStyle="#fff";c.textAlign="center";c.fillText(tag,W-60-tw/2,97);}
+    bcSpace(c,0);c.fillStyle="rgba(255,255,255,.12)";c.fillRect(56,150,W-112,2);
+  }
+  function bcFooter(c,W,H,when){
+    c.fillStyle="rgba(255,255,255,.12)";c.fillRect(56,H-96,W-112,2);
+    c.textAlign="left";bcSpace(c,3);c.fillStyle="#f6b73c";c.font="800 22px "+BC_D;c.fillText("BRAHMANBARIA PES CLUB",56,H-50);
+    bcSpace(c,0);c.textAlign="right";c.fillStyle="#8a9bc0";c.font="500 21px "+BC_B;c.fillText((when?when+"  ·  ":"")+location.host,W-56,H-50);
+  }
+  function bcBackdrop(c,W,H,ca,cb){
+    c.fillStyle="#050b1a";c.fillRect(0,0,W,H);
+    let g=c.createLinearGradient(0,0,W*.55,0);g.addColorStop(0,bcAlpha(ca,.55));g.addColorStop(1,bcAlpha(ca,0));c.fillStyle=g;c.beginPath();c.moveTo(0,0);c.lineTo(W*.6,0);c.lineTo(W*.42,H);c.lineTo(0,H);c.closePath();c.fill();
+    if(cb){g=c.createLinearGradient(W,0,W*.45,0);g.addColorStop(0,bcAlpha(cb,.55));g.addColorStop(1,bcAlpha(cb,0));c.fillStyle=g;c.beginPath();c.moveTo(W*.6,0);c.lineTo(W,0);c.lineTo(W,H);c.lineTo(W*.42,H);c.closePath();c.fill();}
+    g=c.createRadialGradient(W/2,260,20,W/2,260,560);g.addColorStop(0,"rgba(255,255,255,.10)");g.addColorStop(1,"rgba(255,255,255,0)");c.fillStyle=g;c.fillRect(0,0,W,H);
+    c.strokeStyle="rgba(255,255,255,.035)";c.lineWidth=2;for(let x=-H;x<W;x+=34){c.beginPath();c.moveTo(x,0);c.lineTo(x+H*.6,H);c.stroke();}
+    g=c.createLinearGradient(0,H*.38,0,H);g.addColorStop(0,"rgba(5,11,26,0)");g.addColorStop(.35,"rgba(5,11,26,.86)");g.addColorStop(1,"rgba(5,11,26,.97)");c.fillStyle=g;c.fillRect(0,H*.38,W,H*.62);
+  }
+  function bidCardData(f){
+    const H=bidTeam(f.home),A=bidTeam(f.away),t=f.tie_id?bidC.ties.find(x=>x.id===f.tie_id):null;
+    const when=f.done_at?new Date(f.done_at).toLocaleDateString([], {day:"numeric",month:"short",year:"numeric"}):"";
+    let agg=null;
+    if(t&&(t.legs===1||f.leg===2)){
+      const legs=bidC.fixtures.filter(x=>x.tie_id===t.id&&x.status==="done");
+      const sa=legs.reduce((s,x)=>s+(x.home===t.a?x.hw:x.aw),0),sb=legs.reduce((s,x)=>s+(x.home===t.b?x.hw:x.aw),0);
+      const w=t.winner?bidTeam(t.winner):null,ta=bidTeam(t.a),tb=bidTeam(t.b);
+      if(t.legs===1)agg=w?(t.label==="Final"?w.name.toUpperCase()+" ARE CHAMPIONS":w.name.toUpperCase()+" GO THROUGH")+(t.dsa!=null?"  ·  DECIDER "+t.dsa+"–"+t.dsb:""):sa===sb?"LEVEL  ·  DECIDER TO COME":null;
+      else agg="AGGREGATE  "+ta.name+" "+sa+"–"+sb+" "+tb.name+(w?"  ·  "+w.name.toUpperCase()+" THROUGH":sa===sb?"  ·  DECIDER TO COME":"")+(t.dsa!=null?"  ·  DECIDER "+t.dsa+"–"+t.dsb:"");
+    }else if(t&&t.legs===2&&f.leg===1)agg="FIRST LEG  ·  SECOND LEG TO COME";
+    return {H,A,t,when,agg,round:(bidC.comp.name+"").trim(),label:(f.group?"Group "+f.group+"  ·  ":"")+bidRoundName(f)};
+  }
+  function drawBidResult(f,crest){
+    const D=bidCardData(f),games=f.games||[],n=games.length,W=1080,rowH=n>8?62:72,listTop=650,H=Math.max(1350,listTop+80+n*rowH+(f.motm?150:40)+110);
+    const cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");
+    bcBackdrop(c,W,H,D.H.color,D.A.color);
+    bcHeader(c,W,crest,D.round,D.label,"FULL TIME");
+    const hw=f.hw,aw=f.aw,hWin=hw>aw,aWin=aw>hw;
+    bcShield(c,230,310,180,D.H.color,D.H.name);bcShield(c,850,310,180,D.A.color,D.A.name);
+    [[D.H,230,hWin||(!hWin&&!aWin),"HOME"],[D.A,850,aWin||(!hWin&&!aWin),"AWAY"]].forEach(([t,x,bright,lab])=>{
+      c.textAlign="center";c.fillStyle=bright?"#fff":"#9fb0d4";bcFit(c,t.name,360,42,"800");c.fillText(t.name,x,470);
+      bcSpace(c,4);c.fillStyle="#8a9bc0";c.font="700 18px "+BC_D;c.fillText(lab,x,506);bcSpace(c,0);
+    });
+    c.textAlign="right";c.fillStyle=hWin||(!hWin&&!aWin)?"#fff":"#c3cde4";c.font="800 168px "+BC_D;c.fillText(String(hw),505,372);
+    c.textAlign="left";c.fillStyle=aWin||(!hWin&&!aWin)?"#fff":"#c3cde4";c.fillText(String(aw),575,372);
+    c.fillStyle="#f6b73c";rrect(c,522,300,36,10,5);c.fill();
+    c.textAlign="center";bcSpace(c,5);c.fillStyle="#c9d4ec";c.font="700 18px "+BC_D;c.fillText("MATCH WINS",540,420);bcSpace(c,0);
+    if(f.dr){c.fillStyle="#8a9bc0";c.font="500 20px "+BC_B;c.fillText(f.dr+" drawn",540,452);}
+    if(D.agg){bcSpace(c,2);c.font="800 20px "+BC_D;const tw=Math.min(W-140,c.measureText(D.agg).width+60);c.fillStyle="rgba(246,183,60,.14)";rrect(c,(W-tw)/2,548,tw,52,26);c.fill();c.strokeStyle="rgba(246,183,60,.6)";c.lineWidth=2;c.stroke();c.fillStyle="#f6b73c";bcFit(c,D.agg,tw-40,20,"800");c.fillText(D.agg,W/2,582);bcSpace(c,0);}
+    // the matches
+    c.fillStyle="rgba(255,255,255,.045)";rrect(c,56,listTop-20,W-112,n*rowH+80,28);c.fill();c.strokeStyle="rgba(255,255,255,.08)";c.lineWidth=2;c.stroke();
+    bcSpace(c,3);c.font="700 16px "+BC_D;c.fillStyle="#8a9bc0";c.textAlign="right";c.fillText(D.H.name.toUpperCase().slice(0,26),455,listTop+18);c.textAlign="left";c.fillText(D.A.name.toUpperCase().slice(0,26),625,listTop+18);bcSpace(c,0);
+    games.forEach((g,i)=>{
+      const y=listTop+40+i*rowH,cy=y+rowH/2,hp=bidPl(g.hp),ap=bidPl(g.ap),hw2=g.hs>g.as,aw2=g.as>g.hs;
+      if(i){c.fillStyle="rgba(255,255,255,.06)";c.fillRect(90,y,W-180,1);}
+      c.fillStyle="rgba(255,255,255,.08)";c.beginPath();c.arc(104,cy,19,0,7);c.fill();c.fillStyle="#c9d4ec";c.font="800 18px "+BC_D;c.textAlign="center";c.textBaseline="middle";c.fillText(String(g.slot),104,cy+1);
+      c.textAlign="right";c.fillStyle=hw2?"#fff":"#93a3c4";bcFit(c,hp?hp.name:"",300,28,hw2?"800":"600");c.fillText(hp?hp.name:"",455,cy+1);
+      c.textAlign="left";c.fillStyle=aw2?"#fff":"#93a3c4";bcFit(c,ap?ap.name:"",300,28,aw2?"800":"600");c.fillText(ap?ap.name:"",625,cy+1);
+      c.fillStyle=hw2?D.H.color:aw2?D.A.color:"rgba(255,255,255,.14)";rrect(c,478,cy-22,124,44,12);c.fill();
+      c.fillStyle="#fff";c.textAlign="center";c.font="800 26px "+BC_D;c.fillText(g.hs+" – "+g.as,540,cy+1);c.textBaseline="alphabetic";
+    });
+    if(f.motm){
+      const p=bidPl(f.motm),y=listTop+n*rowH+110;
+      c.fillStyle="#f6b73c";c.beginPath();c.arc(96,y+26,26,0,7);c.fill();c.fillStyle="#1a1200";c.font="800 30px "+BC_D;c.textAlign="center";c.textBaseline="middle";c.fillText("★",96,y+28);c.textBaseline="alphabetic";
+      c.textAlign="left";bcSpace(c,4);c.fillStyle="#f6b73c";c.font="800 17px "+BC_D;c.fillText("MAN OF THE MATCH",138,y+14);bcSpace(c,0);
+      c.fillStyle="#fff";bcFit(c,(p?p.name:"")+(p?"  ·  "+p.team.name:""),W-260,32,"800");c.fillText((p?p.name:"")+(p?"  ·  "+p.team.name:""),138,y+50);
+    }
+    bcFooter(c,W,H,D.when);
+    return cv;
+  }
+  function drawBidMotm(f,crest,img){
+    const D=bidCardData(f),p=bidPl(f.motm),team=p?p.team:D.H,opp=team.id===D.H.id?D.A:D.H,W=1080,H=1350;
+    const g0=(f.games||[]).find(g=>g.hp===f.motm||g.ap===f.motm),mine=g0?(g0.hp===f.motm?g0.hs:g0.as):null,theirs=g0?(g0.hp===f.motm?g0.as:g0.hs):null,vs=g0?bidPl(g0.hp===f.motm?g0.ap:g0.hp):null;
+    const cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");
+    c.fillStyle="#050b1a";c.fillRect(0,0,W,H);
+    let g=c.createRadialGradient(W*.78,330,30,W*.78,330,760);g.addColorStop(0,bcAlpha(team.color,.75));g.addColorStop(1,bcAlpha(team.color,0));c.fillStyle=g;c.fillRect(0,0,W,H);
+    c.save();c.globalAlpha=.07;bcShield(c,860,1000,640,team.color,team.name,true);c.restore();
+    c.strokeStyle="rgba(255,255,255,.035)";c.lineWidth=2;for(let x=-H;x<W;x+=34){c.beginPath();c.moveTo(x,0);c.lineTo(x+H*.6,H);c.stroke();}
+    bcHeader(c,W,crest,D.round,D.label,"AWARD");
+    // title
+    c.textAlign="left";c.fillStyle="#fff";c.font="800 92px "+BC_D;c.fillText("MAN OF",56,290);c.fillStyle="#f6b73c";c.fillText("THE MATCH",56,384);
+    c.fillStyle="rgba(255,255,255,.8)";c.font="500 26px "+BC_B;c.fillText(D.H.name+"  "+f.hw+"–"+f.aw+"  "+D.A.name,58,436);
+    // portrait
+    const ps=430,px=W-56-ps,py=470;
+    c.save();c.shadowColor=bcAlpha(team.color,.8);c.shadowBlur=80;rrect(c,px,py,ps,ps,56);c.fillStyle=bcShade(team.color,.5);c.fill();c.restore();
+    c.save();rrect(c,px,py,ps,ps,56);c.clip();
+    if(img){const r=Math.max(ps/img.width,ps/img.height),w=img.width*r,h=img.height*r;c.drawImage(img,px+(ps-w)/2,py+(ps-h)/2,w,h);}
+    else{const gg=c.createLinearGradient(px,py,px+ps,py+ps);gg.addColorStop(0,bcShade(team.color,1.15));gg.addColorStop(1,bcShade(team.color,.45));c.fillStyle=gg;c.fillRect(px,py,ps,ps);c.fillStyle="#fff";c.font="800 170px "+BC_D;c.textAlign="center";c.textBaseline="middle";c.fillText(initials(p?p.name:"?"),px+ps/2,py+ps/2+8);c.textBaseline="alphabetic";}
+    const sh=c.createLinearGradient(0,py+ps*.6,0,py+ps);sh.addColorStop(0,"rgba(0,0,0,0)");sh.addColorStop(1,"rgba(0,0,0,.45)");c.fillStyle=sh;c.fillRect(px,py,ps,ps);
+    c.restore();
+    c.lineWidth=8;c.strokeStyle="#f6b73c";rrect(c,px,py,ps,ps,56);c.stroke();
+    c.fillStyle="#f6b73c";c.beginPath();c.arc(px+ps-34,py+34,46,0,7);c.fill();c.fillStyle="#1a1200";c.font="800 50px "+BC_D;c.textAlign="center";c.textBaseline="middle";c.fillText("★",px+ps-34,py+38);c.textBaseline="alphabetic";
+    // name + team (left column next to portrait)
+    c.textAlign="left";
+    const nm=p?p.name:"",parts=nm.split(/\s+/);let l1=nm,l2="";
+    if(parts.length>1){const mid=Math.ceil(parts.length/2);l1=parts.slice(0,mid).join(" ");l2=parts.slice(mid).join(" ");}
+    const ny=l2?640:690;
+    c.fillStyle="#fff";bcFit(c,l1,px-90,80,"800");c.fillText(l1,56,ny);
+    if(l2){bcFit(c,l2,px-90,80,"800");c.fillText(l2,56,ny+84);}
+    const ty=(l2?ny+84:ny)+76;
+    bcShield(c,84,ty-12,50,team.color,team.name);
+    c.textAlign="left";c.fillStyle="#e6ecfa";bcFit(c,team.name,px-170,32,"700");c.fillText(team.name,124,ty);
+    c.fillStyle="#f6b73c";c.fillRect(56,ty+34,120,6);
+    // stat panels
+    const sy=960;
+    c.fillStyle="rgba(255,255,255,.06)";rrect(c,56,sy,474,250,28);c.fill();rrect(c,550,sy,474,250,28);c.fill();
+    c.strokeStyle="rgba(255,255,255,.1)";c.lineWidth=2;rrect(c,56,sy,474,250,28);c.stroke();rrect(c,550,sy,474,250,28);c.stroke();
+    bcSpace(c,4);c.fillStyle="#f6b73c";c.font="800 17px "+BC_D;c.textAlign="left";c.fillText(g0?"MATCH "+g0.slot:"HIS MATCH",86,sy+48);c.fillText("FIXTURE",580,sy+48);bcSpace(c,0);
+    c.fillStyle="#fff";c.font="800 96px "+BC_D;c.fillText(mine!=null?mine+"–"+theirs:"–",84,sy+158);
+    c.fillStyle="#c9d4ec";bcFit(c,vs?"vs "+vs.name:"",400,26,"600",BC_B);c.fillText(vs?"vs "+vs.name:"",86,sy+206);
+    c.fillStyle="#fff";c.font="800 96px "+BC_D;c.fillText(f.hw+"–"+f.aw,578,sy+158);
+    c.fillStyle="#c9d4ec";const fx=D.H.name+" v "+D.A.name;bcFit(c,fx,410,26,"600",BC_B);c.fillText(fx,580,sy+206);
+    bcFooter(c,W,H,D.when);
+    return cv;
+  }
+  let bcCrestImg=null;
+  async function bidCard(kind,fid,btn){
+    const f=bidC&&bidC.fixtures.find(x=>x.id===fid);if(!f||f.status!=="done")return;
+    if(btn)btn.disabled=true;
+    try{
+      try{if(document.fonts&&document.fonts.load){await document.fonts.load("800 40px 'Bricolage Grotesque'");await document.fonts.load("600 20px Inter");await document.fonts.load("500 20px Inter");}}catch(e){}
+      if(!bcCrestImg)bcCrestImg=await loadImg("icons/icon-192.png");
+      const H=bidTeam(f.home),A=bidTeam(f.away),slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+      if(kind==="result"){await presentCard(drawBidResult(f,bcCrestImg),"bid-"+slug(H.name)+"-v-"+slug(A.name)+"-result.png","Result card: "+H.name+" v "+A.name);}
+      else{
+        if(!f.motm)return;const p=bidPl(f.motm);
+        await ensureAvatars();
+        const u=avUrl({id:f.motm,name:p?p.name:""});
+        const img=u?await loadImg(u+(u.includes("?")?"&":"?")+"cors=1"):null;
+        await presentCard(drawBidMotm(f,bcCrestImg,img),"bid-motm-"+slug(p?p.name:"player")+".png","Man of the Match card: "+(p?p.name:""),img?()=>drawBidMotm(f,bcCrestImg,null):null);
+      }
+    }finally{if(btn)btn.disabled=false;}
+  }
   // i-card: both squads with UID and device, downloadable
   function bidIcard(fid){
     const f=bidC.fixtures.find(x=>x.id===fid);if(!f)return;
@@ -3023,6 +3185,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const t=e.target;
     const v=t.closest("[data-bidview]");if(v){bidView=v.dataset.bidview;bidOpen=null;auPaint(true);return;}
     const fx=t.closest("[data-bidfx]");if(fx){bidOpen=bidOpen===fx.dataset.bidfx?null:fx.dataset.bidfx;auPaint(true);return;}
+    const bc=t.closest("[data-bidcard]");if(bc){bidCard(bc.dataset.bidcard,bc.dataset.f,bc);return;}
     const ic=t.closest("[data-bidicard]");if(ic){bidIcard(ic.dataset.bidicard);return;}
     const rv=t.closest("[data-bidrev]");if(rv){await bidCall("bid_review_game",{p_game:rv.dataset.bidrev,p_ok:rv.dataset.ok==="1"},rv.dataset.ok==="1"?"Score approved.":"Score rejected.");return;}
     const b=t.closest("[data-bid]");if(b){
@@ -3044,6 +3207,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const f=e.target;if(!f.closest||!f.closest("#view-auction"))return;
     if(f.dataset.bidlineup){e.preventDefault();const ids=[...f.querySelectorAll("select")].map(s=>s.value);if(ids.some(x=>!x)){toast("Pick a player for every match.");return;}if(new Set(ids).size!==ids.length){toast("Each player can only play once.");return;}
       await bidCall("bid_submit_lineup",{p_fixture:f.dataset.bidlineup,p_team:f.dataset.team,p_players:ids},r=>r==="playing"?"Both lineups are in. Matches are set.":"Lineup sent. Waiting for the other manager.");return;}
+    if(f.dataset.bidmotm){e.preventDefault();const v=f.elements.p.value;if(!v){toast("Choose a player.");return;}await bidCall("bid_set_motm",{p_fixture:f.dataset.bidmotm,p_player:v},"Man of the Match saved.");return;}
     if(f.dataset.bidgame){e.preventDefault();const h=f.elements.h.value.trim(),a=f.elements.a.value.trim();if(!/^\d{1,2}$/.test(h)||!/^\d{1,2}$/.test(a)){toast("Enter both scores.");return;}
       await bidCall("bid_submit_game",{p_game:f.dataset.bidgame,p_home:Number(h),p_away:Number(a)},r=>r==="approved"?"Score saved.":"Score sent for approval.");return;}
     if(f.dataset.biddecscore){e.preventDefault();const a=f.elements.a.value.trim(),b=f.elements.b.value.trim();if(!/^\d{1,2}$/.test(a)||!/^\d{1,2}$/.test(b)){toast("Enter both scores.");return;}
@@ -4626,8 +4790,10 @@ $("playersBody").innerHTML = shown.map(p =>
     return cv;
   }
   async function presentCard(cv,fname,alt,retry){
-    let blob=await new Promise(r=>{try{cv.toBlob(r,"image/png");}catch(e){r(null);}});
-    if(!blob&&retry){cv=retry();blob=await new Promise(r=>cv.toBlob(r,"image/png"));}
+    const toBlobSafe=cv2=>new Promise(r=>{let done=false;const fin=b=>{if(!done){done=true;r(b);}};try{cv2.toBlob(fin,"image/png");}catch(e){fin(null);return;}
+      setTimeout(()=>{if(done)return;try{const d=cv2.toDataURL("image/png"),bin=atob(d.split(",")[1]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);fin(new Blob([u],{type:"image/png"}));}catch(e){fin(null);}},1500);});
+    let blob=await toBlobSafe(cv);
+    if(!blob&&retry){cv=retry();blob=await toBlobSafe(cv);}
     if(!blob){toast("Could not make the card.");return;}
     const file=new File([blob],fname,{type:"image/png"});
     const url=URL.createObjectURL(blob),can=!!(navigator.canShare&&navigator.canShare({files:[file]}));

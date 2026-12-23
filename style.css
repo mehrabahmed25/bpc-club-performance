@@ -3720,3 +3720,11 @@ html:not(.th-on) .sky-day #stGrass stop:first-child{stop-color:#169a5e}html:not(
 .btn-like{display:inline-flex;align-items:center;justify-content:center;padding:10px 18px;border-radius:12px;text-decoration:none;font-weight:800}
 .bid-ed{grid-column:1/-1;text-align:center;font-size:12px;color:var(--muted)}.bid-ed summary{cursor:pointer}.bid-ed .bid-gform{margin-top:6px}
 .bid-acts input[type=datetime-local]{width:auto!important;min-width:210px}.bid-lineup>button{justify-self:start}
+.bid-cards{display:grid;gap:10px;padding:12px;border-radius:14px;background:#fff;border:1px solid var(--line)}
+.bid-cards h4{margin:0}
+.bid-motm-set{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:12px;background:linear-gradient(135deg,#0b1d47,#1b3a85);color:#fff}
+.bid-motm-set>span{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:#f6b73c;color:#1a1200;font-size:22px}
+.bid-motm-set small{display:block;color:#f6b73c;font-weight:800}.bid-motm-set b{font:800 18px var(--display,inherit);margin-right:8px}.bid-motm-set em{font-style:normal;color:#c9d4ec;font-size:13px}
+.bid-motm-form{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.bid-motm-form label{display:grid;gap:4px;font-weight:700;font-size:13px}
+.bid-motm-form select{min-width:240px;padding:7px;border-radius:9px}
+.bid-star{color:#a15c00;font-weight:800}
