@@ -2586,8 +2586,15 @@ $("playersBody").innerHTML = shown.map(p =>
     box.classList.remove("hidden");
   }
   // ================= Auction (Bid Cup) =================
-  var auId=null,auB=null,auOff=0,auPollT=null,auTickT=null,auSeq=null,auOv=null,auBusy=false,auAuto=true,auClosing=false,auNexting=false,auBodySig="",auStageSig="",auAt=0;
+  var auTab="auction",auLog=null,auId=null,auB=null,auOff=0,auPollT=null,auTickT=null,auSeq=null,auOv=null,auBusy=false,auAuto=true,auClosing=false,auNexting=false,auBodySig="",auStageSig="",auAt=0;
   function auBase(a,t){return t==="A"?a.base_a:t==="B"?a.base_b:a.base_c;}
+  function auPrice(a,m){return m&&m.base_override!=null?m.base_override:auBase(a,m?m.tier:"C");}
+  // team crest drawn in code: shield in the team colour with initials
+  function auCrest(m,size){
+    const c=(m&&m.team_color)||"#1d4ed8",nm=(m&&(m.team_name||m.name))||"?",ini=nm.split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0]).join("").toUpperCase(),s=size||40;
+    return '<svg class="au-crest" width="'+s+'" height="'+s+'" viewBox="0 0 40 44" aria-hidden="true"><path d="M20 2 37 8v13c0 11-7.5 18-17 21C10.5 39 3 32 3 21V8z" fill="'+esc(c)+'" stroke="rgba(255,255,255,.85)" stroke-width="2"/><path d="M20 2 37 8v13c0 11-7.5 18-17 21z" fill="rgba(0,0,0,.18)"/><text x="20" y="27" text-anchor="middle" font-size="'+(ini.length>1?13:16)+'" font-weight="800" fill="#fff" font-family="system-ui,sans-serif">'+esc(ini)+'</text></svg>';
+  }
+  function auTeam(m){return m?(m.team_name||m.name):"";}
   function auNow(){return Date.now()+auOff;}
   function auRemain(a){if(a.lot_status==="paused")return a.paused_left||0;if(a.lot_status!=="open"||!a.cur_ends)return 0;return Math.max(0,(new Date(a.cur_ends).getTime()-auNow())/1000);}
   function auMem(id){return auB&&auB.members.find(m=>m.id===id);}
@@ -2603,7 +2610,7 @@ $("playersBody").innerHTML = shown.map(p =>
     if(!client)return;
     if(!auId){await renderAuctionIndex();return;}
     $("auctionPage").innerHTML=skel("cards");
-    auB=null;auSeq=null;auOv=null;auBodySig="";auStageSig="";
+    auB=null;auSeq=null;auOv=null;auBodySig="";auStageSig="";auTab="auction";auLog=null;
     await ensureAvatars();
     await auFetch(true);
     auTickT=setInterval(auTick,250);
@@ -2635,68 +2642,157 @@ $("playersBody").innerHTML = shown.map(p =>
   function auRules(a){return '<div class="au-rules"><span>Purse <b>'+a.purse+'</b></span><span>Step <b>'+a.bid_step+'</b></span><span>Squad <b>'+a.min_squad+'–'+a.max_squad+'</b></span><span>Timer <b>'+a.timer_secs+'s</b></span><span>'+auChip("A")+'<b>'+a.base_a+'</b></span><span>'+auChip("B")+'<b>'+a.base_b+'</b></span><span>'+auChip("C")+'<b>'+a.base_c+'</b></span>'+(a.retentions?'<span>Retain <b>'+a.retentions+'</b></span>':'')+'</div>';}
   function auPaint(force){
     const B=auB,a=B.auction,box=$("auctionPage");
-    // result overlay trigger
     if(auSeq!==null&&a.last_seq>auSeq&&a.last_member){
       const pm=auMem(a.last_member),lm=a.last_leader?auMem(a.last_leader):null;
-      auOv={until:Date.now()+2800,html:'<div><div class="st'+(lm?'':' un')+'">'+(lm?'SOLD':'UNSOLD')+'</div><p>'+esc(pm?pm.name:"Player")+(lm?' · '+esc(lm.name)+' for '+a.last_price:'')+'</p></div>'};
+      auOv={until:Date.now()+3000,html:'<div>'+(lm?auCrest(lm,64):'')+'<div class="st'+(lm?'':' un')+'">'+(lm?'SOLD':'UNSOLD')+'</div><p><b>'+esc(pm?pm.name:"Player")+'</b>'+(lm?' to '+esc(auTeam(lm))+' for <b>'+a.last_price+'</b>':'')+'</p></div>'};
       auAt=Date.now();
       if(lm&&B.me&&lm.id===B.me.member_id&&navigator.vibrate)try{navigator.vibrate([40,40,40]);}catch(e){}
     }
     auSeq=a.last_seq;
-    if(!$("auHead")){
-      box.innerHTML='<div id="auHead"></div><div id="auStage"></div><div id="auBody"></div>';
-    }
-    $("auHead").innerHTML='<button type="button" class="ghost au-back" data-auction-list="1">All auctions</button><div class="section-head au-title"><h2>'+esc(a.name)+'</h2><p><span class="au-chip '+a.status+'">'+({open:a.reg_open?"Sign-ups open":"Sign-ups closed",live:"Live now",finished:"Finished",archived:"Archived"})[a.status]+'</span></p></div>'+auRules(a);
+    if(!$("auHead"))box.innerHTML='<div id="auHead"></div><div id="auStage"></div><div id="auTabs"></div><div id="auBody"></div>';
+    const hsig=JSON.stringify([a.name,a.status,a.reg_open,a.starts_at,a.purse_guard,B.info_locked,a.info_window_until,a.purse,a.bid_step,a.min_squad,a.max_squad,a.timer_secs,a.base_a,a.base_b,a.base_c,a.retentions]);
+    if($("auHead").dataset.sig!==hsig){$("auHead").dataset.sig=hsig;$("auHead").innerHTML=auHeadHtml();}
     auPaintStage();
-    const sig=JSON.stringify([a.status,a.reg_open,a.manager_slots,a.purse,a.bid_step,a.min_squad,a.max_squad,a.timer_secs,a.retentions,a.base_a,a.base_b,a.base_c,B.members,B.picks,B.me,B.is_admin]);
+    const tabs=[["auction",a.status==="open"?"Sign-ups":"Squads"],["players","Players"],["info","My info"],["changes","Info changes"]].concat(B.is_admin?[["admin","Admin"+(B.requests&&B.requests.length?" ("+B.requests.length+")":"")]]:[]);
+    const tsig=auTab+JSON.stringify(tabs);
+    if($("auTabs").dataset.sig!==tsig){$("auTabs").dataset.sig=tsig;$("auTabs").innerHTML='<div class="au-tabs" role="tablist">'+tabs.map(t=>'<button type="button" role="tab" class="'+(t[0]===auTab?'on':'')+'" data-autab="'+t[0]+'">'+esc(t[1])+'</button>').join("")+'</div>';}
+    const sig=JSON.stringify([auTab,a,B.members,B.picks,B.me,B.is_admin,B.my_info,B.requests,B.info_locked,auLog&&auLog.length]);
     const body=$("auBody");
-    if((sig!==auBodySig||force)&&!(body.contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName)&&!force)){auBodySig=sig;body.innerHTML=auBodyHtml();wireAuBody();}
+    if((sig!==auBodySig||force)&&!(body.contains(document.activeElement)&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)&&!force)){auBodySig=sig;body.innerHTML=auBodyHtml();}
   }
+  function auHeadHtml(){
+    const B=auB,a=B.auction,chip=({open:a.reg_open?"Sign-ups open":"Sign-ups closed",live:"Live now",finished:"Finished",archived:"Archived"})[a.status];
+    const until=a.status==="open"&&a.starts_at&&new Date(a.starts_at)>new Date()?'<div class="au-count" data-au-count="'+esc(a.starts_at)+'"></div>':'';
+    const lock=B.info_locked?'<span class="au-lock on">🔒 Player info locked</span>':a.info_window_until&&new Date(a.info_window_until)>new Date()?'<span class="au-lock open">✏️ Info edit window open until '+esc(new Date(a.info_window_until).toLocaleString([], {day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}))+'</span>':'';
+    return '<button type="button" class="ghost au-back" data-auction-list="1">All auctions</button>'
+      +'<header class="au-hero"><div class="au-hero-txt"><span class="au-chip '+a.status+'">'+chip+'</span><h2>'+esc(a.name)+'</h2>'
+      +(a.starts_at?'<p class="au-when">Auction day: '+esc(new Date(a.starts_at).toLocaleString([], {weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}))+'</p>':'')+lock+'</div>'+until+'</header>'+auRules(a);
+  }
+  function auRules(a){return '<div class="au-rules"><span>Purse <b>'+a.purse+'</b></span><span>Bid step <b>'+a.bid_step+'</b></span><span>Squad <b>'+a.min_squad+'–'+a.max_squad+'</b></span><span>Timer <b>'+a.timer_secs+'s</b></span><span>'+auChip("A")+'<b>'+a.base_a+'</b></span><span>'+auChip("B")+'<b>'+a.base_b+'</b></span><span>'+auChip("C")+'<b>'+a.base_c+'</b></span>'+(a.retentions?'<span>Retain <b>'+a.retentions+'</b></span>':'')+'<span title="Managers must keep enough purse to fill their minimum squad">Purse guard <b>'+(a.purse_guard?'On':'Off')+'</b></span></div>';}
   function auSquadsHtml(){
     const B=auB,a=B.auction,mgrs=B.members.filter(m=>m.role==="manager"&&m.status==="approved");
     if(!mgrs.length)return '';
-    return '<h3 class="au-sub">Squads</h3><div class="au-squads">'+mgrs.map(m=>{
-      const sq=auSquad(m.id),pct=Math.min(100,Math.round(sq.length/a.min_squad*100)),you=B.me&&B.me.member_id===m.id;
-      return '<div class="au-mgr'+(you?' you':'')+'"><div class="au-mh">'+avBig(m.name,m.player_id,"au-av")+'<b>'+esc(m.name)+(you?' <em>You</em>':'')+'</b><span class="au-purse">'+m.purse+'</span></div><div class="au-bar"><i style="width:'+pct+'%"></i></div><small>'+sq.length+' of '+a.min_squad+' minimum · max '+a.max_squad+'</small><div class="au-pl">'+(sq.length?sq.map(k=>{const p=auMem(k.member_id);return p?'<span>'+auChip(p.tier)+esc(p.name)+' <em>'+k.price+(k.retained?' R':'')+'</em>'+(B.is_admin&&a.status==="open"&&k.retained?'<button type="button" class="au-x" data-unretain="'+esc(p.id)+'" aria-label="Remove retention">×</button>':'')+'</span>':'';}).join(""):'<small>No players yet.</small>')+'</div></div>';
+    return '<h3 class="au-sub">Teams</h3><div class="au-squads">'+mgrs.map(m=>{
+      const sq=auSquad(m.id),pct=Math.min(100,Math.round(sq.length/Math.max(1,a.max_squad)*100)),you=B.me&&B.me.member_id===m.id,spent=sq.reduce((x,k)=>x+k.price,0);
+      return '<div class="au-mgr'+(you?' you':'')+'" style="--tc:'+esc(m.team_color||"#1d4ed8")+'"><div class="au-mh">'+auCrest(m,42)+'<div class="au-mt"><b>'+esc(auTeam(m))+(you?' <em>You</em>':'')+'</b><small>Manager: '+esc(m.name)+'</small></div><span class="au-purse" title="Purse left">'+m.purse+'</span></div>'
+        +'<div class="au-bar"><i style="width:'+pct+'%"></i></div><small>'+sq.length+' of '+a.max_squad+' players'+(sq.length<a.min_squad?' · needs '+(a.min_squad-sq.length)+' more':'')+' · spent '+spent+'</small>'
+        +'<div class="au-pl">'+(sq.length?sq.map(k=>{const p=auMem(k.member_id);return p?'<span>'+auChip(p.tier)+esc(p.name)+' <em>'+k.price+(k.retained?' R':'')+'</em>'+(B.is_admin&&a.status==="open"&&k.retained?'<button type="button" class="au-x" data-unretain="'+esc(p.id)+'" aria-label="Remove retention">×</button>':'')+'</span>':'';}).join(""):'<small>No players yet.</small>')+'</div></div>';
     }).join("")+'</div>';
   }
-  function auPoolHtml(){
+  function auInfoBits(m){
+    if(!m.uid&&!m.device)return state.session?'<small class="au-noinfo">No game info yet</small>':'';
+    return '<span class="au-info">'+(m.uid?'<button type="button" class="au-uid" data-copy="'+esc(m.uid)+'" title="Copy UID">'+esc(m.uid)+'</button>':'')+(m.device?'<span class="au-dev">'+esc(m.device)+'</span>':'')+(m.changes?'<span class="au-chg" title="Times this player changed UID or device">'+m.changes+' change'+(m.changes>1?'s':'')+'</span>':'')+'</span>';
+  }
+  function auPoolHtml(filter){
     const B=auB,a=B.auction,adm=B.is_admin,pl=B.members.filter(m=>m.role==="player"&&m.status==="approved");
     const mgrs=B.members.filter(m=>m.role==="manager"&&m.status==="approved");
     const pick={};B.picks.forEach(k=>pick[k.member_id]=k);
     const open=a.status==="open";
-    return '<h3 class="au-sub">Player pool <span class="au-n">'+pl.length+'</span></h3>'+(pl.length?'<div class="au-pool">'+pl.sort((x,y)=>x.tier.localeCompare(y.tier)||x.name.localeCompare(y.name)).map(m=>{
+    const q=(filter||"").toLowerCase();
+    const list=pl.filter(m=>!q||m.name.toLowerCase().includes(q)||(m.uid||"").toLowerCase().includes(q)).sort((x,y)=>x.tier.localeCompare(y.tier)||x.name.localeCompare(y.name));
+    const cnt={waiting:0,sold:0,unsold:0};pl.forEach(m=>{if(pick[m.id])cnt.sold++;else if(m.lot_state==="unsold")cnt.unsold++;else cnt.waiting++;});
+    return '<div class="au-poolhead"><h3 class="au-sub">Player pool <span class="au-n">'+pl.length+'</span></h3><span class="small">'+cnt.sold+' sold · '+cnt.waiting+' to come · '+cnt.unsold+' unsold</span><input type="search" id="auSearch" placeholder="Search name or UID" value="'+esc(filter||"")+'" aria-label="Search players"></div>'
+      +(list.length?'<div class="au-pool">'+list.map(m=>{
       const k=pick[m.id],owner=k?auMem(k.manager_id):null;
       let right='';
       if(open&&adm){
         right='<button type="button" class="au-tierbtn" data-tier="'+esc(m.id)+'" data-cur="'+m.tier+'" title="Change tier">'+auChip(m.tier)+'</button>'+
-          (k?'<small>Retained by '+esc(owner?owner.name:"")+'</small>':(a.retentions&&mgrs.length?'<select data-retain="'+esc(m.id)+'" aria-label="Retain for"><option value="">Retain for…</option>'+mgrs.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join("")+'</select>':''))+
+          (k?'<small>Retained by '+esc(auTeam(owner))+'</small>':(a.retentions&&mgrs.length?'<select data-retain="'+esc(m.id)+'" aria-label="Retain for"><option value="">Retain for…</option>'+mgrs.map(x=>'<option value="'+esc(x.id)+'">'+esc(auTeam(x))+'</option>').join("")+'</select>':''))+
           '<button type="button" class="au-mini" data-mact="to_manager" data-m="'+esc(m.id)+'">Make manager</button><button type="button" class="au-mini" data-mact="remove" data-m="'+esc(m.id)+'">Remove</button>';
       }else{
-        right=auChip(m.tier)+'<small>'+(k?(k.retained?'Retained':'Sold')+' · '+esc(owner?owner.name:"")+' · '+k.price:m.lot_state==="current"?'On the block':m.lot_state==="unsold"?'Unsold':auBase(a,m.tier)+' base')+'</small>';
+        right=auChip(m.tier)+'<small>'+(k?(k.retained?'Retained':'Sold')+' · '+esc(auTeam(owner))+' · '+k.price:m.lot_state==="current"?'On the block':m.lot_state==="unsold"?'Unsold':'Base '+auPrice(a,m)+(m.base_override!=null?' (reduced)':''))+'</small>';
       }
-      return '<div class="au-prow">'+avBig(m.name,m.player_id,"au-av sm")+'<b>'+esc(m.name)+'</b><span class="au-pr">'+right+'</span></div>';
-    }).join("")+'</div>':'<div class="panel soft"><p>No players have joined yet.</p></div>');
+      if(adm)right+='<button type="button" class="au-mini" data-ainfo="'+esc(m.player_id)+'" data-uid="'+esc(m.uid||"")+'" data-dev="'+esc(m.device||"")+'" data-nm="'+esc(m.name)+'">Edit info</button>';
+      return '<div class="au-prow'+(k?' sold':'')+'">'+avBig(m.name,m.player_id,"au-av sm")+'<div class="au-pmain"><b>'+esc(m.name)+'</b>'+auInfoBits(m)+'</div><span class="au-pr">'+right+'</span></div>';
+    }).join("")+'</div>':'<div class="panel soft"><p>'+(q?'No player matches that search.':'No players have joined yet.')+'</p></div>');
   }
-  function auBodyHtml(){
-    const B=auB,a=B.auction,adm=B.is_admin,me=B.me,open=a.status==="open";
-    let h='';
-    if(open){
-      const joined=me&&me.status!=="removed";
-      h+='<div class="panel au-join">'+(joined?'<p><b>You joined as '+me.role+'.</b> '+(me.status==="pending"?'Waiting for admin approval.':me.role==="manager"?'You are an approved manager.':'You are in the player pool.')+'</p><button type="button" class="secondary" data-aleave="1">Leave</button>':
-        !state.session?'<p>Sign in with your BPC account to join.</p>':!a.reg_open?'<p>Sign-ups are closed.</p>':'<p><b>Join this auction</b></p><div class="au-jb"><button type="button" class="primary" data-ajoin="manager">Join as manager</button><button type="button" class="secondary" data-ajoin="player">Join as player</button></div><p class="small">Managers need admin approval ('+a.manager_slots+' slots).</p>')+'</div>';
-      const mg=B.members.filter(m=>m.role==="manager");
-      h+='<h3 class="au-sub">Managers <span class="au-n">'+mg.filter(m=>m.status==="approved").length+' / '+a.manager_slots+'</span></h3>'+(mg.length?'<div class="au-pool">'+mg.map(m=>'<div class="au-prow">'+avBig(m.name,m.player_id,"au-av sm")+'<b>'+esc(m.name)+'</b><span class="au-pr">'+(m.status==="approved"?'<small class="ok">Approved</small>':'<small>Waiting</small>')+(adm?(m.status!=="approved"?'<button type="button" class="au-mini" data-mact="approve" data-m="'+esc(m.id)+'">Approve</button>':'')+'<button type="button" class="au-mini" data-mact="to_player" data-m="'+esc(m.id)+'">Make player</button><button type="button" class="au-mini" data-mact="remove" data-m="'+esc(m.id)+'">Remove</button>':'')+'</span></div>').join("")+'</div>':'<div class="panel soft"><p>No manager has applied yet.</p></div>');
+  const AU_DEVICES=["iPhone 18 Pro Max","iPhone 17 Pro Max","iPhone 16 Pro Max","iPhone 15 Pro Max","iPhone 14 Pro Max","iPhone 13","iPad Pro","iPad Air","iPad","Samsung Galaxy S25 Ultra","Samsung Galaxy S24 Ultra","Android phone","Android tablet","PC","PlayStation 5","PlayStation 4"];
+  function auDeviceList(){return '<datalist id="auDevices">'+AU_DEVICES.map(d=>'<option value="'+esc(d)+'">').join("")+'</datalist>';}
+  function auJoinHtml(){
+    const B=auB,a=B.auction,me=B.me,mi=B.my_info||{};
+    const joined=me&&me.status!=="removed";
+    if(joined){const tm=me.role==="manager"?auMem(me.member_id):null;
+      return '<div class="panel au-join"><div class="au-joined">'+(tm?auCrest(tm,48):'')+'<p><b>You joined as '+(me.role==="manager"?'manager of '+esc(auTeam(tm)):'a player')+'.</b> '+(me.status==="pending"?'Waiting for admin approval.':me.role==="manager"?'You are an approved manager.':'You are in the player pool.')+'</p></div>'
+        +(tm&&a.status==="open"?'<form class="au-teamform" data-teamform="'+esc(tm.id)+'"><label>Team name<input name="team" maxlength="30" value="'+esc(tm.team_name||"")+'" required></label><label>Colour<input name="color" type="color" value="'+esc(tm.team_color||"#1d4ed8")+'"></label><button class="secondary" type="submit">Save team</button></form>':'')
+        +'<button type="button" class="ghost" data-aleave="1">Leave this auction</button></div>';}
+    if(!state.session)return '<div class="panel au-join"><p>Sign in with your BPC account to join.</p></div>';
+    if(!a.reg_open)return '<div class="panel au-join"><p>Sign-ups are closed.</p></div>';
+    return '<div class="au-joincards">'
+      +'<form class="panel au-jcard" data-ajoinform="player"><h3>Join as a player</h3><p class="small">Managers bid for you in the auction. Your game UID and device appear on match cards.</p>'
+      +'<label>Game UID<input name="uid" required maxlength="24" placeholder="ASAA740289234 or 740289234" value="'+esc(mi.uid||"")+'"'+(mi.locked?' readonly':'')+'></label>'
+      +'<label>Device you play on<input name="device" required maxlength="60" list="auDevices" placeholder="e.g. iPhone 18 Pro Max" value="'+esc(mi.device||"")+'"'+(mi.locked?' readonly':'')+'></label>'
+      +'<button class="primary" type="submit">Join as player</button></form>'
+      +'<form class="panel au-jcard mgr" data-ajoinform="manager"><h3>Join as a manager</h3><p class="small">Build a team with a '+a.purse+' purse. '+a.manager_slots+' slots, admin approves.</p>'
+      +'<label>Team name<input name="team" required maxlength="30" placeholder="e.g. Titas Tigers"></label>'
+      +'<label>Team colour<input name="color" type="color" value="#1d4ed8"></label>'
+      +'<button class="primary" type="submit">Apply as manager</button></form></div>'+auDeviceList();
+  }
+  function auMyInfoHtml(){
+    const B=auB,mi=B.my_info;
+    if(!state.session)return '<div class="panel soft"><p>Sign in to add your game UID and device.</p></div>';
+    if(!mi)return '<div class="panel soft"><p>Your account is not linked to a player.</p></div>';
+    let h='<div class="panel au-myinfo"><h3>My game info</h3><p class="small">Shown to signed-in members on match cards. Every change is listed in Info changes.</p>';
+    if(!mi.locked){
+      h+='<form id="auInfoForm"><label>Game UID<input name="uid" required maxlength="24" value="'+esc(mi.uid||"")+'" placeholder="ASAA740289234 or 740289234"></label><label>Device<input name="device" required maxlength="60" list="auDevices" value="'+esc(mi.device||"")+'" placeholder="e.g. iPhone 18 Pro Max"></label><button class="primary" type="submit">Save my info</button></form>';
+    }else{
+      h+='<div class="au-cur"><span>UID <b>'+esc(mi.uid||"—")+'</b></span><span>Device <b>'+esc(mi.device||"—")+'</b></span><span class="au-lock on">🔒 Locked</span></div>';
+      if(mi.pending)h+='<p class="status">Your change request is waiting for an admin'+(mi.pending.new_uid?': UID → '+esc(mi.pending.new_uid):'')+(mi.pending.new_device?(mi.pending.new_uid?',':':')+' device → '+esc(mi.pending.new_device):'')+'.</p>';
+      else h+='<form id="auReqForm"><p class="small">Info is locked while matches are on. Lost your account or changed device? Ask the admins.</p><label>New UID (leave empty to keep)<input name="uid" maxlength="24"></label><label>New device (leave empty to keep)<input name="device" maxlength="60" list="auDevices"></label><label>Reason<input name="reason" required maxlength="300" placeholder="e.g. lost my old account"></label><button class="primary" type="submit">Send change request</button></form>';
     }
-    h+=auSquadsHtml()+auPoolHtml();
-    if(adm&&open){
+    return h+'</div>'+auDeviceList();
+  }
+  function auChangesHtml(){
+    if(!state.session)return '<div class="panel soft"><p>Sign in to see info changes.</p></div>';
+    if(!auLog){auLoadLog();return '<div class="panel soft"><p>Loading changes…</p></div>';}
+    const via={self:"Self",request:"Approved request",admin:"Admin"};
+    return '<h3 class="au-sub">Info changes <span class="au-n">'+auLog.length+'</span></h3><p class="small">Every game UID and device change made by players in this auction, newest first.</p>'
+      +(auLog.length?'<div class="table-wrap"><table class="au-log"><thead><tr><th>When</th><th>Player</th><th>What</th><th>Change</th><th>How</th></tr></thead><tbody>'+auLog.map(l=>'<tr><td>'+esc(new Date(l.created_at).toLocaleString([], {day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}))+'</td><td>'+esc(l.player_name)+'</td><td>'+(l.field==="uid"?"UID":"Device")+'</td><td>'+(l.old_value?'<s>'+esc(l.old_value)+'</s> → ':'<span class="small">set to </span>')+'<b>'+esc(l.new_value||"")+'</b></td><td>'+esc(via[l.via]||l.via)+'</td></tr>').join("")+'</tbody></table></div>':'<div class="panel soft"><p>No changes yet.</p></div>')
+      +'<button type="button" class="ghost" data-aulog="1">Refresh</button>';
+  }
+  async function auLoadLog(){const {data}=await client.rpc("get_game_info_log",{p_auction:auId});auLog=data||[];auPaint(true);}
+  function auAdminHtml(){
+    const B=auB,a=B.auction,open=a.status==="open",loc=v=>v?new Date(new Date(v).getTime()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16):"";
+    let h='';
+    if(B.requests&&B.requests.length)h+='<div class="panel au-reqs"><h3>Info change requests</h3>'+B.requests.map(r=>'<div class="au-req"><b>'+esc(r.name)+'</b><span>'+(r.new_uid?'UID <s>'+esc(r.old_uid||"—")+'</s> → <b>'+esc(r.new_uid)+'</b> ':'')+(r.new_device?'Device <s>'+esc(r.old_device||"—")+'</s> → <b>'+esc(r.new_device)+'</b>':'')+'</span><small>“'+esc(r.reason||"")+'”</small><div><button type="button" class="primary" data-areq="'+esc(r.id)+'" data-ok="1">Approve</button><button type="button" class="secondary" data-areq="'+esc(r.id)+'" data-ok="0">Reject</button></div></div>').join("")+'</div>';
+    h+='<div class="panel au-form"><h3>Live controls</h3><div class="au-toggles">'
+      +'<label class="au-switch"><input type="checkbox" data-aguard'+(a.purse_guard?' checked':'')+'><span class="sw"></span><span class="tx"><b>Purse guard '+(a.purse_guard?'on':'off')+'</b><small>When on, managers must keep enough purse to fill their minimum squad at base price. Switch it off if the managers agree.</small></span></label>'
+      +'<div class="au-row"><b>Unsold round price cut</b><span class="au-inl"><input type="number" min="0" max="90" value="'+a.unsold_cut_pct+'" data-acut aria-label="Price cut percent"> % off the base price</span></div></div></div>';
+    h+='<form id="auDates" class="panel au-form"><h3>Dates and info lock</h3><div class="au-grid"><label>Auction day (countdown)<input type="datetime-local" name="starts_at" value="'+loc(a.starts_at)+'"></label><label>Bid matches start (info locks)<input type="datetime-local" name="info_lock_at" value="'+loc(a.info_lock_at)+'"></label></div><div class="au-act"><button class="primary" type="submit">Save dates</button></div>'
+      +'<p class="small">Info stays locked from the match start. After the group stage, open a short edit window. It locks again by itself when the window ends.</p>'
+      +'<div class="au-act au-win"><span class="au-inl">Open edit window for <input type="number" id="auWinH" min="1" max="336" value="24" aria-label="Hours"> hours</span><button type="button" class="secondary" data-awin="open">Open window now</button>'+(a.info_window_until&&new Date(a.info_window_until)>new Date()?'<button type="button" class="ghost" data-awin="close">Close window</button>':'')+'</div></form>';
+    if(open){
       h+='<form id="auRules" class="panel au-form"><h3>Auction rules</h3><div class="au-grid">'+
         [["manager_slots","Manager slots"],["purse","Purse per manager"],["bid_step","Bid step"],["min_squad","Minimum squad"],["max_squad","Maximum squad"],["timer_secs","Bid timer (seconds)"],["retentions","Retentions per manager"],["base_a","Tier A base price"],["base_b","Tier B base price"],["base_c","Tier C base price"]].map(f=>'<label>'+f[1]+'<input name="'+f[0]+'" type="number" min="0" value="'+a[f[0]]+'"></label>').join("")+
         '</div><div class="au-act"><button class="primary" type="submit">Save rules</button><button type="button" class="secondary" data-areg="'+(a.reg_open?"close":"open")+'">'+(a.reg_open?"Close sign-ups":"Reopen sign-ups")+'</button></div></form>'+
         '<div class="panel au-start"><h3>Start the auction</h3><p>Needs at least 2 approved managers and some players. Rules, tiers and retentions lock once it starts.</p><button type="button" class="primary" id="auStart" data-step="1">Start the auction</button></div>';
     }
-    if(adm&&a.status!=="archived")h+='<div class="au-foot"><button type="button" class="ghost" data-aarchive="1">Archive this auction</button></div>';
+    if(a.status!=="archived")h+='<div class="au-foot"><button type="button" class="ghost" data-aarchive="1">Archive this auction</button></div>';
     return h;
+  }
+  function auBodyHtml(){
+    const B=auB,a=B.auction,adm=B.is_admin,open=a.status==="open";
+    if(auTab==="players")return auPoolHtml($("auSearch")?$("auSearch").value:"");
+    if(auTab==="info")return auMyInfoHtml();
+    if(auTab==="changes")return auChangesHtml();
+    if(auTab==="admin"&&adm)return auAdminHtml();
+    let h='';
+    if(open){
+      h+=auJoinHtml();
+      const mg=B.members.filter(m=>m.role==="manager");
+      h+='<h3 class="au-sub">Managers <span class="au-n">'+mg.filter(m=>m.status==="approved").length+' / '+a.manager_slots+'</span></h3>'+(mg.length?'<div class="au-pool">'+mg.map(m=>'<div class="au-prow">'+auCrest(m,34)+'<div class="au-pmain"><b>'+esc(auTeam(m))+'</b><small>'+esc(m.name)+'</small></div><span class="au-pr">'+(m.status==="approved"?'<small class="ok">Approved</small>':'<small>Waiting</small>')+(adm?(m.status!=="approved"?'<button type="button" class="au-mini" data-mact="approve" data-m="'+esc(m.id)+'">Approve</button>':'')+'<button type="button" class="au-mini" data-mact="to_player" data-m="'+esc(m.id)+'">Make player</button><button type="button" class="au-mini" data-mact="remove" data-m="'+esc(m.id)+'">Remove</button>':'')+'</span></div>').join("")+'</div>':'<div class="panel soft"><p>No manager has applied yet.</p></div>');
+    }
+    h+=auSquadsHtml();
+    if(open)h+='<p class="small au-hint">See everyone who joined, with UID and device, in the Players tab.</p>';
+    else h+=auSummaryHtml();
+    return h;
+  }
+  function auSummaryHtml(){
+    const B=auB,a=B.auction;if(a.status!=="finished"||!B.picks.length)return '';
+    const top=[...B.picks].filter(k=>!k.retained).sort((x,y)=>y.price-x.price)[0];
+    const mgrs=B.members.filter(m=>m.role==="manager"&&m.status==="approved").map(m=>({m,v:auSquad(m.id).reduce((s,k)=>s+k.price,0)})).sort((x,y)=>y.v-x.v);
+    const tp=top?auMem(top.member_id):null,tm=top?auMem(top.manager_id):null;
+    return '<div class="panel au-summary"><h3>Auction summary</h3><div class="au-sumgrid">'+(tp?'<div><small>Most expensive buy</small><b>'+esc(tp.name)+'</b><span>'+top.price+' · '+esc(auTeam(tm))+'</span></div>':'')
+      +'<div><small>Players sold</small><b>'+B.picks.length+'</b></div>'+(mgrs[0]?'<div><small>Biggest spender</small><b>'+esc(auTeam(mgrs[0].m))+'</b><span>'+mgrs[0].v+'</span></div>':'')+'</div></div>';
   }
   function wireAuBody(){/* delegated below */}
   function auStageHtml(){
@@ -2713,17 +2809,17 @@ $("playersBody").innerHTML = shown.map(p =>
         if(a.lot_status==="paused")why="The auction is paused.";
         else if(a.cur_leader===me.member_id)why="You are the highest bidder.";
         else if(sq>=a.max_squad)why="Your squad is full.";
-        else if(next>me.max_bid)why="Over your max bid ("+me.max_bid+"). Keep purse for your minimum squad.";}
-      h+='<div class="au-onblock">'+avBig(p?p.name:"?",p?p.player_id:"","au-big")+'<div class="au-pn"><h3>'+esc(p?p.name:"")+'</h3><p>'+(p?auChip(p.tier):'')+' Base price '+(p?auBase(a,p.tier):'')+'</p></div></div>'+
-        '<div class="au-bidrow"><div><small>Current bid</small><div class="au-amt" id="auAmt">'+a.cur_bid+'</div><div class="au-leader">'+(lead?(me&&lead.id===me.member_id?'You lead':esc(lead.name)+' leads'):'No bids yet. Opening at '+a.cur_bid+'.')+'</div></div><div class="au-ring" id="auRing"><svg viewBox="0 0 78 78" aria-hidden="true"><circle class="bg" cx="39" cy="39" r="33"/><circle class="fg" id="auFg" cx="39" cy="39" r="33" stroke-dasharray="207" stroke-dashoffset="0"/></svg><b id="auTm">0</b></div></div>';
+        else if(next>me.max_bid)why=a.purse_guard?"Over your max bid ("+me.max_bid+"). Keep purse for your minimum squad.":"Not enough purse.";}
+      h+='<div class="au-onblock">'+avBig(p?p.name:"?",p?p.player_id:"","au-big")+'<div class="au-pn"><h3>'+esc(p?p.name:"")+'</h3><p>'+(p?auChip(p.tier):'')+' Base price '+(p?auPrice(a,p):'')+(p&&p.device?' · '+esc(p.device):'')+'</p></div></div>'+
+        '<div class="au-bidrow"><div><small>Current bid</small><div class="au-amt" id="auAmt">'+a.cur_bid+'</div><div class="au-leader">'+(lead?(me&&lead.id===me.member_id?'You lead':auCrest(lead,22)+' '+esc(auTeam(lead))+' leads'):'No bids yet. Opening at '+a.cur_bid+'.')+'</div></div><div class="au-ring" id="auRing"><svg viewBox="0 0 78 78" aria-hidden="true"><circle class="bg" cx="39" cy="39" r="33"/><circle class="fg" id="auFg" cx="39" cy="39" r="33" stroke-dasharray="207" stroke-dashoffset="0"/></svg><b id="auTm">0</b></div></div>';
       if(isMgr)h+='<button type="button" class="au-bidbtn" id="auBid"'+(why?' disabled':'')+'>Bid '+next+'</button><p class="au-why">'+esc(why)+'</p>'+
         '<div class="au-me"><span>Your purse <b>'+(auMem(me.member_id)||{}).purse+'</b></span><span>Spots left <b>'+Math.max(0,a.max_squad-auSquad(me.member_id).length)+'</b></span><span>Your max bid <b>'+me.max_bid+'</b></span></div>';
       else h+='<p class="au-why">'+(state.session?'You are watching. Only approved managers can bid.':'Sign in to take part. You can watch live.')+'</p>';
       if(adm)h+='<div class="au-admin"><button type="button" class="secondary" data-aadm="'+(a.lot_status==="paused"?"resume":"pause")+'">'+(a.lot_status==="paused"?"Resume":"Pause")+'</button><button type="button" class="secondary" data-aadm="close">Close this player now</button></div>';
-      h+='<div class="au-ticker">'+(B.bids.length?B.bids.map(b=>{const m=auMem(b.manager_id);return '<div><b>'+esc(m?m.name:"")+'</b> bid '+b.amount+'</div>';}).join(""):'<div>Waiting for the first bid.</div>')+'</div>';
+      h+='<div class="au-ticker">'+(B.bids.length?B.bids.map(b=>{const m=auMem(b.manager_id);return '<div>'+(m?auCrest(m,18):'')+'<b>'+esc(auTeam(m))+'</b> bid '+b.amount+'</div>';}).join(""):'<div>Waiting for the first bid.</div>')+'</div>';
     }else if(a.status==="live"){
       h+='<div class="au-idle"><h3>'+(waiting?'Next player coming up':unsold?'All players have been through':'The pool is empty')+'</h3>'+
-        (adm?'<div class="au-admin">'+(waiting?'<button type="button" class="primary" data-aadm="next">Next player</button>':'')+(unsold?'<button type="button" class="secondary" data-aadm="requeue">Second round for unsold ('+unsold+')</button><button type="button" class="secondary" data-aadm="assign">Assign unsold at base price</button>':'')+(!waiting?'<button type="button" class="primary" data-aadm="finish">Finish the auction</button>':'')+'</div><label class="au-auto"><input type="checkbox" id="auAuto"'+(auAuto?' checked':'')+'> Start the next player automatically</label>':'<p>Waiting for the admin.</p>')+'</div>';
+        (adm?'<div class="au-admin">'+(waiting?'<button type="button" class="primary" data-aadm="next">Next player</button>':'')+(unsold?'<button type="button" class="secondary" data-aadm="requeue">Unsold round at '+(100-a.unsold_cut_pct)+'% price ('+unsold+')</button><button type="button" class="secondary" data-aadm="assign">Draft the rest (most purse picks first)</button>':'')+(B.picks.some(k=>!k.retained)?'<button type="button" class="ghost" data-aadm="undo">Undo last sale</button>':'')+(!waiting?'<button type="button" class="primary" data-aadm="finish">Finish the auction</button>':'')+'</div><label class="au-auto"><input type="checkbox" id="auAuto"'+(auAuto?' checked':'')+'> Start the next player automatically</label>':'<p>Waiting for the admin.</p>')+'</div>';
     }else{
       h+='<div class="au-idle"><h3>The auction is over</h3><p>Final squads are below.</p></div>';
     }
@@ -2738,6 +2834,9 @@ $("playersBody").innerHTML = shown.map(p =>
   }
   function auTick(){
     if(!auB)return;
+    const cd=document.querySelector("[data-au-count]");
+    if(cd){const ms=new Date(cd.dataset.auCount).getTime()-auNow();if(ms<=0)cd.innerHTML='<b>Starting soon</b>';else{const d=Math.floor(ms/864e5),h=Math.floor(ms/36e5)%24,m=Math.floor(ms/6e4)%60,sec=Math.floor(ms/1e3)%60;
+      cd.innerHTML=[[d,"days"],[h,"hrs"],[m,"min"],[sec,"sec"]].filter((x,i)=>i>0||x[0]>0).map(x=>'<span><b>'+String(x[0]).padStart(2,"0")+'</b><small>'+x[1]+'</small></span>').join("");}}
     const a=auB.auction;
     const tm=$("auTm");
     if(tm){const r=auRemain(a),t=Math.ceil(r);tm.textContent=t;const fg=$("auFg");if(fg)fg.style.strokeDashoffset=207*(1-Math.min(1,r/a.timer_secs));const rg=$("auRing");if(rg)rg.classList.toggle("low",r<=5&&a.lot_status==="open");}
@@ -2766,7 +2865,12 @@ $("playersBody").innerHTML = shown.map(p =>
       if(ok&&navigator.vibrate)try{navigator.vibrate(30);}catch(e){}
       return;
     }
-    const j=t.closest("[data-ajoin]");if(j){await auCall("auction_register",{p_id:auId,p_role:j.dataset.ajoin},"You joined.");return;}
+    const tb2=t.closest("[data-autab]");if(tb2){auTab=tb2.dataset.autab;if(auTab==="changes")auLog=null;auPaint(true);return;}
+    const cp=t.closest("[data-copy]");if(cp){try{await navigator.clipboard.writeText(cp.dataset.copy);toast("UID copied.");}catch(err){toast(cp.dataset.copy);}return;}
+    if(t.closest("[data-aulog]")){auLog=null;auPaint(true);return;}
+    const rq=t.closest("[data-areq]");if(rq){await auCall("game_info_decide",{p_request:rq.dataset.areq,p_approve:rq.dataset.ok==="1",p_note:null},rq.dataset.ok==="1"?"Change approved.":"Request rejected.");auLog=null;return;}
+    const wn=t.closest("[data-awin]");if(wn){const hrs=wn.dataset.awin==="open"?Number(($("auWinH")||{}).value||24):0;if(wn.dataset.awin==="open"&&!confirm("Open the info edit window for "+hrs+" hours? Players can change UID and device until it ends."))return;await auCall("auction_info_window",{p_id:auId,p_hours:hrs},hrs?"Edit window open for "+hrs+" hours.":"Edit window closed.");return;}
+    const ei=t.closest("[data-ainfo]");if(ei){const u=prompt("Game UID for "+ei.dataset.nm,ei.dataset.uid||"");if(u===null)return;const d=prompt("Device for "+ei.dataset.nm,ei.dataset.dev||"");if(d===null)return;await auCall("game_info_admin_set",{p_player:ei.dataset.ainfo,p_uid:u,p_device:d},"Info updated.");auLog=null;return;}
     if(t.closest("[data-aleave]")){await auCall("auction_leave",{p_id:auId},"You left the auction.");return;}
     const m=t.closest("[data-mact]");if(m){await auCall("auction_member_action",{p_member:m.dataset.m,p_action:m.dataset.mact,p_tier:null});return;}
     const tb=t.closest("[data-tier]");if(tb){const n=({A:"B",B:"C",C:"A"})[tb.dataset.cur];await auCall("auction_member_action",{p_member:tb.dataset.tier,p_action:"tier",p_tier:n});return;}
@@ -2782,6 +2886,7 @@ $("playersBody").innerHTML = shown.map(p =>
       else if(k==="close")await auCall("auction_close_lot",{p_id:auId,p_force:true});
       else if(k==="requeue")await auCall("auction_requeue_unsold",{p_id:auId},"Unsold players are back in the queue.");
       else if(k==="assign")await auCall("auction_assign_auto",{p_id:auId},"Unsold players assigned.");
+      else if(k==="undo"){if(!confirm("Undo the last sale? The player goes back to the front of the queue and the purse is refunded."))return;const r=await auCall("auction_undo_last",{p_id:auId});if(r&&typeof r==="string")toast(r+" is back in the queue.");}
       else if(k==="finish")await auCall("auction_set",{p_id:auId,p_patch:{status:"finished"}},"Auction finished.");
       return;
     }
@@ -2789,9 +2894,24 @@ $("playersBody").innerHTML = shown.map(p =>
   document.addEventListener("change",async e=>{
     const t=e.target;
     if(t.id==="auAuto"){auAuto=t.checked;return;}
+    if(t.matches&&t.matches("[data-aguard]")){await auCall("auction_set",{p_id:auId,p_patch:{purse_guard:t.checked}},"Purse guard "+(t.checked?"on.":"off."));return;}
+    if(t.matches&&t.matches("[data-acut]")){const v=Math.max(0,Math.min(90,Number(t.value)||0));await auCall("auction_set",{p_id:auId,p_patch:{unsold_cut_pct:v}},"Unsold round price set to "+(100-v)+"%.");return;}
     const r=t.closest&&t.closest("[data-retain]");if(r&&r.value){const mgr=r.value;await auCall("auction_retain",{p_manager:mgr,p_player:r.dataset.retain},"Player retained.");}
   });
+  document.addEventListener("input",e=>{
+    if(e.target.id!=="auSearch")return;
+    const v=e.target.value,pos=e.target.selectionStart;$("auBody").innerHTML=auPoolHtml(v);const n=$("auSearch");if(n){n.focus();try{n.setSelectionRange(pos,pos);}catch(x){}}
+  });
   document.addEventListener("submit",async e=>{
+    const f=e.target;
+    if(f.dataset&&f.dataset.ajoinform){e.preventDefault();const fd=new FormData(f);
+      const role=f.dataset.ajoinform;
+      const ok=await auCall("auction_register",{p_id:auId,p_role:role,p_uid:role==="player"?fd.get("uid"):null,p_device:role==="player"?fd.get("device"):null,p_team:role==="manager"?fd.get("team"):null,p_color:role==="manager"?fd.get("color"):null},role==="manager"?"Applied as manager. Waiting for approval.":"You joined the player pool.");
+      if(ok)auLog=null;return;}
+    if(f.dataset&&f.dataset.teamform){e.preventDefault();const fd=new FormData(f);await auCall("auction_set_team",{p_member:f.dataset.teamform,p_team:fd.get("team"),p_color:fd.get("color")},"Team saved.");return;}
+    if(f.id==="auInfoForm"){e.preventDefault();const fd=new FormData(f);const ok=await auCall("game_info_save",{p_uid:fd.get("uid"),p_device:fd.get("device")},"Your game info is saved.");if(ok)auLog=null;return;}
+    if(f.id==="auReqForm"){e.preventDefault();const fd=new FormData(f);if(!fd.get("uid")&&!fd.get("device")){toast("Enter a new UID or device.");return;}await auCall("game_info_request",{p_auction:auId,p_uid:fd.get("uid")||null,p_device:fd.get("device")||null,p_reason:fd.get("reason")},"Request sent to the admins.");return;}
+    if(f.id==="auDates"){e.preventDefault();const fd=new FormData(f),iso=v=>v?new Date(v).toISOString():"";await auCall("auction_set",{p_id:auId,p_patch:{starts_at:iso(fd.get("starts_at")),info_lock_at:iso(fd.get("info_lock_at"))}},"Dates saved.");return;}
     if(e.target.id!=="auRules")return;
     e.preventDefault();
     const fd=new FormData(e.target),p={};fd.forEach((v,k)=>{p[k]=Number(v);});
