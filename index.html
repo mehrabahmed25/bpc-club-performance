@@ -517,13 +517,26 @@
       <button type="button" class="primary" id="officialAllTimeTab">All-time standings</button>
       <button type="button" class="secondary" id="officialSeasonTab">Season standings</button>
     </div>
+    <div class="official-comm" role="tablist" aria-label="Community"><span class="small">Show</span><button type="button" class="chip-btn on" data-off-comm="all">All official</button><button type="button" class="chip-btn" data-off-comm="cobeg">COBEG</button></div>
     <div id="officialSeasonPickerWrap" class="toolbar hidden"><div><label for="officialSeasonPicker">Choose season</label><select id="officialSeasonPicker"></select></div><span id="officialSeasonDates" class="small"></span></div>
     <div id="officialStatus" class="status"></div>
     <div class="table-wrap"><table><thead><tr><th>#</th><th>Player</th><th>Played</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr></thead><tbody id="officialStandingsBody"><tr><td colspan="10" class="empty">Loading official standings…</td></tr></tbody></table></div>
-    <p class="table-note">Points: win 3, draw 1, loss 0. Rankings use points, goal difference, then wins. Outside opponents are not recorded by name.</p>
+    <p class="table-note" id="officialNote">Points: win 3, draw 1, loss 0. Rankings use points, goal difference, then wins.</p>
+    <section id="cobegFixtures" class="hidden">
+      <div class="section-head compact"><h2>BPC in COBEG</h2><p id="cobegRecord">Team fixtures imported from COBEG scorecards.</p></div>
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Competition</th><th>Opponent</th><th>Games won</th><th>Result</th></tr></thead><tbody id="cobegFixturesBody"></tbody></table></div>
+    </section>
     <section id="officialEditorPanel" class="hidden">
       <div class="section-head compact"><h2>Official match editor</h2><p>Add or correct a BPC player's official result. Results update all-time and season standings automatically.</p></div>
       <div id="officialEditorStatus" class="status"></div>
+      <div class="panel cobeg-import">
+        <h3>Import a COBEG scorecard</h3>
+        <p class="small">Paste the full scorecard post (with the cobegbd.com match link), then read it. Nothing is saved until you check the preview. Pasting the same match again updates it, with no duplicates.</p>
+        <textarea id="cobegPaste" rows="8" placeholder="COBEG … — Matchday 8&#10;TEAM ⚒️ BRAHMANBARIA PES CLUB&#10;Star: Dec 21 | …&#10;Player A 🔑 0 🆚 2 Player B&#10;…&#10;https://cobegbd.com/match/100522/"></textarea>
+        <div class="official-form-actions"><button type="button" class="primary" id="cobegRead">Read scorecard</button><button type="button" class="secondary hidden" id="cobegClear">Clear</button></div>
+        <div id="cobegPreview"></div>
+      </div>
+      <div class="section-head compact"><h2>Add one result by hand</h2></div>
       <form id="officialResultForm" class="panel">
         <input type="hidden" id="officialResultId">
         <label>BPC player<select id="officialPlayer" required></select></label>

@@ -1724,10 +1724,10 @@ $("playersBody").innerHTML = shown.map(p =>
 
 
   // Official Matches is isolated from the friendly-match tables and leaderboard.
-  const officialState={players:[],seasons:[],matches:[],editors:[],mode:"all",loaded:false,canEdit:false};
+  const officialState={players:[],seasons:[],matches:[],editors:[],mode:"all",comm:"all",fixtures:[],aliases:[],loaded:false,canEdit:false};
   const officialResult=(gf,ga)=>gf>ga?"Win":gf<ga?"Loss":"Draw";
   function officialStats(playerId,season){
-    const rows=officialState.matches.filter(m=>m.player_id===playerId&&(!season||(m.match_date>=season.start_date&&m.match_date<=season.end_date)));
+    const rows=officialState.matches.filter(m=>m.player_id===playerId&&(officialState.comm==="all"||m.community===officialState.comm)&&(!season||(m.match_date>=season.start_date&&m.match_date<=season.end_date)));
     const s={played:rows.length,w:0,d:0,l:0,gf:0,ga:0,pts:0};
     rows.forEach(m=>{s.gf+=Number(m.goals_for);s.ga+=Number(m.goals_against);if(m.goals_for>m.goals_against){s.w++;s.pts+=3;}else if(m.goals_for===m.goals_against){s.d++;s.pts++;}else s.l++;});
     s.gd=s.gf-s.ga;return s;
@@ -1738,7 +1738,7 @@ $("playersBody").innerHTML = shown.map(p =>
     $("officialAllTimeTab").className=officialState.mode==="all"?"primary":"secondary";
     $("officialSeasonTab").className=officialState.mode==="season"?"primary":"secondary";
     $("officialSeasonDates").textContent=season?prettyDate(season.start_date)+" – "+prettyDate(season.end_date):"";
-    const rows=officialState.players.map(p=>({p,s:officialStats(p.id,season)})).sort((a,b)=>b.s.pts-a.s.pts||b.s.gd-a.s.gd||b.s.w-a.s.w||a.p.display_name.localeCompare(b.p.display_name));
+    const rows=officialState.players.map(p=>({p,s:officialStats(p.id,season)})).filter(r=>officialState.comm==="all"||r.s.played>0).sort((a,b)=>b.s.pts-a.s.pts||b.s.gd-a.s.gd||b.s.w-a.s.w||a.p.display_name.localeCompare(b.p.display_name));
     $("officialStandingsBody").innerHTML=rows.length?rows.map((r,i)=>'<tr><td>'+ (i+1)+'</td><td>'+esc(r.p.display_name)+'</td><td>'+r.s.played+'</td><td>'+r.s.w+'</td><td>'+r.s.d+'</td><td>'+r.s.l+'</td><td>'+r.s.gf+'</td><td>'+r.s.ga+'</td><td>'+ (r.s.gd>0?"+":"")+r.s.gd+'</td><td class="points">'+r.s.pts+'</td></tr>').join(""):'<tr><td colspan="10" class="empty">No registered players found.</td></tr>';
   }
   async function loadOfficialPage(){
@@ -1746,13 +1746,14 @@ $("playersBody").innerHTML = shown.map(p =>
     status("officialStatus","Loading official standings…");
     try{
       const [p,s,m,e]=await Promise.all([
-        client.from("official_player_directory").select("id,display_name").order("display_name"),
+        client.from("official_player_directory").select("id,display_name,active").order("display_name"),
         client.from("official_seasons").select("id,name,start_date,end_date,is_closed").order("start_date",{ascending:false}),
-        client.from("official_matches").select("id,player_id,match_date,goals_for,goals_against,created_at").order("match_date",{ascending:false}),
+        client.from("official_matches").select("id,player_id,match_date,goals_for,goals_against,created_at,community,competition,matchday,opponent_name,opponent_club").order("match_date",{ascending:false}),
         state.session?client.from("official_matches_editors").select("user_id,assigned_at"):Promise.resolve({data:[],error:null})
       ]);
       for(const x of [p,s,m,e])if(x.error)throw x.error;
       officialState.players=p.data||[];officialState.seasons=s.data||[];officialState.matches=m.data||[];officialState.editors=e.data||[];
+      {const f=await client.from("official_cobeg_fixtures").select("*").order("match_date",{ascending:false});officialState.fixtures=f.data||[];}
       const uid=state.session?.user?.id;
       officialState.canEdit=!!uid&&(state.isAdmin||officialState.editors.some(x=>x.user_id===uid));
       $("officialEditorPanel").classList.toggle("hidden",!officialState.canEdit);
@@ -1768,13 +1769,14 @@ $("playersBody").innerHTML = shown.map(p =>
         if(error)throw error;
         $("officialEditorAccount").innerHTML='<option value="">Choose registered account</option>'+(accounts||[]).map(x=>'<option value="'+x.user_id+'">'+esc(x.display_name)+'</option>').join("");
       }
-      renderOfficialStandings();renderOfficialResults();renderOfficialSeasons();renderOfficialEditors();
+      if(officialState.canEdit){const a=await client.from("official_cobeg_aliases").select("alias_key,player_id");officialState.aliases=a.data||[];}
+      renderOfficialStandings();renderOfficialResults();renderOfficialSeasons();renderOfficialEditors();renderCobegFixtures();
       status("officialStatus",officialState.mode==="season"&&!officialState.seasons.length?"Create a season to view season-specific standings.":"Official standings updated.","success");
     }catch(err){status("officialStatus",err.message||"Could not load official matches. Run the official-matches SQL migration first.","error");}
   }
   function renderOfficialResults(){
     const sorted=[...officialState.matches].sort((a,b)=>b.match_date.localeCompare(a.match_date));
-    $("officialResultsBody").innerHTML=sorted.length?sorted.map(m=>{const p=officialState.players.find(x=>x.id===m.player_id);return '<tr><td>'+prettyDate(m.match_date)+'</td><td>'+esc(p?.display_name||"Registered player")+'</td><td>'+m.goals_for+' – '+m.goals_against+'</td><td>'+officialResult(m.goals_for,m.goals_against)+'</td><td><button type="button" class="secondary" data-official-edit="'+m.id+'">Edit</button> <button type="button" class="reject-btn" data-official-delete="'+m.id+'">Delete</button></td></tr>';}).join(""):'<tr><td colspan="5" class="empty">No official results recorded yet.</td></tr>';
+    $("officialResultsBody").innerHTML=sorted.length?sorted.map(m=>{const p=officialState.players.find(x=>x.id===m.player_id);return '<tr><td>'+prettyDate(m.match_date)+'</td><td>'+esc(p?.display_name||"Registered player")+(m.opponent_name?'<br><small class="muted">vs '+esc(m.opponent_name)+(m.opponent_club?' ('+esc(m.opponent_club)+')':'')+(m.community==="cobeg"?' · COBEG':'')+'</small>':'')+'</td><td>'+m.goals_for+' – '+m.goals_against+'</td><td>'+officialResult(m.goals_for,m.goals_against)+'</td><td><button type="button" class="secondary" data-official-edit="'+m.id+'">Edit</button> <button type="button" class="reject-btn" data-official-delete="'+m.id+'">Delete</button></td></tr>';}).join(""):'<tr><td colspan="5" class="empty">No official results recorded yet.</td></tr>';
     document.querySelectorAll("[data-official-edit]").forEach(b=>b.onclick=()=>{const m=officialState.matches.find(x=>x.id===b.dataset.officialEdit);if(!m)return;$("officialResultId").value=m.id;$("officialPlayer").value=m.player_id;$("officialMatchDate").value=m.match_date;$("officialGoalsFor").value=m.goals_for;$("officialGoalsAgainst").value=m.goals_against;$("officialSaveResult").textContent="Update official result";$("officialCancelEdit").classList.remove("hidden");$("officialResultForm").scrollIntoView({behavior:"smooth",block:"center"});});
     document.querySelectorAll("[data-official-delete]").forEach(b=>b.onclick=async()=>{if(!confirm("Delete this official result? Standings will be recalculated."))return;const {error}=await client.from("official_matches").delete().eq("id",b.dataset.officialDelete);if(error){status("officialEditorStatus",error.message,"error");return;}toast("Official result deleted.");await loadOfficialPage();});
   }
@@ -1787,6 +1789,124 @@ $("playersBody").innerHTML = shown.map(p =>
     $("officialEditorList").innerHTML=state.isAdmin?officialState.editors.map(e=>{const p=officialState.players.find(x=>x.user_id===e.user_id);return '<span class="member-chip">'+esc(p?.display_name||"Assigned account")+' <button type="button" class="reject-btn" data-editor-remove="'+e.user_id+'">Remove</button></span>';}).join("")||'<span class="small">No designated editor assigned.</span>':"";
     document.querySelectorAll("[data-editor-remove]").forEach(b=>b.onclick=async()=>{if(!confirm("Remove this page editor?"))return;const {error}=await client.from("official_matches_editors").delete().eq("user_id",b.dataset.editorRemove);if(error){status("officialEditorStatus",error.message,"error");return;}await loadOfficialPage();});
   }
+
+  /* ---------- COBEG scorecard import ---------- */
+  function renderCobegFixtures(){
+    const box=$("cobegFixtures");if(!box)return;
+    box.classList.toggle("hidden",officialState.comm!=="cobeg");
+    document.querySelectorAll("[data-off-comm]").forEach(b=>b.classList.toggle("on",b.dataset.offComm===officialState.comm));
+    const F=officialState.fixtures;let w=0,d=0,l=0;
+    F.forEach(f=>{if(f.remaining>0)return;if(f.bpc_wins>f.opp_wins)w++;else if(f.bpc_wins<f.opp_wins)l++;else d++;});
+    $("cobegRecord").textContent=F.length?F.length+" fixtures · won "+w+", drawn "+d+", lost "+l+(F.some(f=>f.remaining>0)?" · "+F.filter(f=>f.remaining>0).length+" still in progress":""):"No COBEG scorecards imported yet.";
+    $("cobegFixturesBody").innerHTML=F.length?F.map(f=>{
+      const res=f.remaining>0?'<span class="pill">In progress · '+f.remaining+' left</span>':f.bpc_wins>f.opp_wins?'<span class="pill good">Won</span>':f.bpc_wins<f.opp_wins?'<span class="pill bad">Lost</span>':'<span class="pill">Drawn</span>';
+      return '<tr><td>'+(f.match_date?prettyDate(f.match_date):"")+'</td><td>'+esc(f.competition||"COBEG")+(f.matchday?'<br><small class="muted">'+esc(f.matchday)+'</small>':'')+'</td><td>'+esc(f.opponent_club||"")+(f.source_url?' <a href="'+esc(f.source_url)+'" target="_blank" rel="noopener">match page</a>':'')+'</td><td><b>BPC '+f.bpc_wins+' – '+f.opp_wins+'</b>'+(f.draws?'<br><small class="muted">'+f.draws+' drawn</small>':'')+'</td><td>'+res+'</td></tr>';
+    }).join(""):'<tr><td colspan="5" class="empty">No COBEG fixtures yet.</td></tr>';
+  }
+  document.querySelectorAll("[data-off-comm]").forEach(b=>b.addEventListener("click",()=>{officialState.comm=b.dataset.offComm;renderOfficialStandings();renderCobegFixtures();}));
+  const cobegKey=t=>String(t||"").normalize("NFKC").toLowerCase().replace(/\(@[^)]*\)?/g," ").replace(/@\S+/g," ").replace(/[^a-z0-9\u0980-\u09ff ]+/g," ").replace(/\s+/g," ").trim();
+  const MONTHS={jan:0,feb:1,mar:2,apr:3,may:4,jun:5,jul:6,aug:7,sep:8,oct:9,nov:10,dec:11};
+  function cobegDate(mon,day){
+    const m=MONTHS[mon.slice(0,3).toLowerCase()];if(m===undefined)return null;
+    const now=new Date();let y=now.getFullYear();if(m-now.getMonth()>2)y--;
+    return y+"-"+String(m+1).padStart(2,"0")+"-"+String(day).padStart(2,"0");
+  }
+  function cobegMatchPlayer(name){
+    const key=cobegKey(name);if(!key)return {id:"",how:"none"};
+    const al=officialState.aliases.find(a=>a.alias_key===key);if(al)return {id:al.player_id,how:"saved"};
+    const P=officialState.players.filter(p=>p.active!==false&&!/old account/i.test(p.display_name));
+    const exact=P.filter(p=>cobegKey(p.display_name)===key);if(exact.length===1)return {id:exact[0].id,how:"exact"};
+    const flat=key.replace(/ /g,"");const fl=P.filter(p=>cobegKey(p.display_name).replace(/ /g,"")===flat);if(fl.length===1)return {id:fl[0].id,how:"exact"};
+    const kt=key.split(" ");let best=[],bestN=0;
+    P.forEach(p=>{const pt=cobegKey(p.display_name).split(" ").filter(x=>x.length>1);if(!pt.length)return;
+      const inter=pt.filter(t=>kt.includes(t)).length;
+      const ok=inter===pt.length||inter===kt.filter(x=>x.length>1).length;   // one name contains the other
+      if(!ok||!inter)return;if(inter>bestN){bestN=inter;best=[p];}else if(inter===bestN)best.push(p);});
+    if(best.length===1)return {id:best[0].id,how:"guess"};
+    return {id:"",how:"none"};
+  }
+  function parseCobeg(text){
+    const out={competition:"",matchday:"",opponent_club:"",bpcSide:null,source_match_id:"",source_url:"",rows:[]};
+    const url=text.match(/https?:\/\/(?:www\.)?cobegbd\.com\/match\/(\d+)\/?/i);
+    if(url){out.source_match_id=url[1];out.source_url="https://cobegbd.com/match/"+url[1]+"/";}
+    const lines=text.split(/\r?\n/).map(l=>l.normalize("NFKC").replace(/[\u200d\ufe0f]/g,"").trim()).filter(Boolean);
+    let date=null,slot="";
+    const isBpc=t=>/brahmanbaria\s*pes\s*club|\bbpc\b/i.test(t);
+    for(const raw of lines){
+      if(/cobegbd\.com|download the cobeg|rules:|^📌|^📲|^👉|^\[/i.test(raw))continue;
+      if(!out.competition&&/matchday/i.test(raw)){const m=raw.match(/^(.*?)\s*[—–-]+\s*(matchday\s*\d+)/i);if(m){out.competition=m[1].trim();out.matchday=m[2].replace(/\s+/," ").replace(/^m/,"M");}else out.competition=raw;continue;}
+      if(out.bpcSide===null&&isBpc(raw)&&!/🆚|\bvs\b/i.test(raw)){
+        const parts=raw.split(/\s*(?:⚒|⚔|✖|×|\||\bvs\b|\bv\b)\s*/i).filter(x=>x.trim());
+        if(parts.length>=2){const bi=parts.findIndex(isBpc);out.bpcSide=bi===0?"left":"right";out.opponent_club=parts[bi===0?1:0].replace(/[^\p{L}\p{N} .'&-]/gu,"").trim();out.opponent_club=out.opponent_club.charAt(0)+out.opponent_club.slice(1).toLowerCase();}
+        continue;
+      }
+      const sl=raw.match(/^([^:|]{2,30}):\s*([A-Za-z]{3,9})\s+(\d{1,2})\b/);
+      if(sl&&!/🆚/.test(raw)){slot=sl[1].trim();date=cobegDate(sl[2],sl[3])||date;continue;}
+      if(/^(match remaining|wins|captain|referee|assistant)\b/i.test(raw))continue;
+      const vs=raw.split(/\s*(?:🆚|\bvs\b)\s*/i);
+      if(vs.length!==2)continue;
+      const clean=t=>t.replace(/🔑/g," ").replace(/\(@[^)]*\)?/g," ").replace(/[^\p{L}\p{N} .'_-]/gu," ").replace(/\s+/g," ").trim();
+      const L=clean(vs[0]),R=clean(vs[1]);
+      const lm=L.match(/^(.*?)(?:\s+(\d{1,2}))?$/),rm=R.match(/^(?:(\d{1,2})\s+)?(.*)$/);
+      const ln=lm[1].trim(),ls=lm[2],rn=rm[2].trim(),rs=rm[1];
+      if(!ln||!rn)continue;
+      out.rows.push({slot,date,left:ln,right:rn,ls:ls==null?null:+ls,rs:rs==null?null:+rs,hostLeft:/🔑/.test(vs[0])});
+    }
+    // which side is ours: team line first, then whichever side has more name matches
+    const lHits=out.rows.filter(r=>cobegMatchPlayer(r.left).id).length,rHits=out.rows.filter(r=>cobegMatchPlayer(r.right).id).length;
+    if(!out.bpcSide)out.bpcSide=lHits>rHits?"left":"right";
+    out.rows.forEach(r=>{
+      const ours=out.bpcSide==="left";r.name=ours?r.left:r.right;r.opp=ours?r.right:r.left;
+      r.gf=ours?r.ls:r.rs;r.ga=ours?r.rs:r.ls;r.played=r.gf!=null&&r.ga!=null;
+      const mt=cobegMatchPlayer(r.name);r.player_id=mt.id;r.how=mt.how;
+    });
+    return out;
+  }
+  let cobegParsed=null;
+  function renderCobegPreview(){
+    const box=$("cobegPreview"),P=cobegParsed;if(!P){box.innerHTML="";return;}
+    const opts=id=>'<option value="">Not a BPC player / skip</option>'+officialState.players.filter(p=>(p.active!==false&&!/old account/i.test(p.display_name))||p.id===id).map(p=>'<option value="'+p.id+'"'+(p.id===id?' selected':'')+'>'+esc(p.display_name)+'</option>').join("");
+    const played=P.rows.filter(r=>r.played),toSave=played.filter(r=>r.player_id);
+    let w=0,d=0,l=0;played.forEach(r=>{if(r.gf>r.ga)w++;else if(r.gf<r.ga)l++;else d++;});
+    const problems=[];if(!P.source_match_id)problems.push("No cobegbd.com/match link found. Paste the whole post, including the link.");
+    if(!P.rows.length)problems.push("No game lines found (lines with 🆚).");
+    if(P.rows.some(r=>!r.date))problems.push("Some games have no date line above them.");
+    const dup=toSave.map(r=>r.player_id).filter((x,i,a)=>a.indexOf(x)!==i);if(dup.length)problems.push("The same BPC player is picked on two lines. Fix the player column.");
+    const existing=P.source_match_id&&officialState.fixtures.some(f=>f.source_match_id===P.source_match_id);
+    box.innerHTML='<div class="cobeg-sum"><div><b>'+esc(P.competition||"COBEG")+'</b>'+(P.matchday?' · '+esc(P.matchday):'')+'</div><div>BPC vs <b>'+esc(P.opponent_club||"?")+'</b> · match '+esc(P.source_match_id||"?")+(existing?' · <span class="pill">Already imported, saving will update it</span>':'')+'</div>'
+      +'<div class="cobeg-tally">BPC <b>'+w+'</b> – <b>'+l+'</b> '+esc(P.opponent_club||"opponent")+(d?' · '+d+' drawn':'')+' · '+(P.rows.length-played.length)+' not played yet</div></div>'
+      +(problems.length?'<div class="status error">'+problems.map(esc).join("<br>")+'</div>':'')
+      +'<div class="table-wrap"><table class="cobeg-tbl"><thead><tr><th>Date</th><th>BPC player</th><th>Score</th><th>Opponent</th><th></th></tr></thead><tbody>'
+      +P.rows.map((r,i)=>'<tr class="'+(!r.played?'cobeg-wait':!r.player_id?'cobeg-skip':'')+'"><td>'+(r.date?prettyDate(r.date):'?')+'<br><small class="muted">'+esc(r.slot)+'</small></td>'
+        +'<td><small class="muted">COBEG: '+esc(r.name)+'</small><br><select data-cobeg-pl="'+i+'">'+opts(r.player_id)+'</select>'+(r.how==="guess"?'<br><small class="cobeg-guess">Best guess, check it</small>':'')+'</td>'
+        +'<td><b>'+(r.played?r.gf+' – '+r.ga:'–')+'</b></td><td>'+esc(r.opp)+'</td>'
+        +'<td>'+(!r.played?'<span class="pill">Not played yet</span>':!r.player_id?'<span class="pill bad">Skipped</span>':'<span class="pill '+(r.gf>r.ga?'good':r.gf<r.ga?'bad':'')+'">'+officialResult(r.gf,r.ga)+'</span>')+'</td></tr>').join("")
+      +'</tbody></table></div>'
+      +'<div class="official-form-actions"><button type="button" class="primary" id="cobegSave"'+(problems.length||!toSave.length?' disabled':'')+'>Save '+toSave.length+' result'+(toSave.length===1?'':'s')+'</button></div>';
+    box.querySelectorAll("[data-cobeg-pl]").forEach(sel=>sel.addEventListener("change",()=>{const r=P.rows[+sel.dataset.cobegPl];r.player_id=sel.value;r.how=sel.value?"picked":"none";renderCobegPreview();}));
+    $("cobegSave")?.addEventListener("click",saveCobeg);
+  }
+  async function saveCobeg(){
+    const P=cobegParsed;if(!P)return;
+    const played=P.rows.filter(r=>r.played),rows=played.filter(r=>r.player_id);
+    let w=0,d=0,l=0;played.forEach(r=>{if(r.gf>r.ga)w++;else if(r.gf<r.ga)l++;else d++;});
+    if(!confirm("Save "+rows.length+" COBEG results for BPC vs "+(P.opponent_club||"opponent")+"?"))return;
+    const btn=$("cobegSave");btn.disabled=true;btn.textContent="Saving…";
+    const dates=P.rows.map(r=>r.date).filter(Boolean).sort();
+    const payload={source_match_id:P.source_match_id,source_url:P.source_url,competition:P.competition,matchday:P.matchday,opponent_club:P.opponent_club,match_date:dates[0]||bdToday(),
+      bpc_wins:w,opp_wins:l,draws:d,remaining:P.rows.length-played.length,
+      results:rows.map(r=>({player_id:r.player_id,match_date:r.date||bdToday(),goals_for:r.gf,goals_against:r.ga,opponent_name:r.opp,source_name:r.name,alias_key:r.how==="exact"||r.how==="saved"?"":cobegKey(r.name)}))};
+    const {data,error}=await client.rpc("official_cobeg_import",{p:payload});
+    if(error){btn.disabled=false;btn.textContent="Save";status("officialEditorStatus",error.message,"error");toast(error.message);return;}
+    toast("COBEG scorecard saved: "+(data?.added||0)+" added, "+(data?.updated||0)+" updated.");
+    $("cobegPaste").value="";cobegParsed=null;$("cobegPreview").innerHTML="";$("cobegClear").classList.add("hidden");
+    officialState.comm="cobeg";await loadOfficialPage();
+  }
+  $("cobegRead")?.addEventListener("click",()=>{
+    const t=$("cobegPaste").value.trim();if(!t){toast("Paste a COBEG scorecard first.");return;}
+    cobegParsed=parseCobeg(t);renderCobegPreview();$("cobegClear").classList.remove("hidden");
+  });
+  $("cobegClear")?.addEventListener("click",()=>{$("cobegPaste").value="";cobegParsed=null;renderCobegPreview();$("cobegClear").classList.add("hidden");});
   $("officialAllTimeTab").addEventListener("click",()=>{officialState.mode="all";renderOfficialStandings();});
   $("officialSeasonTab").addEventListener("click",()=>{officialState.mode="season";renderOfficialStandings();});
   $("officialSeasonPicker").addEventListener("change",renderOfficialStandings);

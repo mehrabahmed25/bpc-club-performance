@@ -3570,3 +3570,16 @@ html:not(.th-on) .sky-day #stGrass stop:first-child{stop-color:#169a5e}html:not(
 .br-cup{display:flex;flex-direction:column;align-items:center;gap:6px;padding:18px 12px;border:1px dashed #d8c48a;border-radius:14px;background:#fffbef;text-align:center;color:#8a6a10}
 .br-cup span{font-size:30px;line-height:1}
 .br-cup.won{border-style:solid;background:linear-gradient(160deg,#fff4cf,#ffe9a3);color:#5b4300;box-shadow:0 6px 18px #d9a62e33}
+/* Official matches: COBEG */
+.official-comm{display:flex;gap:8px;align-items:center;margin:10px 0}
+.chip-btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font-weight:700;font-size:13px;cursor:pointer;color:var(--ink)}
+.chip-btn.on{background:var(--night);color:#fff;border-color:var(--night)}
+.cobeg-import{margin-bottom:18px}.cobeg-import h3{margin:0 0 4px}
+.cobeg-import textarea{width:100%;font:13px/1.45 ui-monospace,Menlo,monospace;border-radius:10px;border:1px solid var(--line);padding:10px;margin:8px 0;box-sizing:border-box}
+.cobeg-sum{display:grid;gap:4px;padding:12px 14px;border-radius:12px;background:var(--chalk);margin:12px 0}
+.cobeg-tally{font-size:15px}
+.cobeg-tbl select{max-width:220px;font-size:13px;padding:4px 6px;border-radius:8px}
+.cobeg-tbl tr.cobeg-wait td{opacity:.55}
+.cobeg-tbl tr.cobeg-skip td{background:#fff4f4}
+.cobeg-guess{color:#a15c00;font-weight:700}
+.muted{color:var(--muted)}
