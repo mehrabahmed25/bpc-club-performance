@@ -2586,7 +2586,7 @@ $("playersBody").innerHTML = shown.map(p =>
     box.classList.remove("hidden");
   }
   // ================= Auction (Bid Cup) =================
-  var auTab="auction",auLog=null,auId=null,auB=null,auOff=0,auPollT=null,auTickT=null,auSeq=null,auOv=null,auBusy=false,auAuto=true,auClosing=false,auNexting=false,auBodySig="",auStageSig="",auAt=0;
+  var auTab="auction",auTabPicked=false,bidC=null,bidV=0,bidView="fixtures",bidOpen=null,auLog=null,auId=null,auB=null,auOff=0,auPollT=null,auTickT=null,auSeq=null,auOv=null,auBusy=false,auAuto=true,auClosing=false,auNexting=false,auBodySig="",auStageSig="",auAt=0;
   function auBase(a,t){return t==="A"?a.base_a:t==="B"?a.base_b:a.base_c;}
   function auPrice(a,m){return m&&m.base_override!=null?m.base_override:auBase(a,m?m.tier:"C");}
   // team crest drawn in code: shield in the team colour with initials
@@ -2610,7 +2610,7 @@ $("playersBody").innerHTML = shown.map(p =>
     if(!client)return;
     if(!auId){await renderAuctionIndex();return;}
     $("auctionPage").innerHTML=skel("cards");
-    auB=null;auSeq=null;auOv=null;auBodySig="";auStageSig="";auTab="auction";auLog=null;
+    auB=null;auSeq=null;auOv=null;auBodySig="";auStageSig="";auTab="auction";auTabPicked=false;bidC=null;bidOpen=null;auLog=null;
     await ensureAvatars();
     await auFetch(true);
     auTickT=setInterval(auTick,250);
@@ -2631,6 +2631,7 @@ $("playersBody").innerHTML = shown.map(p =>
       const r=await client.rpc("get_auction_bundle",{p_id:auId});
       if(r.error||!r.data){auId=null;auStop();renderAuctionIndex();return;}
       auB=r.data;auOff=new Date(auB.now).getTime()-Date.now();
+      if(auTab==="tour"&&bidC&&(Date.now()-(window.__bidAt||0))>20000){window.__bidAt=Date.now();bidLoad(true);}
       auPaint(force);
     }catch(e){console.warn(e);}
     if($("view-auction")&&!$("view-auction").classList.contains("hidden")){
@@ -2653,10 +2654,11 @@ $("playersBody").innerHTML = shown.map(p =>
     const hsig=JSON.stringify([a.name,a.status,a.reg_open,a.starts_at,a.purse_guard,B.info_locked,a.info_window_until,a.purse,a.bid_step,a.min_squad,a.max_squad,a.timer_secs,a.base_a,a.base_b,a.base_c,a.retentions]);
     if($("auHead").dataset.sig!==hsig){$("auHead").dataset.sig=hsig;$("auHead").innerHTML=auHeadHtml();}
     auPaintStage();
-    const tabs=[["auction",a.status==="open"?"Sign-ups":"Squads"],["players","Players"],["info","My info"],["changes","Info changes"]].concat(B.is_admin?[["admin","Admin"+(B.requests&&B.requests.length?" ("+B.requests.length+")":"")]]:[]);
+    const tabs=(a.status==="finished"?[["tour","Tournament"]]:[]).concat([["auction",a.status==="open"?"Sign-ups":"Squads"],["players","Players"],["info","My info"],["changes","Info changes"]]).concat(B.is_admin?[["admin","Admin"+(B.requests&&B.requests.length?" ("+B.requests.length+")":"")]]:[]);
+    if(a.status==="finished"&&!auTabPicked){auTab="tour";auTabPicked=true;}
     const tsig=auTab+JSON.stringify(tabs);
     if($("auTabs").dataset.sig!==tsig){$("auTabs").dataset.sig=tsig;$("auTabs").innerHTML='<div class="au-tabs" role="tablist">'+tabs.map(t=>'<button type="button" role="tab" class="'+(t[0]===auTab?'on':'')+'" data-autab="'+t[0]+'">'+esc(t[1])+'</button>').join("")+'</div>';}
-    const sig=JSON.stringify([auTab,a,B.members,B.picks,B.me,B.is_admin,B.my_info,B.requests,B.info_locked,auLog&&auLog.length]);
+    const sig=JSON.stringify([auTab,a,B.members,B.picks,B.me,B.is_admin,B.my_info,B.requests,B.info_locked,auLog&&auLog.length,bidV,bidView,bidOpen]);
     const body=$("auBody");
     if((sig!==auBodySig||force)&&!(body.contains(document.activeElement)&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)&&!force)){auBodySig=sig;body.innerHTML=auBodyHtml();}
   }
@@ -2722,8 +2724,10 @@ $("playersBody").innerHTML = shown.map(p =>
       +'<label>Game UID<input name="uid" required maxlength="24" placeholder="ASAA740289234 or 740289234" value="'+esc(mi.uid||"")+'"'+(mi.locked?' readonly':'')+'></label>'
       +'<label>Device you play on<input name="device" required maxlength="60" list="auDevices" placeholder="e.g. iPhone 18 Pro Max" value="'+esc(mi.device||"")+'"'+(mi.locked?' readonly':'')+'></label>'
       +'<button class="primary" type="submit">Join as player</button></form>'
-      +'<form class="panel au-jcard mgr" data-ajoinform="manager"><h3>Join as a manager</h3><p class="small">Build a team with a '+a.purse+' purse. '+a.manager_slots+' slots, admin approves.</p>'
+      +'<form class="panel au-jcard mgr" data-ajoinform="manager"><h3>Join as a manager</h3><p class="small">Build a team with a '+a.purse+' purse. You play for your team too. '+a.manager_slots+' slots, admin approves.</p>'
       +'<label>Team name<input name="team" required maxlength="30" placeholder="e.g. Titas Tigers"></label>'
+      +'<label>Your game UID<input name="uid" required maxlength="24" placeholder="Managers play too" value="'+esc(mi.uid||"")+'"'+(mi.locked?' readonly':'')+'></label>'
+      +'<label>Your device<input name="device" required maxlength="60" list="auDevices" value="'+esc(mi.device||"")+'"'+(mi.locked?' readonly':'')+'></label>'
       +'<label>Team colour<input name="color" type="color" value="#1d4ed8"></label>'
       +'<button class="primary" type="submit">Apply as manager</button></form></div>'+auDeviceList();
   }
@@ -2771,6 +2775,7 @@ $("playersBody").innerHTML = shown.map(p =>
   }
   function auBodyHtml(){
     const B=auB,a=B.auction,adm=B.is_admin,open=a.status==="open";
+    if(auTab==="tour")return bidHtml();
     if(auTab==="players")return auPoolHtml($("auSearch")?$("auSearch").value:"");
     if(auTab==="info")return auMyInfoHtml();
     if(auTab==="changes")return auChangesHtml();
@@ -2853,6 +2858,199 @@ $("playersBody").innerHTML = shown.map(p =>
       setTimeout(async()=>{try{await client.rpc("auction_next_lot",{p_id:auId});}catch(e){}await auFetch(true);auNexting=false;auAt=Date.now();},300);
     }
   }
+  // ================= Bid Cup tournament (teams, fixtures, lineups, knockouts, i-cards) =================
+  async function bidLoad(quiet){
+    if(!auId)return;
+    const {data,error}=await client.rpc("get_bid_comp",{p_auction:auId});
+    if(error){toast(error.message);return;}
+    const nv=data||{none:true};if(quiet&&JSON.stringify(nv)===JSON.stringify(bidC))return;bidC=nv;bidV++;auPaint(!quiet);
+  }
+  async function bidCall(fn,args,ok){
+    const {data,error}=await client.rpc(fn,args);
+    if(error){toast(error.message);return null;}
+    if(ok)toast(typeof ok==="function"?ok(data):ok);
+    await bidLoad();return data===null?true:data;
+  }
+  const bidTeam=id=>bidC&&bidC.teams.find(t=>t.id===id);
+  const bidPl=id=>{if(!bidC)return null;for(const t of bidC.teams){const p=(t.players||[]).find(x=>x.id===id);if(p)return Object.assign({team:t},p);}return null;};
+  const bidCrest=(t,s)=>auCrest(t?{team_name:t.name,team_color:t.color}:null,s);
+  function bidWhen(d){if(!d)return "No deadline";const ms=new Date(d)-new Date();if(ms<0)return "Deadline passed";const h=Math.floor(ms/36e5);return h>=48?"Due in "+Math.floor(h/24)+" days":h>=1?"Due in "+h+"h":"Due in "+Math.max(1,Math.floor(ms/6e4))+" min";}
+  function bidLive(f){const g=f.games||[];let h=0,a=0,d=0,n=0;g.forEach(x=>{if(x.status!=="approved")return;n++;if(x.hs>x.as)h++;else if(x.as>x.hs)a++;else d++;});return {h,a,d,n};}
+  function bidRoundName(f){
+    if(f.stage==="group")return "Matchday "+f.round;
+    const t=bidC.ties.find(x=>x.id===f.tie_id);return (t?t.label:"Knockout")+(t&&t.legs>1?" · Leg "+f.leg:"");
+  }
+  function bidHtml(){
+    if(!bidC){bidLoad();return '<div class="panel soft"><p>Loading the tournament…</p></div>';}
+    const B=auB,adm=B.is_admin;
+    if(bidC.none)return adm?'<div class="panel bid-create"><h3>Turn this auction into a tournament</h3><p>Each approved manager becomes a team. The manager plays too, with the players they bought as the squad.</p><button type="button" class="primary" data-bid="create">Create tournament</button></div>':'<div class="panel soft"><p>The tournament hasn’t been set up yet.</p></div>';
+    const c=bidC.comp;
+    const st={setup:"Setting up",group:"Group stage",group_done:"Group stage finished",ko:"Knockouts",finished:"Finished"}[c.status];
+    let champ='';
+    if(c.status==="finished"){const fin=bidC.ties.filter(t=>t.label==="Final")[0];const w=fin&&bidTeam(fin.winner);if(w)champ='<div class="bid-champ">'+bidCrest(w,64)+'<div><small>Champions</small><b>'+esc(w.name)+'</b></div></div>';}
+    const views=[["fixtures","Fixtures"],["tables","Tables"],["ko","Knockouts"],["teams","Teams"]].concat(adm?[["setup","Admin"]]:[]);
+    let h='<div class="bid-top"><span class="au-chip '+(c.status==="finished"?"finished":"live")+'">'+st+'</span><span class="small">'+c.matches_per_fixture+' matches per fixture · groups play each other twice · knockouts over two legs · one-leg final</span></div>'+champ
+      +'<div class="bid-views">'+views.map(v=>'<button type="button" class="'+(bidView===v[0]?"on":"")+'" data-bidview="'+v[0]+'">'+v[1]+'</button>').join("")+'</div>';
+    if(bidView==="tables")h+=bidTablesHtml();
+    else if(bidView==="ko")h+=bidKoHtml();
+    else if(bidView==="teams")h+=bidTeamsHtml();
+    else if(bidView==="setup"&&adm)h+=bidSetupHtml();
+    else h+=bidFixturesHtml();
+    return h;
+  }
+  function bidFixturesHtml(){
+    const F=bidC.fixtures;if(!F.length)return '<div class="panel soft"><p>No fixtures yet. '+(bidC.is_admin?'Set up the groups in the Admin view.':'They appear once the admins start the group stage.')+'</p></div>';
+    const mineIds=bidC.teams.filter(t=>t.is_mine).map(t=>t.id);
+    const blocks={};F.forEach(f=>{const k=f.stage+":"+f.round+":"+f.leg;(blocks[k]=blocks[k]||[]).push(f);});
+    return Object.values(blocks).map(list=>'<h3 class="au-sub">'+esc(bidRoundName(list[0]))+'</h3><div class="bid-fx">'+list.map(f=>bidFixtureCard(f,mineIds)).join("")+'</div>').join("");
+  }
+  function bidFixtureCard(f,mineIds){
+    const H=bidTeam(f.home),A=bidTeam(f.away),lv=bidLive(f),open=bidOpen===f.id;
+    const mine=mineIds.includes(f.home)||mineIds.includes(f.away);
+    const score=f.status==="lineups"?'<span class="bid-vs">vs</span>':'<span class="bid-sc">'+(f.status==="done"?f.hw:lv.h)+'<i>–</i>'+(f.status==="done"?f.aw:lv.a)+'</span>';
+    const badge=f.status==="done"?'<span class="pill good">Full time</span>':f.status==="playing"?'<span class="pill">Playing · '+lv.n+'/'+(f.games||[]).length+' in</span>':'<span class="pill">Lineups '+((f.home_in?1:0)+(f.away_in?1:0))+'/2</span>';
+    return '<div class="bid-card'+(mine?' mine':'')+(open?' open':'')+'"><button type="button" class="bid-row" data-bidfx="'+esc(f.id)+'" aria-expanded="'+open+'">'
+      +'<span class="bid-t">'+bidCrest(H,30)+'<b>'+esc(H?H.name:"")+'</b></span>'+score+'<span class="bid-t r"><b>'+esc(A?A.name:"")+'</b>'+bidCrest(A,30)+'</span></button>'
+      +'<div class="bid-meta">'+(f.group?'<span>Group '+esc(f.group)+'</span>':'')+badge+(f.status!=="done"?'<span>'+esc(bidWhen(f.deadline))+'</span>':'')+(lv.d&&f.status!=="lineups"?'<span>'+(f.status==="done"?f.dr:lv.d)+' drawn</span>':'')+'</div>'
+      +(open?bidDetailHtml(f):'')+'</div>';
+  }
+  function bidLineupForm(f,team){
+    const n=bidC.comp.matches_per_fixture,sq=team.players||[],cur=(f.lineups||[]).filter(l=>l.team===team.id).sort((x,y)=>x.slot-y.slot).map(l=>l.player);
+    return '<form class="bid-lineup" data-bidlineup="'+esc(f.id)+'" data-team="'+esc(team.id)+'"><h4>'+esc(team.name)+' lineup'+(cur.length?' <span class="pill good">Sent</span>':'')+'</h4><p class="small">Pick '+n+' players in order. Match 1 is your 1st pick against theirs, and so on. The other manager can’t see it until both lineups are in or the deadline passes.</p><ol>'
+      +Array.from({length:n},(_,i)=>'<li><select name="p'+i+'" required><option value="">Choose player</option>'+sq.map(p=>'<option value="'+esc(p.id)+'"'+(cur[i]===p.id?' selected':'')+'>'+esc(p.name)+(p.is_manager?' (manager)':'')+'</option>').join("")+'</select></li>').join("")
+      +'</ol><button class="primary" type="submit">'+(cur.length?'Update lineup':'Send lineup')+'</button></form>';
+  }
+  function bidDetailHtml(f){
+    const adm=bidC.is_admin,H=bidTeam(f.home),A=bidTeam(f.away),me=bidC.me;
+    let h='<div class="bid-detail">';
+    h+='<div class="bid-acts"><button type="button" class="secondary" data-bidicard="'+esc(f.id)+'">i-card</button>'+(adm&&f.status!=="done"?'<label class="au-inl">Deadline <input type="datetime-local" data-biddl="'+esc(f.id)+'" value="'+(f.deadline?new Date(new Date(f.deadline).getTime()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16):'')+'"></label>':'')+'</div>';
+    if(f.status==="lineups"){
+      [H,A].forEach(t=>{if(t&&(t.is_mine||adm))h+=bidLineupForm(f,t);});
+      if(!(H&&(H.is_mine||adm))&&!(A&&(A.is_mine||adm)))h+='<p class="small">Waiting for both managers to send their lineups. '+(f.home_in?esc(H.name)+' is in. ':'')+(f.away_in?esc(A.name)+' is in.':'')+'</p>';
+    }else{
+      h+='<div class="bid-games">'+(f.games||[]).map(g=>{
+        const hp=bidPl(g.hp),ap=bidPl(g.ap),can=adm||me===g.hp||me===g.ap||(H&&H.is_mine)||(A&&A.is_mine);
+        const res=g.status==="approved"?'<b class="bid-gs">'+g.hs+' – '+g.as+'</b>':g.status==="submitted"?'<span class="bid-gs pend">'+g.hs+' – '+g.as+' <small>waiting for approval</small></span>':'<span class="bid-gs none">–</span>';
+        const fm=(can&&(g.status!=="approved"||adm))?'<form class="bid-gform" data-bidgame="'+esc(g.id)+'"><input inputmode="numeric" maxlength="2" name="h" aria-label="'+esc(hp?hp.name:"")+' goals" value="'+(g.hs!=null?g.hs:"")+'"><span>–</span><input inputmode="numeric" maxlength="2" name="a" aria-label="'+esc(ap?ap.name:"")+' goals" value="'+(g.as!=null?g.as:"")+'"><button class="secondary" type="submit">'+(adm?'Save':'Send')+'</button></form>':'';
+        const form=fm&&g.status==="approved"?'<details class="bid-ed"><summary>Correct score</summary>'+fm+'</details>':fm;
+        const rev=adm&&g.status==="submitted"?'<span class="bid-rev"><button type="button" class="primary" data-bidrev="'+esc(g.id)+'" data-ok="1">Approve</button><button type="button" class="ghost" data-bidrev="'+esc(g.id)+'" data-ok="0">Reject</button></span>':'';
+        return '<div class="bid-game"><span class="bid-n">'+g.slot+'</span><span class="bid-p">'+esc(hp?hp.name:"?")+'</span>'+res+'<span class="bid-p r">'+esc(ap?ap.name:"?")+'</span>'+form+rev+'</div>';
+      }).join("")+'</div>';
+      h+='<p class="small">The team with more match wins takes the fixture. Goals don’t count. Drawn matches count for neither side.</p>';
+    }
+    return h+'</div>';
+  }
+  function bidTablesHtml(){
+    const S=bidC.standings,q=bidC.comp.qualify_per_group;if(!S.length)return '<div class="panel soft"><p>Tables appear once teams are in groups.</p></div>';
+    const groups=[...new Set(S.map(r=>r.group_label))];
+    return groups.map(g=>'<h3 class="au-sub">Group '+esc(g)+'</h3><div class="table-wrap"><table class="bid-tbl"><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th title="Match wins for and against">Matches</th><th>Pts</th></tr></thead><tbody>'
+      +S.filter(r=>r.group_label===g).map(r=>{const t=bidTeam(r.team_id);return '<tr class="'+(r.pos<=q?'bid-q':'')+'"><td>'+r.pos+'</td><td class="bid-tn">'+bidCrest(t,24)+esc(r.team_name)+'</td><td>'+r.played+'</td><td>'+r.won+'</td><td>'+r.drawn+'</td><td>'+r.lost+'</td><td>'+r.mw+'–'+r.ml+'</td><td><b>'+r.pts+'</b></td></tr>';}).join("")+'</tbody></table></div>').join("")
+      +'<p class="small">Fixture win 3 points, draw 1. Ties: match-wins difference, then head-to-head, then match wins. Top '+q+' in each group reach the knockouts.</p>';
+  }
+  function bidKoHtml(){
+    const T=bidC.ties;if(!T.length)return '<div class="panel soft"><p>The knockout bracket appears when the group stage ends'+(bidC.is_admin?' and you press Start knockouts in Admin':'')+'.</p></div>';
+    const rounds=[...new Set(T.map(t=>t.round))];
+    return '<div class="bid-bracket">'+rounds.map(r=>{const list=T.filter(t=>t.round===r);return '<div class="bid-col"><h4>'+esc(list[0].label)+'</h4>'+list.map(t=>bidTieHtml(t)).join("")+'</div>';}).join("")+'</div>';
+  }
+  function bidTieHtml(t){
+    const A=bidTeam(t.a),B2=bidTeam(t.b),adm=bidC.is_admin;
+    const legs=bidC.fixtures.filter(f=>f.tie_id===t.id).sort((x,y)=>x.leg-y.leg);
+    const legTxt=legs.map(f=>{const lv=f.status==="done"?{h:f.hw,a:f.aw}:bidLive(f);const ah=f.home===t.a;return f.status==="lineups"?'–':(ah?lv.h:lv.a)+'–'+(ah?lv.a:lv.h);}).join(" · ");
+    const row=(tm,w)=>'<div class="bid-tie-t'+(t.winner===tm.id?' win':t.winner?' out':'')+'">'+bidCrest(tm,24)+'<b>'+esc(tm.name)+'</b><span>'+(w!=null?w:'')+'</span></div>';
+    let h='<div class="bid-tie">'+row(A,t.aw)+row(B2,t.bw)+(legs.length?'<small>'+(t.legs>1?'Legs: '+esc(legTxt):'One leg')+'</small>':'');
+    if(!t.winner&&t.aw!=null&&t.aw===t.bw){
+      h+='<div class="bid-dec"><b>Level. Decider match</b>';
+      [[A,"dec_a","dec_a_in"],[B2,"dec_b","dec_b_in"]].forEach(([tm,k,kin])=>{
+        const pick=t[k]?bidPl(t[k]):null;
+        if(tm.is_mine||adm)h+='<label>'+esc(tm.name)+' player<select data-biddec="'+esc(t.id)+'" data-team="'+esc(tm.id)+'"><option value="">Choose</option>'+(tm.players||[]).map(p=>'<option value="'+esc(p.id)+'"'+(t[k]===p.id?' selected':'')+'>'+esc(p.name)+'</option>').join("")+'</select></label>';
+        else h+='<span>'+esc(tm.name)+': '+(t[kin]?(pick?esc(pick.name):'picked'):'not picked yet')+'</span>';
+      });
+      if(adm&&t.dec_a_in&&t.dec_b_in)h+='<form class="bid-gform" data-biddecscore="'+esc(t.id)+'"><input inputmode="numeric" maxlength="2" name="a" aria-label="'+esc(A.name)+' goals"><span>–</span><input inputmode="numeric" maxlength="2" name="b" aria-label="'+esc(B2.name)+' goals"><button class="primary" type="submit">Save decider</button></form><small>A drawn decider is replayed.</small>';
+      h+='</div>';
+    }
+    if(t.dsa!=null)h+='<small>Decider '+t.dsa+'–'+t.dsb+'</small>';
+    return h+'</div>';
+  }
+  function bidTeamsHtml(){
+    return '<div class="au-squads">'+bidC.teams.map(t=>'<div class="au-mgr" style="--tc:'+esc(t.color)+'"><div class="au-mh">'+bidCrest(t,40)+'<div class="au-mt"><b>'+esc(t.name)+'</b><small>'+(t.group?'Group '+esc(t.group)+' · ':'')+(t.players||[]).length+' players</small></div></div><div class="bid-sq">'
+      +(t.players||[]).map(p=>'<div><b>'+esc(p.name)+(p.is_manager?' <em class="bid-mgr">Manager</em>':'')+'</b>'+auInfoBits(p)+'</div>').join("")+'</div></div>').join("")+'</div>';
+  }
+  function bidSetupHtml(){
+    const c=bidC.comp,setup=c.status==="setup";
+    let h='';
+    if(setup){
+      h+='<form id="bidSettings" class="panel au-form"><h3>Format</h3><div class="au-grid">'
+        +[["matches_per_fixture","Matches per fixture"],["groups_count","Number of groups"],["qualify_per_group","Teams through per group"],["days_per_round","Days per matchday / leg"],["window_hours","Info edit window after groups (hours)"]].map(x=>'<label>'+x[1]+'<input type="number" min="1" name="'+x[0]+'" value="'+c[x[0]]+'"></label>').join("")
+        +'</div><p class="small">Teams through in total must be 2, 4, 8 or 16 for the bracket.</p><div class="au-act"><button class="primary" type="submit">Save format</button></div></form>';
+      h+='<div class="panel au-form"><h3>Groups</h3><div class="au-act"><button type="button" class="secondary" data-bid="draw">Draw groups at random</button></div><div class="bid-groups">'
+        +bidC.teams.map(t=>'<label class="bid-gsel">'+bidCrest(t,24)+esc(t.name)+'<select data-bidgroup="'+esc(t.id)+'"><option value="">–</option>'+Array.from({length:c.groups_count},(_,i)=>String.fromCharCode(65+i)).map(g=>'<option'+(t.group===g?' selected':'')+'>'+g+'</option>').join("")+'</select></label>').join("")+'</div></div>';
+      h+='<form id="bidStart" class="panel au-form"><h3>Start the group stage</h3><label>Matchday 1 deadline<input type="datetime-local" name="dl" required></label><p class="small">Each group plays home and away. Later matchdays are spaced '+c.days_per_round+' days apart. Player info locks when you start.</p><div class="au-act"><button class="primary" type="submit">Create fixtures and start</button></div></form>';
+    }else{
+      h+='<form id="bidSettings" class="panel au-form"><h3>Timing</h3><div class="au-grid">'+[["days_per_round","Days per matchday / leg"],["window_hours","Info edit window after groups (hours)"]].map(x=>'<label>'+x[1]+'<input type="number" min="1" name="'+x[0]+'" value="'+c[x[0]]+'"></label>').join("")+'</div><div class="au-act"><button class="primary" type="submit">Save</button></div></form>';
+    }
+    if(c.status==="group_done")h+='<div class="panel au-form"><h3>Group stage finished</h3><p>The info edit window opened automatically for '+c.window_hours+' hours. Start the knockouts when you’re ready. The bracket is seeded from the tables.</p><div class="au-act"><button type="button" class="primary" data-bid="ko">Start knockouts</button></div></div>';
+    const pend=bidC.fixtures.reduce((n,f)=>n+(f.games||[]).filter(g=>g.status==="submitted").length,0);
+    if(pend)h+='<div class="panel au-reqs"><h3>'+pend+' match score'+(pend>1?'s':'')+' to approve</h3><p class="small">Open the fixture to approve or reject.</p></div>';
+    return h;
+  }
+  // i-card: both squads with UID and device, downloadable
+  function bidIcard(fid){
+    const f=bidC.fixtures.find(x=>x.id===fid);if(!f)return;
+    const H=bidTeam(f.home),A=bidTeam(f.away);
+    const order=t=>{const lu=(f.lineups||[]).filter(l=>l.team===t.id).sort((x,y)=>x.slot-y.slot).map(l=>l.player);const ps=t.players||[];return lu.length?lu.map(id=>ps.find(p=>p.id===id)).filter(Boolean).concat(ps.filter(p=>!lu.includes(p.id)).map(p=>Object.assign({bench:true},p))):ps;};
+    const hp=order(H),ap=order(A),rows=Math.max(hp.length,ap.length);
+    const W=1080,Hh=330+rows*96+120,cv=document.createElement("canvas");cv.width=W;cv.height=Hh;const x=cv.getContext("2d"),F="'Bricolage Grotesque',system-ui,sans-serif";
+    const g=x.createLinearGradient(0,0,W,Hh);g.addColorStop(0,"#0c1a38");g.addColorStop(1,"#050b18");x.fillStyle=g;x.fillRect(0,0,W,Hh);
+    x.fillStyle=H.color;x.fillRect(0,0,W/2,12);x.fillStyle=A.color;x.fillRect(W/2,0,W/2,12);
+    x.fillStyle="#9fb0d4";x.font="700 28px "+F;x.textAlign="center";x.fillText((bidC.comp.name+" · "+bidRoundName(f)).toUpperCase().slice(0,60),W/2,70);
+    const shield=(cx,cy,col,nm)=>{x.save();x.translate(cx-40,cy-44);x.beginPath();x.moveTo(40,0);x.lineTo(80,14);x.lineTo(80,44);x.bezierCurveTo(80,70,60,84,40,90);x.bezierCurveTo(20,84,0,70,0,44);x.lineTo(0,14);x.closePath();x.fillStyle=col;x.fill();x.lineWidth=4;x.strokeStyle="rgba(255,255,255,.85)";x.stroke();x.fillStyle="#fff";x.font="800 30px "+F;x.textAlign="center";x.fillText(nm.split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase(),40,56);x.restore();};
+    shield(270,170,H.color,H.name);shield(810,170,A.color,A.name);
+    x.fillStyle="#fff";x.font="800 40px "+F;x.textAlign="center";x.fillText(H.name.slice(0,22),270,265);x.fillText(A.name.slice(0,22),810,265);
+    x.fillStyle="#f6b73c";x.font="800 46px "+F;x.fillText("VS",540,180);
+    const fit=(t,max,size,w)=>{let s=size;x.font=w+" "+s+"px "+F;while(x.measureText(t).width>max&&s>16){s-=2;x.font=w+" "+s+"px "+F;}};
+    const col=(list,x0)=>list.forEach((p,i)=>{const y=310+i*96;x.fillStyle=p.bench?"rgba(255,255,255,.03)":"rgba(255,255,255,.07)";x.beginPath();x.roundRect(x0,y,480,84,16);x.fill();
+      x.textAlign="left";x.fillStyle=p.bench?"#7f8fb2":"#f6b73c";x.font="800 26px "+F;x.fillText(p.bench?"–":String(i+1),x0+20,y+52);
+      x.fillStyle=p.bench?"#9aa6c2":"#fff";fit(p.name+(p.is_manager?" (M)":""),390,30,"800");x.fillText(p.name+(p.is_manager?" (M)":""),x0+62,y+38);
+      x.fillStyle="#9fb0d4";x.font="600 22px "+F;x.fillText((p.uid||"No UID")+"  ·  "+(p.device||"No device"),x0+62,y+70);});
+    col(hp,40);col(ap,560);
+    x.textAlign="center";x.fillStyle="#7f8fb2";x.font="600 22px "+F;x.fillText((auB.info_locked?"Player info locked":"Player info open")+" · Deadline "+(f.deadline?new Date(f.deadline).toLocaleString([], {day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}):"–")+" · Brahmanbaria Pes Club",540,Hh-50);
+    const url=cv.toDataURL("image/png"),name=(H.name+"-vs-"+A.name+"-icard.png").replace(/[^a-z0-9.-]+/gi,"-");
+    const ov=document.createElement("div");ov.className="bid-icard-ov";ov.innerHTML='<div class="bid-icard-box"><img src="'+url+'" alt="i-card: '+esc(H.name)+' vs '+esc(A.name)+'"><div class="au-act"><a class="primary btn-like" href="'+url+'" download="'+esc(name)+'">Download i-card</a><button type="button" class="secondary" data-bidclose>Close</button></div></div>';
+    document.body.appendChild(ov);ov.addEventListener("click",e=>{if(e.target===ov||e.target.closest("[data-bidclose]"))ov.remove();});
+  }
+  document.addEventListener("click",async e=>{
+    if(!$("view-auction")||$("view-auction").classList.contains("hidden"))return;
+    const t=e.target;
+    const v=t.closest("[data-bidview]");if(v){bidView=v.dataset.bidview;bidOpen=null;auPaint(true);return;}
+    const fx=t.closest("[data-bidfx]");if(fx){bidOpen=bidOpen===fx.dataset.bidfx?null:fx.dataset.bidfx;auPaint(true);return;}
+    const ic=t.closest("[data-bidicard]");if(ic){bidIcard(ic.dataset.bidicard);return;}
+    const rv=t.closest("[data-bidrev]");if(rv){await bidCall("bid_review_game",{p_game:rv.dataset.bidrev,p_ok:rv.dataset.ok==="1"},rv.dataset.ok==="1"?"Score approved.":"Score rejected.");return;}
+    const b=t.closest("[data-bid]");if(b){
+      const k=b.dataset.bid;
+      if(k==="create"){if(!confirm("Create the tournament from this auction? Each manager becomes a team with their squad."))return;await bidCall("bid_comp_create",{p_auction:auId},"Tournament created.");bidView="setup";}
+      else if(k==="draw"){await bidCall("bid_draw_groups",{p_comp:bidC.comp.id},"Groups drawn.");}
+      else if(k==="ko"){if(!confirm("Start the knockouts? The bracket is seeded from the group tables."))return;await bidCall("bid_start_ko",{p_comp:bidC.comp.id},n=>n+" teams in the knockouts.");bidView="ko";}
+      return;
+    }
+  });
+  document.addEventListener("change",async e=>{
+    if(!$("view-auction")||$("view-auction").classList.contains("hidden"))return;
+    const t=e.target;
+    if(t.dataset&&t.dataset.bidgroup!==undefined){await bidCall("bid_set_group",{p_team:t.dataset.bidgroup,p_group:t.value||null});return;}
+    if(t.dataset&&t.dataset.biddec){if(!t.value)return;await bidCall("bid_decider_pick",{p_tie:t.dataset.biddec,p_team:t.dataset.team,p_player:t.value},"Decider player picked.");return;}
+    if(t.dataset&&t.dataset.biddl){if(!t.value)return;await bidCall("bid_set_deadline",{p_fixture:t.dataset.biddl,p_deadline:new Date(t.value).toISOString()},"Deadline updated.");return;}
+  });
+  document.addEventListener("submit",async e=>{
+    const f=e.target;if(!f.closest||!f.closest("#view-auction"))return;
+    if(f.dataset.bidlineup){e.preventDefault();const ids=[...f.querySelectorAll("select")].map(s=>s.value);if(ids.some(x=>!x)){toast("Pick a player for every match.");return;}if(new Set(ids).size!==ids.length){toast("Each player can only play once.");return;}
+      await bidCall("bid_submit_lineup",{p_fixture:f.dataset.bidlineup,p_team:f.dataset.team,p_players:ids},r=>r==="playing"?"Both lineups are in. Matches are set.":"Lineup sent. Waiting for the other manager.");return;}
+    if(f.dataset.bidgame){e.preventDefault();const h=f.elements.h.value.trim(),a=f.elements.a.value.trim();if(!/^\d{1,2}$/.test(h)||!/^\d{1,2}$/.test(a)){toast("Enter both scores.");return;}
+      await bidCall("bid_submit_game",{p_game:f.dataset.bidgame,p_home:Number(h),p_away:Number(a)},r=>r==="approved"?"Score saved.":"Score sent for approval.");return;}
+    if(f.dataset.biddecscore){e.preventDefault();const a=f.elements.a.value.trim(),b=f.elements.b.value.trim();if(!/^\d{1,2}$/.test(a)||!/^\d{1,2}$/.test(b)){toast("Enter both scores.");return;}
+      await bidCall("bid_decider_score",{p_tie:f.dataset.biddecscore,p_a:Number(a),p_b:Number(b)},r=>r==="replay"?"Drawn. The decider must be replayed.":"Decider saved.");return;}
+    if(f.id==="bidSettings"){e.preventDefault();const p={};new FormData(f).forEach((v,k)=>p[k]=Number(v));await bidCall("bid_comp_settings",{p_comp:bidC.comp.id,p},"Saved.");return;}
+    if(f.id==="bidStart"){e.preventDefault();const dl=new FormData(f).get("dl");if(!confirm("Create all group fixtures and start? Player info will lock."))return;await bidCall("bid_start_groups",{p_comp:bidC.comp.id,p_first_deadline:new Date(dl).toISOString()},n=>n+" fixtures created. Good luck!");bidView="fixtures";return;}
+  });
   // ---- delegated clicks ----
   document.addEventListener("click",async e=>{
     const t=e.target;
@@ -2906,7 +3104,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const f=e.target;
     if(f.dataset&&f.dataset.ajoinform){e.preventDefault();const fd=new FormData(f);
       const role=f.dataset.ajoinform;
-      const ok=await auCall("auction_register",{p_id:auId,p_role:role,p_uid:role==="player"?fd.get("uid"):null,p_device:role==="player"?fd.get("device"):null,p_team:role==="manager"?fd.get("team"):null,p_color:role==="manager"?fd.get("color"):null},role==="manager"?"Applied as manager. Waiting for approval.":"You joined the player pool.");
+      const ok=await auCall("auction_register",{p_id:auId,p_role:role,p_uid:fd.get("uid"),p_device:fd.get("device"),p_team:role==="manager"?fd.get("team"):null,p_color:role==="manager"?fd.get("color"):null},role==="manager"?"Applied as manager. Waiting for approval.":"You joined the player pool.");
       if(ok)auLog=null;return;}
     if(f.dataset&&f.dataset.teamform){e.preventDefault();const fd=new FormData(f);await auCall("auction_set_team",{p_member:f.dataset.teamform,p_team:fd.get("team"),p_color:fd.get("color")},"Team saved.");return;}
     if(f.id==="auInfoForm"){e.preventDefault();const fd=new FormData(f);const ok=await auCall("game_info_save",{p_uid:fd.get("uid"),p_device:fd.get("device")},"Your game info is saved.");if(ok)auLog=null;return;}
