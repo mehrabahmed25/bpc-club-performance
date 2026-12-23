@@ -2619,10 +2619,10 @@ $("playersBody").innerHTML = shown.map(p =>
     const box=$("auctionPage"),adm=state.tnAdmin;
     const r=await client.rpc("get_auction_list");const list=r.data||[];
     box.innerHTML='<div class="section-head"><h2>Bid Cup</h2><p>Member auctions: managers bid for players with a limited purse.</p></div>'+
-      (adm?'<form id="auCreate" class="panel au-create"><h3>New auction</h3><label>Name<input name="name" required maxlength="100" value="BPC Bid Cup"></label><button class="primary" type="submit">Create and open sign-ups</button></form>':'')+
-      (list.length?'<div class="au-list">'+list.map(a=>'<button type="button" class="au-card" data-auction="'+esc(a.id)+'"><b>'+esc(a.name)+'</b><span class="au-chip '+a.status+'">'+({open:a.reg_open?"Sign-ups open":"Sign-ups closed",live:"Live now",finished:"Finished",archived:"Archived"})[a.status]+'</span><small>'+a.managers+' of '+a.manager_slots+' managers · '+a.players+' players'+(a.my_role?' · You: '+a.my_role+(a.my_status==="pending"?' (waiting)':''):'')+'</small></button>').join("")+'</div>':'<div class="panel soft"><p>No auctions yet.</p></div>');
+      (adm?'<form id="auCreate" class="panel au-create"><h3>New auction</h3><label>Name<input name="name" required maxlength="100" value="BPC Bid Cup"></label><label class="au-chk"><input type="checkbox" name="test" checked> Private test: only admins can see it. You add the members and can bid for any manager.</label><button class="primary" type="submit">Create</button></form>':'')+
+      (list.length?'<div class="au-list">'+list.map(a=>'<button type="button" class="au-card" data-auction="'+esc(a.id)+'"><b>'+esc(a.name)+'</b>'+(a.is_test?'<span class="au-chip test">TEST · admins only</span>':'')+'<span class="au-chip '+a.status+'">'+({open:a.reg_open?"Sign-ups open":"Sign-ups closed",live:"Live now",finished:"Finished",archived:"Archived"})[a.status]+'</span><small>'+a.managers+' of '+a.manager_slots+' managers · '+a.players+' players'+(a.my_role?' · You: '+a.my_role+(a.my_status==="pending"?' (waiting)':''):'')+'</small></button>').join("")+'</div>':'<div class="panel soft"><p>No auctions yet.</p></div>');
     const f=$("auCreate");
-    if(f)f.addEventListener("submit",async e=>{e.preventDefault();const {data,error}=await client.rpc("auction_create",{p_name:new FormData(f).get("name")});if(error){toast(error.message);return;}auId=data;loadAuctionPage();});
+    if(f)f.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(f);const {data,error}=await client.rpc("auction_create",{p_name:fd.get("name"),p_test:fd.get("test")==="on"});if(error){toast(error.message);return;}auId=data;loadAuctionPage();});
   }
   async function auFetch(force){
     if(!auId||!client)return;
@@ -2651,7 +2651,7 @@ $("playersBody").innerHTML = shown.map(p =>
     }
     auSeq=a.last_seq;
     if(!$("auHead"))box.innerHTML='<div id="auHead"></div><div id="auStage"></div><div id="auTabs"></div><div id="auBody"></div>';
-    const hsig=JSON.stringify([a.name,a.status,a.reg_open,a.starts_at,a.purse_guard,B.info_locked,a.info_window_until,a.purse,a.bid_step,a.min_squad,a.max_squad,a.timer_secs,a.base_a,a.base_b,a.base_c,a.retentions]);
+    const hsig=JSON.stringify([a.is_test,a.name,a.status,a.reg_open,a.starts_at,a.purse_guard,B.info_locked,a.info_window_until,a.purse,a.bid_step,a.min_squad,a.max_squad,a.timer_secs,a.base_a,a.base_b,a.base_c,a.retentions]);
     if($("auHead").dataset.sig!==hsig){$("auHead").dataset.sig=hsig;$("auHead").innerHTML=auHeadHtml();}
     auPaintStage();
     const tabs=(a.status==="finished"?[["tour","Tournament"]]:[]).concat([["auction",a.status==="open"?"Sign-ups":"Squads"],["players","Players"],["info","My info"],["changes","Info changes"]]).concat(B.is_admin?[["admin","Admin"+(B.requests&&B.requests.length?" ("+B.requests.length+")":"")]]:[]);
@@ -2667,6 +2667,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const until=a.status==="open"&&a.starts_at&&new Date(a.starts_at)>new Date()?'<div class="au-count" data-au-count="'+esc(a.starts_at)+'"></div>':'';
     const lock=B.info_locked?'<span class="au-lock on">🔒 Player info locked</span>':a.info_window_until&&new Date(a.info_window_until)>new Date()?'<span class="au-lock open">✏️ Info edit window open until '+esc(new Date(a.info_window_until).toLocaleString([], {day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}))+'</span>':'';
     return '<button type="button" class="ghost au-back" data-auction-list="1">All auctions</button>'
+      +(a.is_test?'<div class="au-testbar"><b>Private test.</b> Only admins can see this auction and its tournament. Nothing here changes real players’ game info.<span><button type="button" class="secondary" data-atest="public">Make it public</button><button type="button" class="ghost" data-atest="delete">Delete test</button></span></div>':'')
       +'<header class="au-hero"><div class="au-hero-txt"><span class="au-chip '+a.status+'">'+chip+'</span><h2>'+esc(a.name)+'</h2>'
       +(a.starts_at?'<p class="au-when">Auction day: '+esc(new Date(a.starts_at).toLocaleString([], {weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}))+'</p>':'')+lock+'</div>'+until+'</header>'+auRules(a);
   }
@@ -2731,6 +2732,15 @@ $("playersBody").innerHTML = shown.map(p =>
       +'<label>Team colour<input name="color" type="color" value="#1d4ed8"></label>'
       +'<button class="primary" type="submit">Apply as manager</button></form></div>'+auDeviceList();
   }
+  let auAllPlayers=null;
+  function auTestAddHtml(){
+    if(!auAllPlayers){client.from("players").select("id,display_name,user_id").eq("active",true).not("user_id","is",null).order("display_name").then(r=>{auAllPlayers=r.data||[];auPaint(true);});return '<div class="panel soft"><p>Loading players…</p></div>';}
+    const inA=new Set(auB.members.map(m=>m.player_id)),free=auAllPlayers.filter(p=>!inA.has(p.id));
+    return '<form class="panel au-testadd" id="auTestAdd"><h3>Add test members</h3><p class="small">These players won’t see anything. Managers are approved straight away.</p>'
+      +'<div class="au-grid"><label>Player<select name="pl" required><option value="">Choose</option>'+free.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.display_name)+'</option>').join("")+'</select></label>'
+      +'<label>Role<select name="role"><option value="player">Player</option><option value="manager">Manager</option></select></label><label>Team name (managers)<input name="team" maxlength="30" placeholder="e.g. Test Tigers"></label><label>Colour<input type="color" name="color" value="#d92d20"></label></div>'
+      +'<div class="au-act"><button class="primary" type="submit">Add</button><button type="button" class="secondary" data-atest="fill">Quick fill: 4 managers + 12 players</button></div></form>';
+  }
   function auMyInfoHtml(){
     const B=auB,mi=B.my_info;
     if(!state.session)return '<div class="panel soft"><p>Sign in to add your game UID and device.</p></div>';
@@ -2781,6 +2791,7 @@ $("playersBody").innerHTML = shown.map(p =>
     if(auTab==="changes")return auChangesHtml();
     if(auTab==="admin"&&adm)return auAdminHtml();
     let h='';
+    if(open&&adm&&a.is_test)h+=auTestAddHtml();
     if(open){
       h+=auJoinHtml();
       const mg=B.members.filter(m=>m.role==="manager");
@@ -2819,7 +2830,8 @@ $("playersBody").innerHTML = shown.map(p =>
         '<div class="au-bidrow"><div><small>Current bid</small><div class="au-amt" id="auAmt">'+a.cur_bid+'</div><div class="au-leader">'+(lead?(me&&lead.id===me.member_id?'You lead':auCrest(lead,22)+' '+esc(auTeam(lead))+' leads'):'No bids yet. Opening at '+a.cur_bid+'.')+'</div></div><div class="au-ring" id="auRing"><svg viewBox="0 0 78 78" aria-hidden="true"><circle class="bg" cx="39" cy="39" r="33"/><circle class="fg" id="auFg" cx="39" cy="39" r="33" stroke-dasharray="207" stroke-dashoffset="0"/></svg><b id="auTm">0</b></div></div>';
       if(isMgr)h+='<button type="button" class="au-bidbtn" id="auBid"'+(why?' disabled':'')+'>Bid '+next+'</button><p class="au-why">'+esc(why)+'</p>'+
         '<div class="au-me"><span>Your purse <b>'+(auMem(me.member_id)||{}).purse+'</b></span><span>Spots left <b>'+Math.max(0,a.max_squad-auSquad(me.member_id).length)+'</b></span><span>Your max bid <b>'+me.max_bid+'</b></span></div>';
-      else h+='<p class="au-why">'+(state.session?'You are watching. Only approved managers can bid.':'Sign in to take part. You can watch live.')+'</p>';
+      else if(!(adm&&a.is_test))h+='<p class="au-why">'+(state.session?'You are watching. Only approved managers can bid.':'Sign in to take part. You can watch live.')+'</p>';
+      if(adm&&a.is_test&&a.lot_status==="open")h+='<div class="au-bidas"><small>Test: bid '+next+' as</small><div>'+B.members.filter(m=>m.role==="manager"&&m.status==="approved").map(m=>'<button type="button" class="au-bidas-b" style="--tc:'+esc(m.team_color||"#1d4ed8")+'" data-bidas="'+esc(m.id)+'"'+(a.cur_leader===m.id?' disabled':'')+'>'+auCrest(m,20)+esc(auTeam(m))+'</button>').join("")+'</div></div>';
       if(adm)h+='<div class="au-admin"><button type="button" class="secondary" data-aadm="'+(a.lot_status==="paused"?"resume":"pause")+'">'+(a.lot_status==="paused"?"Resume":"Pause")+'</button><button type="button" class="secondary" data-aadm="close">Close this player now</button></div>';
       h+='<div class="au-ticker">'+(B.bids.length?B.bids.map(b=>{const m=auMem(b.manager_id);return '<div>'+(m?auCrest(m,18):'')+'<b>'+esc(auTeam(m))+'</b> bid '+b.amount+'</div>';}).join(""):'<div>Waiting for the first bid.</div>')+'</div>';
     }else if(a.status==="live"){
@@ -3227,6 +3239,16 @@ $("playersBody").innerHTML = shown.map(p =>
       if(ok&&navigator.vibrate)try{navigator.vibrate(30);}catch(e){}
       return;
     }
+    const ba=t.closest("[data-bidas]");if(ba){const a=auB.auction,next=a.cur_leader?a.cur_bid+a.bid_step:a.cur_bid;await auCall("auction_test_bid",{p_id:auId,p_member:ba.dataset.bidas,p_amount:next});return;}
+    const ts=t.closest("[data-atest]");if(ts){const k=ts.dataset.atest;
+      if(k==="delete"){if(!confirm("Delete this test auction and its tournament for good?"))return;const {error}=await client.rpc("auction_test_delete",{p_id:auId});if(error){toast(error.message);return;}toast("Test auction deleted.");auId=null;loadAuctionPage();return;}
+      if(k==="public"){if(!confirm("Make this auction visible to everyone? Do this only for a real auction."))return;await auCall("auction_set_test",{p_id:auId,p_test:false},"The auction is now public.");return;}
+      if(k==="fill"){const inA=new Set(auB.members.map(m=>m.player_id)),pool=(auAllPlayers||[]).filter(p=>!inA.has(p.id)).sort(()=>Math.random()-.5);
+        const cols=["#d92d20","#1d4ed8","#0f766e","#7c3aed"],names=["Test Tigers","Test Sharks","Test Ghosts","Test Kings"];
+        ts.disabled=true;let n=0;
+        for(let i=0;i<16&&i<pool.length;i++){const mgr=i<4;const {error}=await client.rpc("auction_test_add",{p_id:auId,p_player:pool[i].id,p_role:mgr?"manager":"player",p_team:mgr?names[i]:null,p_color:mgr?cols[i]:null});if(!error)n++;}
+        toast(n+" test members added.");await auFetch(true);return;}
+      return;}
     const tb2=t.closest("[data-autab]");if(tb2){auTab=tb2.dataset.autab;if(auTab==="changes")auLog=null;auPaint(true);return;}
     const cp=t.closest("[data-copy]");if(cp){try{await navigator.clipboard.writeText(cp.dataset.copy);toast("UID copied.");}catch(err){toast(cp.dataset.copy);}return;}
     if(t.closest("[data-aulog]")){auLog=null;auPaint(true);return;}
@@ -3271,6 +3293,7 @@ $("playersBody").innerHTML = shown.map(p =>
       const ok=await auCall("auction_register",{p_id:auId,p_role:role,p_uid:fd.get("uid"),p_device:fd.get("device"),p_team:role==="manager"?fd.get("team"):null,p_color:role==="manager"?fd.get("color"):null},role==="manager"?"Applied as manager. Waiting for approval.":"You joined the player pool.");
       if(ok)auLog=null;return;}
     if(f.dataset&&f.dataset.teamform){e.preventDefault();const fd=new FormData(f);await auCall("auction_set_team",{p_member:f.dataset.teamform,p_team:fd.get("team"),p_color:fd.get("color")},"Team saved.");return;}
+    if(f.id==="auTestAdd"){e.preventDefault();const fd=new FormData(f);if(!fd.get("pl")){toast("Choose a player.");return;}await auCall("auction_test_add",{p_id:auId,p_player:fd.get("pl"),p_role:fd.get("role"),p_team:fd.get("team")||null,p_color:fd.get("color")},"Added.");return;}
     if(f.id==="auInfoForm"){e.preventDefault();const fd=new FormData(f);const ok=await auCall("game_info_save",{p_uid:fd.get("uid"),p_device:fd.get("device")},"Your game info is saved.");if(ok)auLog=null;return;}
     if(f.id==="auReqForm"){e.preventDefault();const fd=new FormData(f);if(!fd.get("uid")&&!fd.get("device")){toast("Enter a new UID or device.");return;}await auCall("game_info_request",{p_auction:auId,p_uid:fd.get("uid")||null,p_device:fd.get("device")||null,p_reason:fd.get("reason")},"Request sent to the admins.");return;}
     if(f.id==="auDates"){e.preventDefault();const fd=new FormData(f),iso=v=>v?new Date(v).toISOString():"";await auCall("auction_set",{p_id:auId,p_patch:{starts_at:iso(fd.get("starts_at")),info_lock_at:iso(fd.get("info_lock_at"))}},"Dates saved.");return;}
@@ -3292,7 +3315,7 @@ $("playersBody").innerHTML = shown.map(p =>
     let list=[];try{const r=await client.rpc("get_auction_list");list=(r.data||[]).filter(a=>a.status==="open"||a.status==="live");}catch(e){return;}
     if(!list.length){box.classList.add("hidden");return;}
     const a=list[0];
-    box.innerHTML='<button type="button" class="au-banner" data-auction="'+esc(a.id)+'"><span class="au-bn-tag'+(a.status==="live"?' live':'')+'">'+(a.status==="live"?'LIVE NOW':a.reg_open?'SIGN-UPS OPEN':'COMING UP')+'</span><b>'+esc(a.name)+'</b><small>'+a.managers+' of '+a.manager_slots+' managers · '+a.players+' players'+(a.status==="live"?' · Join the bidding':a.reg_open?' · Join as manager or player':'')+'</small></button>';
+    box.innerHTML='<button type="button" class="au-banner" data-auction="'+esc(a.id)+'"><span class="au-bn-tag'+(a.status==="live"?' live':'')+'">'+(a.is_test?'TEST · ':'')+(a.status==="live"?'LIVE NOW':a.reg_open?'SIGN-UPS OPEN':'COMING UP')+'</span><b>'+esc(a.name)+'</b><small>'+a.managers+' of '+a.manager_slots+' managers · '+a.players+' players'+(a.status==="live"?' · Join the bidding':a.reg_open?' · Join as manager or player':'')+'</small></button>';
     box.classList.remove("hidden");
   }
 

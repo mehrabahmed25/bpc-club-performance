@@ -3728,3 +3728,15 @@ html:not(.th-on) .sky-day #stGrass stop:first-child{stop-color:#169a5e}html:not(
 .bid-motm-form{display:flex;flex-wrap:wrap;gap:8px;align-items:end}.bid-motm-form label{display:grid;gap:4px;font-weight:700;font-size:13px}
 .bid-motm-form select{min-width:240px;padding:7px;border-radius:9px}
 .bid-star{color:#a15c00;font-weight:800}
+.au-chip.test{background:#fff1d6;color:#8a5300;margin-right:6px}
+.au-testbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border-radius:14px;background:#fff7e6;border:1px dashed #e0a030;margin:6px 0;font-size:14px}
+.au-testbar span{display:flex;gap:8px;margin-left:auto}
+.au-chk{display:flex!important;gap:8px;align-items:flex-start;font-weight:600}
+.au-chk input{width:auto;margin-top:3px}
+.au-testadd{border-top:5px solid #e0a030;margin-bottom:14px}
+.au-bidas{margin-top:10px;display:grid;gap:6px}.au-bidas small{color:#c9d6f2}
+.au-bidas>div{display:flex;flex-wrap:wrap;gap:8px}
+.au-bidas-b{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:10px;padding:8px 12px;font-weight:800;color:#fff;background:var(--tc);cursor:pointer}
+.au-bidas-b:disabled{opacity:.4;cursor:default}
+.au-testbar .ghost{color:#a11d2b!important;border:1px solid #e3a5ad!important;background:#fff!important}
+.au-testadd input[type=color]{width:64px;height:42px;padding:2px}
