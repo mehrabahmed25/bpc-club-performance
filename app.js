@@ -160,6 +160,8 @@
   function isAuthHash(){return /access_token=|type=recovery|error_description=/.test(location.hash);}
   function routeFromHash(){
     if(isAuthHash())return false;
+    const bm=location.hash.match(/^#\/bid\/([0-9a-f-]{36})\/([0-9a-f-]{36})/);
+    if(bm){auId=bm[1];window.__bidMatchWant=bm[2];showView("auction",{fromRoute:true});return true;}
     const m=location.hash.match(/^#\/([a-z0-9-]+)(?:\/([A-Za-z0-9-]+))?/);
     if(!m){if(!location.hash||location.hash==="#/"){showView("home",{fromRoute:true});return true;}return false;}
     const [,page,arg]=m;
@@ -2611,7 +2613,7 @@ $("playersBody").innerHTML = shown.map(p =>
     if(!client)return;
     if(!auId){await renderAuctionIndex();return;}
     $("auctionPage").innerHTML=skel("cards");
-    auB=null;auSeq=null;auOv=null;auBodySig="";auStageSig="";auTab="auction";auTabPicked=false;bidC=null;bidOpen=null;auLog=null;
+    auB=null;auSeq=null;auOv=null;auBodySig="";auStageSig="";auTab="auction";auTabPicked=false;bidC=null;bidOpen=null;bidMatch=window.__bidMatchWant||null;window.__bidMatchWant=null;auLog=null;
     await ensureAvatars();
     await auFetch(true);
     auTickT=setInterval(auTick,250);
@@ -2659,7 +2661,7 @@ $("playersBody").innerHTML = shown.map(p =>
     if(a.status==="finished"&&!auTabPicked){auTab="tour";auTabPicked=true;}
     const tsig=auTab+JSON.stringify(tabs);
     if($("auTabs").dataset.sig!==tsig){$("auTabs").dataset.sig=tsig;$("auTabs").innerHTML='<div class="au-tabs" role="tablist">'+tabs.map(t=>'<button type="button" role="tab" class="'+(t[0]===auTab?'on':'')+'" data-autab="'+t[0]+'">'+esc(t[1])+'</button>').join("")+'</div>';}
-    const sig=JSON.stringify([auTab,a,B.members,B.picks,B.me,B.is_admin,B.my_info,B.requests,B.info_locked,auLog&&auLog.length,bidV,bidView,bidOpen]);
+    const sig=JSON.stringify([auTab,a,B.members,B.picks,B.me,B.is_admin,B.my_info,B.requests,B.info_locked,auLog&&auLog.length,bidV,bidView,bidOpen,bidMatch,bidMatchTab]);
     const body=$("auBody");
     if((sig!==auBodySig||force)&&!(body.contains(document.activeElement)&&/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)&&!force)){auBodySig=sig;body.innerHTML=auBodyHtml();}
   }
@@ -3184,6 +3186,7 @@ $("playersBody").innerHTML = shown.map(p =>
   }
   function bidHtml(){
     if(!bidC){bidLoad();return '<div class="panel soft"><p>Loading the tournament…</p></div>';}
+    if(bidMatch&&!bidC.none)return bidMatchHtml();
     const B=auB,adm=B.is_admin;
     if(bidC.none)return adm?'<div class="panel bid-create"><h3>Turn this auction into a tournament</h3><p>Each approved manager becomes a team. The manager plays too, with the players they bought as the squad.</p><button type="button" class="primary" data-bid="create">Create tournament</button></div>':'<div class="panel soft"><p>The tournament hasn’t been set up yet.</p></div>';
     const c=bidC.comp;
@@ -3214,7 +3217,7 @@ $("playersBody").innerHTML = shown.map(p =>
     return '<div class="bid-card'+(mine?' mine':'')+(open?' open':'')+'"><button type="button" class="bid-row" data-bidfx="'+esc(f.id)+'" aria-expanded="'+open+'">'
       +'<span class="bid-t">'+bidCrest(H,30)+'<b>'+esc(H?H.name:"")+'</b></span>'+score+'<span class="bid-t r"><b>'+esc(A?A.name:"")+'</b>'+bidCrest(A,30)+'</span></button>'
       +'<div class="bid-meta">'+(f.group?'<span>Group '+esc(f.group)+'</span>':'')+badge+(f.status!=="done"?'<span>'+esc(bidWhen(f.deadline))+'</span>':'')+(lv.d&&f.status!=="lineups"?'<span>'+(f.status==="done"?f.dr:lv.d)+' drawn</span>':'')+(f.motm?'<span class="bid-star">★ '+esc((bidPl(f.motm)||{}).name||"")+'</span>':'')+'</div>'
-      +(open?bidDetailHtml(f):'')+'</div>';
+      +'</div>';
   }
   function bidLineupForm(f,team){
     const n=bidC.comp.matches_per_fixture,sq=team.players||[],cur=(f.lineups||[]).filter(l=>l.team===team.id).sort((x,y)=>x.slot-y.slot).map(l=>l.player);
@@ -3252,7 +3255,7 @@ $("playersBody").innerHTML = shown.map(p =>
       const games=f.games||[],ids=[];games.forEach(g=>{if(!win||win.id===f.home)ids.push(g.hp);if(!win||win.id===f.away)ids.push(g.ap);});
       h+='<form class="bid-motm-form" data-bidmotm="'+esc(f.id)+'"><label>'+(f.motm?'Change the Man of the Match':(win?esc(win.name)+' won. Pick your Man of the Match':'It finished level. Either manager can pick from both teams'))+'<select name="p" required><option value="">Choose player</option>'+ids.map(id=>{const p=bidPl(id);return '<option value="'+esc(id)+'"'+(f.motm===id?' selected':'')+'>'+esc(p?p.name+" ("+p.team.name+")":"")+'</option>';}).join("")+'</select></label><button class="primary" type="submit">Save</button></form>';
     }else if(!f.motm)h+='<p class="small">'+(win?esc(win.name)+'’s manager picks the Man of the Match.':'Either manager can pick the Man of the Match.')+'</p>';
-    h+='<div class="au-act"><button type="button" class="primary" data-bidcard="result" data-f="'+esc(f.id)+'">Result card</button>'+(f.motm?'<button type="button" class="secondary" data-bidcard="motm" data-f="'+esc(f.id)+'">Man of the Match card</button>':'')+'</div></section>';
+    h+='<div class="au-act"><button type="button" class="primary" data-bidcard="result" data-f="'+esc(f.id)+'">Scorecard</button>'+(f.motm?'<button type="button" class="secondary" data-bidcard="motm" data-f="'+esc(f.id)+'">Man of the Match card</button>':'')+'</div></section>';
     return h;
   }
   function bidTablesHtml(){
@@ -3447,15 +3450,159 @@ $("playersBody").innerHTML = shown.map(p =>
       try{if(document.fonts&&document.fonts.load){await document.fonts.load("800 40px 'Bricolage Grotesque'");await document.fonts.load("600 20px Inter");await document.fonts.load("500 20px Inter");}}catch(e){}
       if(!bcCrestImg)bcCrestImg=await loadImg("icons/icon-192.png");
       const H=bidTeam(f.home),A=bidTeam(f.away),slug=s=>String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-      if(kind==="result"){await presentCard(drawBidResult(f,bcCrestImg),"bid-"+slug(H.name)+"-v-"+slug(A.name)+"-result.png","Result card: "+H.name+" v "+A.name);}
+      if(kind==="result"){const ids=[];(f.games||[]).forEach(g=>{ids.push(g.hp,g.ap);});const av=await bidAvatars(ids);
+        await presentCard(drawBidScorecard(f,bcCrestImg,av),"bid-"+slug(H.name)+"-v-"+slug(A.name)+"-scorecard.png","Scorecard: "+H.name+" v "+A.name,()=>drawBidScorecard(f,bcCrestImg,{}));}
       else{
         if(!f.motm)return;const p=bidPl(f.motm);
         await ensureAvatars();
         const u=avUrl({id:f.motm,name:p?p.name:""});
         const img=u?await loadImg(u+(u.includes("?")?"&":"?")+"cors=1"):null;
-        await presentCard(drawBidMotm(f,bcCrestImg,img),"bid-motm-"+slug(p?p.name:"player")+".png","Man of the Match card: "+(p?p.name:""),img?()=>drawBidMotm(f,bcCrestImg,null):null);
+        await presentCard(drawBidMotmPhoto(f,bcCrestImg,img),"bid-motm-"+slug(p?p.name:"player")+".png","Man of the Match card: "+(p?p.name:""),img?()=>drawBidMotmPhoto(f,bcCrestImg,null):null,ph=>drawBidMotmPhoto(f,bcCrestImg,ph));
       }
     }finally{if(btn)btn.disabled=false;}
+  }
+  // ---- Bid Cup: one page per fixture (header, i-cards, matchday group, standings, H2H, momentum) ----
+  let bidMatch=null,bidMatchTab="details";
+  function bidMatchLink(fid){return location.origin+location.pathname+"#/bid/"+auId+"/"+fid;}
+  function bidOpenMatch(fid){bidMatch=fid;bidMatchTab="details";try{history.pushState(null,"","#/bid/"+auId+"/"+fid);}catch(e){}auPaint(true);window.scrollTo({top:0,behavior:"smooth"});}
+  function bidCloseMatch(){bidMatch=null;try{history.pushState(null,"","#/auction");}catch(e){}auPaint(true);}
+  function bidMomentumSvg(f){
+    const g=(f.games||[]).filter(x=>x.status==="approved").sort((a,b)=>a.slot-b.slot);if(!g.length)return "";
+    const H=bidTeam(f.home),A=bidTeam(f.away),W=640,Hh=150,mid=75,step=W/g.length;
+    let up="",dn="";
+    g.forEach((x,i)=>{const d=x.hs-x.as,amp=Math.min(60,18+Math.abs(d)*12),x0=i*step,xm=x0+step/2,x1=x0+step;
+      if(d>0)up+='<path d="M'+x0+' '+mid+' Q'+xm+' '+(mid-amp*2)+' '+x1+' '+mid+' Z"/>';
+      else if(d<0)dn+='<path d="M'+x0+' '+mid+' Q'+xm+' '+(mid+amp*2)+' '+x1+' '+mid+' Z"/>';
+      else up+='<path d="M'+x0+' '+mid+' Q'+xm+' '+(mid-14)+' '+x1+' '+mid+' Z" opacity=".35"/>';});
+    return '<section class="bm-sec"><div class="bm-sec-h"><h4>Match momentum</h4><span class="bm-leg"><i style="background:'+esc(H.color)+'"></i>'+esc(H.name)+'<i style="background:'+esc(A.color)+'"></i>'+esc(A.name)+'</span></div>'
+      +'<svg viewBox="0 0 '+W+' '+Hh+'" class="bm-mom" preserveAspectRatio="none" role="img" aria-label="Who won each game, in order"><line x1="0" y1="'+mid+'" x2="'+W+'" y2="'+mid+'" stroke="#d6dcea"/><g fill="'+esc(H.color)+'" fill-opacity=".85">'+up+'</g><g fill="'+esc(A.color)+'" fill-opacity=".85">'+dn+'</g></svg>'
+      +'<div class="bm-mom-x">'+g.map(x=>'<span>'+x.slot+'</span>').join("")+'</div></section>';
+  }
+  function bidIcardHtml(f){
+    const H=bidTeam(f.home),A=bidTeam(f.away);
+    const order=t=>{const lu=(f.lineups||[]).filter(l=>l.team===t.id).sort((x,y)=>x.slot-y.slot).map(l=>l.player),ps=t.players||[];return lu.length?lu.map(id=>ps.find(p=>p.id===id)).filter(Boolean):ps;};
+    const col=(t,list)=>'<div class="bm-ic-col" style="--tc:'+esc(t.color)+'"><div class="bm-ic-h">'+bidCrest(t,28)+'<b>'+esc(t.name)+'</b></div>'+list.map((p,i)=>'<div class="bm-ic-p">'+avBig(p.name,p.id,"au-av sm")+'<div><b>'+esc(p.name)+(p.is_manager?' <em class="bid-mgr">M</em>':'')+'</b>'+auInfoBits(p)+'</div></div>').join("")+'</div>';
+    return '<section class="bm-sec"><div class="bm-sec-h"><h4>i-cards</h4><button type="button" class="secondary" data-bidicard="'+esc(f.id)+'">Download i-card</button></div><div class="bm-ic">'+col(H,order(H))+col(A,order(A))+'</div></section>';
+  }
+  function bidMatchHtml(){
+    const f=bidC.fixtures.find(x=>x.id===bidMatch);if(!f){bidMatch=null;return bidHtml();}
+    const H=bidTeam(f.home),A=bidTeam(f.away),adm=bidC.is_admin,lv=bidLive(f),done=f.status==="done";
+    const when=done&&f.done_at?new Date(f.done_at):f.deadline?new Date(f.deadline):null;
+    const centre=done?'<div class="bm-score">'+f.hw+'<i>–</i>'+f.aw+'</div><small>FULL TIME</small>'
+      :f.status==="playing"?'<div class="bm-score">'+lv.h+'<i>–</i>'+lv.a+'</div><small>LIVE · '+lv.n+'/'+(f.games||[]).length+' IN</small>'
+      :'<div class="bm-count" data-bm-count="'+esc(f.deadline||"")+'">'+esc(bidWhen(f.deadline))+'</div><small>'+(f.deadline?esc(new Date(f.deadline).toLocaleString([], {day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})).toUpperCase():"")+'</small>';
+    let h='<button type="button" class="ghost au-back" data-bidback>All fixtures</button>'
+      +'<header class="bm-head" style="--ha:'+esc(H.color)+';--hb:'+esc(A.color)+'"><div class="bm-top"><span>'+(when?esc(when.toLocaleDateString([], {weekday:"short",day:"numeric",month:"short",year:"numeric"})):"")+'</span><button type="button" class="bm-share" data-bidshare="'+esc(f.id)+'" aria-label="Copy match link">Share</button></div>'
+      +'<div class="bm-teams"><div class="bm-t">'+bidCrest(H,72)+'<b>'+esc(H.name)+'</b></div><div class="bm-mid">'+centre+'</div><div class="bm-t">'+bidCrest(A,72)+'<b>'+esc(A.name)+'</b></div></div>'
+      +'<div class="bm-sub"><span>'+esc(bidC.comp.name)+'</span><span>'+esc((f.group?"Group "+f.group+" · ":"")+bidRoundName(f))+'</span></div>'
+      +'<div class="bm-tabs">'+[["details","Details"],["standings","Standings"],["h2h","H2H"]].map(t=>'<button type="button" class="'+(bidMatchTab===t[0]?'on':'')+'" data-bmtab="'+t[0]+'">'+t[1]+'</button>').join("")+'</div></header>';
+    if(bidMatchTab==="standings"){
+      if(f.stage==="group"){const q=bidC.comp.qualify_per_group,S=bidC.standings.filter(r=>r.group_label===f.group);
+        h+='<div class="table-wrap"><table class="bid-tbl"><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>Matches</th><th>Pts</th></tr></thead><tbody>'+S.map(r=>{const t=bidTeam(r.team_id);return '<tr class="'+(r.pos<=q?'bid-q':'')+([f.home,f.away].includes(r.team_id)?' bm-hl':'')+'"><td>'+r.pos+'</td><td class="bid-tn">'+bidCrest(t,22)+esc(r.team_name)+'</td><td>'+r.played+'</td><td>'+r.won+'</td><td>'+r.drawn+'</td><td>'+r.lost+'</td><td>'+r.mw+'–'+r.ml+'</td><td><b>'+r.pts+'</b></td></tr>';}).join("")+'</tbody></table></div>';}
+      else{const t=bidC.ties.find(x=>x.id===f.tie_id);h+=t?'<div class="bid-bracket"><div class="bid-col"><h4>'+esc(t.label)+'</h4>'+bidTieHtml(t)+'</div></div>':'';}
+      return h;
+    }
+    if(bidMatchTab==="h2h"){
+      const prev=bidC.fixtures.filter(x=>x.id!==f.id&&x.status==="done"&&((x.home===f.home&&x.away===f.away)||(x.home===f.away&&x.away===f.home)));
+      let wH=0,wA=0,d=0;prev.forEach(x=>{const hw=x.home===f.home?x.hw:x.aw,aw=x.home===f.home?x.aw:x.hw;if(hw>aw)wH++;else if(aw>hw)wA++;else d++;});
+      h+='<div class="bm-h2h"><div>'+bidCrest(H,36)+'<b>'+wH+'</b><small>'+esc(H.name)+' wins</small></div><div><b>'+d+'</b><small>Draws</small></div><div>'+bidCrest(A,36)+'<b>'+wA+'</b><small>'+esc(A.name)+' wins</small></div></div>';
+      h+=prev.length?'<div class="bid-fx">'+prev.map(x=>bidFixtureCard(x,[])).join("")+'</div>':'<div class="panel soft"><p>First meeting between these teams in this Bid Cup.</p></div>';
+      return h;
+    }
+    // details
+    const mgr=H.is_mine||A.is_mine;
+    if(f.group_link&&(mgr||adm))h+='<a class="bm-join" href="'+esc(f.group_link)+'" target="_blank" rel="noopener"><span>💬</span><span><b>Join matchday group</b><small>Messenger group for this fixture · only the two managers see this</small></span><span class="bm-join-go">Join</span></a>';
+    else if(mgr&&!f.group_link)h+='<p class="small bm-nogroup">The matchday group link isn’t up yet. An admin will add it here.</p>';
+    if(adm)h+='<form class="bm-linkform" data-bidlink="'+esc(f.id)+'"><label>Matchday group link (Messenger invite)<input name="link" type="url" placeholder="https://m.me/j/…" value="'+esc(f.group_link||"")+'"></label><label class="au-chk"><input type="checkbox" name="round"> Use for every fixture in this round</label><button class="secondary" type="submit">Save link</button></form>';
+    h+=bidDetailHtml(f).replace('<button type="button" class="secondary" data-bidicard="'+esc(f.id)+'">i-card</button>','');
+    h+=bidIcardHtml(f);
+    if(done||f.status==="playing")h+=bidMomentumSvg(f);
+    return h;
+  }
+  // ---- COBEG-style Bid Cup cards: scorecard + photo MOTM ----
+  async function bidAvatars(ids){
+    try{await ensureAvatars();}catch(e){}
+    const out={};await Promise.all(ids.map(async id=>{const p=bidPl(id),u=avUrl({id,name:p?p.name:""});if(u){const im=await loadImg(u+(u.includes("?")?"&":"?")+"cors=1");if(im)out[id]=im;}}));return out;
+  }
+  function bcAvatar(c,x,y,r,img,name,col){
+    c.save();c.beginPath();c.arc(x,y,r,0,7);c.clip();
+    if(img){const s=Math.max(2*r/img.width,2*r/img.height);c.drawImage(img,x-img.width*s/2,y-img.height*s/2,img.width*s,img.height*s);}
+    else{c.fillStyle=bcShade(col||"#334155",.9);c.fillRect(x-r,y-r,2*r,2*r);c.fillStyle="#fff";c.font="800 "+Math.round(r*.8)+"px "+BC_D;c.textAlign="center";c.textBaseline="middle";c.fillText(initials(name),x,y+2);c.textBaseline="alphabetic";}
+    c.restore();c.lineWidth=3;c.strokeStyle="rgba(255,255,255,.18)";c.beginPath();c.arc(x,y,r,0,7);c.stroke();
+  }
+  function drawBidScorecard(f,crest,av){
+    const D=bidCardData(f),games=(f.games||[]).slice().sort((a,b)=>a.slot-b.slot),n=games.length,W=1080,rowH=88,gap=12,top=300,H=top+n*(rowH+gap)+150;
+    const cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");
+    c.fillStyle="#0a0e1c";c.fillRect(0,0,W,H);
+    let g=c.createRadialGradient(0,0,10,0,0,620);g.addColorStop(0,bcAlpha(D.H.color,.35));g.addColorStop(1,bcAlpha(D.H.color,0));c.fillStyle=g;c.fillRect(0,0,W,H);
+    g=c.createRadialGradient(W,0,10,W,0,620);g.addColorStop(0,bcAlpha(D.A.color,.35));g.addColorStop(1,bcAlpha(D.A.color,0));c.fillStyle=g;c.fillRect(0,0,W,H);
+    // top line
+    c.textAlign="center";bcSpace(c,4);c.fillStyle="#f6b73c";c.font="800 22px "+BC_D;c.fillText((D.round+"  ·  "+D.label).toUpperCase(),W/2,62);bcSpace(c,0);
+    c.fillStyle="#8a9bc0";c.font="500 20px "+BC_B;c.fillText(D.when||"",W/2,94);
+    // header: name crest [score][score] crest name
+    const hw=f.hw,aw=f.aw,box=(x,v,colr)=>{c.fillStyle=colr;rrect(c,x,140,104,104,18);c.fill();c.fillStyle="#fff";c.font="800 64px "+BC_D;c.textAlign="center";c.textBaseline="middle";c.fillText(String(v),x+52,194);c.textBaseline="alphabetic";};
+    const cw=hw>aw?"#16a34a":hw<aw?"#dc2626":"#64748b",ca=aw>hw?"#16a34a":aw<hw?"#dc2626":"#64748b";
+    box(430,hw,cw);box(546,aw,ca);
+    bcShield(c,360,192,92,D.H.color,D.H.name);bcShield(c,720,192,92,D.A.color,D.A.name);
+    c.fillStyle="#fff";c.textAlign="right";bcFit(c,D.H.name,250,34,"800");c.fillText(D.H.name,300,204);
+    c.textAlign="left";bcFit(c,D.A.name,250,34,"800");c.fillText(D.A.name,780,204);
+    // rows
+    games.forEach((x,i)=>{
+      const y=top+i*(rowH+gap),cy=y+rowH/2,hp=bidPl(x.hp),ap=bidPl(x.ap),hW=x.hs>x.as,aW=x.as>x.hs,dr=x.hs===x.as;
+      const mh=f.motm&&f.motm===x.hp,ma=f.motm&&f.motm===x.ap;
+      c.fillStyle=mh?"#f5c518":"#161c33";rrect(c,48,y,412,rowH,16);c.fill();
+      c.fillStyle=ma?"#f5c518":"#161c33";rrect(c,620,y,412,rowH,16);c.fill();
+      bcAvatar(c,94,cy,30,av[x.hp],hp?hp.name:"",D.H.color);bcAvatar(c,986,cy,30,av[x.ap],ap?ap.name:"",D.A.color);
+      c.textAlign="left";c.fillStyle=mh?"#1a1200":"#fff";bcFit(c,hp?hp.name:"",320,28,"700");c.textBaseline="middle";c.fillText(hp?hp.name:"",138,cy+1);
+      c.textAlign="right";c.fillStyle=ma?"#1a1200":"#fff";bcFit(c,ap?ap.name:"",320,28,"700");c.fillText(ap?ap.name:"",942,cy+1);
+      const sb=(bx,v,colr)=>{c.fillStyle=colr;rrect(c,bx,cy-30,60,60,12);c.fill();c.fillStyle="#fff";c.font="800 32px "+BC_D;c.textAlign="center";c.fillText(v==null?"–":String(v),bx+30,cy+2);};
+      sb(474,x.hs,dr?"#64748b":hW?"#16a34a":"#dc2626");sb(546,x.as,dr?"#64748b":aW?"#16a34a":"#dc2626");
+      c.textBaseline="alphabetic";
+    });
+    // footer
+    const fy=H-70;
+    if(crest){c.save();c.beginPath();c.arc(82,fy,26,0,7);c.clip();c.drawImage(crest,56,fy-26,52,52);c.restore();}
+    c.textAlign="left";bcSpace(c,3);c.fillStyle="#f6b73c";c.font="800 20px "+BC_D;c.fillText("BRAHMANBARIA PES CLUB",122,fy+7);bcSpace(c,0);
+    c.textAlign="right";c.fillStyle="#8a9bc0";c.font="500 19px "+BC_B;c.fillText((f.motm?"★ Man of the Match: "+((bidPl(f.motm)||{}).name||"")+"  ·  ":"")+location.host,W-56,fy+7);
+    return cv;
+  }
+  function drawBidMotmPhoto(f,crest,img){
+    const D=bidCardData(f),p=bidPl(f.motm),team=p?p.team:D.H,W=1080,H=1350;
+    const g0=(f.games||[]).find(x=>x.hp===f.motm||x.ap===f.motm),mine=g0?(g0.hp===f.motm?g0.hs:g0.as):null,theirs=g0?(g0.hp===f.motm?g0.as:g0.hs):null,vs=g0?bidPl(g0.hp===f.motm?g0.ap:g0.hp):null;
+    const cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");
+    if(img){const s=Math.max(W/img.width,H/img.height),iw=img.width*s,ih=img.height*s;c.drawImage(img,(W-iw)/2,Math.max(H-ih,Math.min(0,H*.42-ih/2)),iw,ih);}
+    else{let g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,bcShade(team.color,1.1));g.addColorStop(1,"#070b18");c.fillStyle=g;c.fillRect(0,0,W,H);
+      c.fillStyle="rgba(255,255,255,.10)";c.font="800 520px "+BC_D;c.textAlign="center";c.fillText(initials(p?p.name:"?"),W/2,700);}
+    // darkening for text
+    let g=c.createLinearGradient(0,H*.42,0,H);g.addColorStop(0,"rgba(5,8,20,0)");g.addColorStop(.45,"rgba(5,8,20,.82)");g.addColorStop(1,"rgba(5,8,20,.98)");c.fillStyle=g;c.fillRect(0,H*.42,W,H*.58);
+    g=c.createLinearGradient(0,0,0,220);g.addColorStop(0,"rgba(5,8,20,.65)");g.addColorStop(1,"rgba(5,8,20,0)");c.fillStyle=g;c.fillRect(0,0,W,220);
+    // top-left club, top-right fixture crests + date
+    if(crest){c.save();c.beginPath();c.arc(96,92,40,0,7);c.clip();c.drawImage(crest,56,52,80,80);c.restore();}
+    c.textAlign="left";bcSpace(c,3);c.fillStyle="#fff";c.font="800 26px "+BC_D;c.fillText("BPC BID CUP",152,88);bcSpace(c,1);c.fillStyle="#cbd5e1";c.font="600 19px "+BC_B;c.fillText("Brahmanbaria Pes Club",152,116);bcSpace(c,0);
+    bcShield(c,900,88,58,D.H.color,D.H.name);bcShield(c,976,88,58,D.A.color,D.A.name);
+    c.textAlign="center";c.fillStyle="#e2e8f0";c.font="600 18px "+BC_B;c.fillText(D.when||"",938,150);
+    // ribbon (sized to the words)
+    const ry=880;let big=104,small=40,wMan,wOf,wMatch;
+    for(;;){c.font="italic 900 "+big+"px "+BC_D;wMan=c.measureText("MAN").width;wMatch=c.measureText("MATCH").width;c.font="italic 900 "+small+"px "+BC_D;wOf=c.measureText("THE").width;if(wMan+wOf+wMatch+24<=W-260||big<=60)break;big-=4;small=Math.round(big*.38);}
+    const tot=wMan+wOf+wMatch+24,rw=tot+90;
+    c.save();c.translate(W/2,ry);c.transform(1,0,-.18,1,0,0);c.fillStyle="#f6b73c";c.fillRect(-rw/2,-big*.72,rw,big*1.2);c.restore();
+    c.fillStyle="#0b1530";c.textAlign="left";c.textBaseline="alphabetic";
+    let x0=W/2-tot/2;
+    c.font="italic 900 "+big+"px "+BC_D;c.fillText("MAN",x0,ry+big*.33);
+    c.font="italic 900 "+small+"px "+BC_D;c.fillText("OF",x0+wMan+12+(wOf-c.measureText("OF").width)/2,ry-big*.08);c.fillText("THE",x0+wMan+12,ry+big*.31);
+    c.font="italic 900 "+big+"px "+BC_D;c.fillText("MATCH",x0+wMan+wOf+24,ry+big*.33);
+    const tx=W/2+rw/2-150;
+    c.save();c.translate(tx,ry+big*.48+22);c.transform(1,0,-.18,1,0,0);c.fillStyle=team.color;c.fillRect(-130,-20,260,40);c.restore();
+    bcSpace(c,2);c.fillStyle="#fff";c.font="800 20px "+BC_D;c.textAlign="center";c.fillText("BID CUP MOTM",tx,ry+big*.48+29);bcSpace(c,0);
+    // name + line
+    c.fillStyle="#fff";c.textAlign="center";bcFit(c,(p?p.name:"").toUpperCase(),W-120,82,"900");c.fillText((p?p.name:"").toUpperCase(),W/2,1050);
+    const res=mine==null?"":mine>theirs?"WON ":mine<theirs?"LOST ":"DREW ";
+    const t1=res+(mine!=null?mine+"-"+theirs:"")+"  VS  ",t2=vs?vs.name.toUpperCase():"";
+    c.font="600 30px "+BC_B;const w1=c.measureText(t1).width;c.font="800 30px "+BC_B;const w2=c.measureText(t2).width;
+    let lx=W/2-(w1+w2)/2;c.textAlign="left";c.fillStyle="#cbd5e1";c.font="600 30px "+BC_B;c.fillText(t1,lx,1100);c.fillStyle="#fff";c.font="800 30px "+BC_B;c.fillText(t2,lx+w1,1100);
+    c.textAlign="center";c.fillStyle="#cbd5e1";c.font="600 24px "+BC_B;c.fillText(team.name+"  ·  "+D.H.name+" "+f.hw+"–"+f.aw+" "+D.A.name,W/2,1152);
+    bcSpace(c,3);c.fillStyle="#94a3b8";c.font="700 17px "+BC_D;c.fillText((D.round+"  ·  "+D.label).toUpperCase(),W/2,H-54);bcSpace(c,0);
+    return cv;
   }
   // i-card: both squads with UID and device, downloadable
   function bidIcard(fid){
@@ -3486,7 +3633,10 @@ $("playersBody").innerHTML = shown.map(p =>
     if(!$("view-auction")||$("view-auction").classList.contains("hidden"))return;
     const t=e.target;
     const v=t.closest("[data-bidview]");if(v){bidView=v.dataset.bidview;bidOpen=null;auPaint(true);return;}
-    const fx=t.closest("[data-bidfx]");if(fx){bidOpen=bidOpen===fx.dataset.bidfx?null:fx.dataset.bidfx;auPaint(true);return;}
+    const fx=t.closest("[data-bidfx]");if(fx){bidOpenMatch(fx.dataset.bidfx);return;}
+    if(t.closest("[data-bidback]")){bidCloseMatch();return;}
+    const bmt=t.closest("[data-bmtab]");if(bmt){bidMatchTab=bmt.dataset.bmtab;auPaint(true);return;}
+    const shr=t.closest("[data-bidshare]");if(shr){const u=bidMatchLink(shr.dataset.bidshare);try{if(navigator.share){await navigator.share({url:u,title:document.title});}else{await navigator.clipboard.writeText(u);toast("Match link copied.");}}catch(err){try{await navigator.clipboard.writeText(u);toast("Match link copied.");}catch(e2){toast(u);}}return;}
     const bc=t.closest("[data-bidcard]");if(bc){bidCard(bc.dataset.bidcard,bc.dataset.f,bc);return;}
     const ic=t.closest("[data-bidicard]");if(ic){bidIcard(ic.dataset.bidicard);return;}
     const rv=t.closest("[data-bidrev]");if(rv){await bidCall("bid_review_game",{p_game:rv.dataset.bidrev,p_ok:rv.dataset.ok==="1"},rv.dataset.ok==="1"?"Score approved.":"Score rejected.");return;}
@@ -3509,6 +3659,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const f=e.target;if(!f.closest||!f.closest("#view-auction"))return;
     if(f.dataset.bidlineup){e.preventDefault();const ids=[...f.querySelectorAll("select")].map(s=>s.value);if(ids.some(x=>!x)){toast("Pick a player for every match.");return;}if(new Set(ids).size!==ids.length){toast("Each player can only play once.");return;}
       await bidCall("bid_submit_lineup",{p_fixture:f.dataset.bidlineup,p_team:f.dataset.team,p_players:ids},r=>r==="playing"?"Both lineups are in. Matches are set.":"Lineup sent. Waiting for the other manager.");return;}
+    if(f.dataset.bidlink){e.preventDefault();await bidCall("bid_set_group_link",{p_fixture:f.dataset.bidlink,p_link:f.elements.link.value,p_whole_round:f.elements.round.checked},n=>n>1?"Group link saved for "+n+" fixtures.":"Group link saved.");return;}
     if(f.dataset.bidmotm){e.preventDefault();const v=f.elements.p.value;if(!v){toast("Choose a player.");return;}await bidCall("bid_set_motm",{p_fixture:f.dataset.bidmotm,p_player:v},"Man of the Match saved.");return;}
     if(f.dataset.bidgame){e.preventDefault();const h=f.elements.h.value.trim(),a=f.elements.a.value.trim();if(!/^\d{1,2}$/.test(h)||!/^\d{1,2}$/.test(a)){toast("Enter both scores.");return;}
       await bidCall("bid_submit_game",{p_game:f.dataset.bidgame,p_home:Number(h),p_away:Number(a)},r=>r==="approved"?"Score saved.":"Score sent for approval.");return;}
@@ -5114,7 +5265,7 @@ $("playersBody").innerHTML = shown.map(p =>
     cardFooter(c,W,H,D.when);
     return cv;
   }
-  async function presentCard(cv,fname,alt,retry){
+  async function presentCard(cv,fname,alt,retry,photoFn){
     const toBlobSafe=cv2=>new Promise(r=>{let done=false;const fin=b=>{if(!done){done=true;r(b);}};try{cv2.toBlob(fin,"image/png");}catch(e){fin(null);return;}
       setTimeout(()=>{if(done)return;try{const d=cv2.toDataURL("image/png"),bin=atob(d.split(",")[1]),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);fin(new Blob([u],{type:"image/png"}));}catch(e){fin(null);}},1500);});
     let blob=await toBlobSafe(cv);
@@ -5124,7 +5275,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const url=URL.createObjectURL(blob),can=!!(navigator.canShare&&navigator.canShare({files:[file]}));
     const old=document.getElementById("shareModal");if(old)old.remove();
     const m=document.createElement("div");m.id="shareModal";m.className="sh-modal";m.setAttribute("role","dialog");m.setAttribute("aria-label",alt);
-    m.innerHTML='<div class="sh-box"><img src="'+url+'" alt="'+esc(alt)+'"><div class="sh-act"><a class="primary" href="'+url+'" download="'+esc(fname)+'" id="shDl">Download image</a>'+(can?'<button type="button" class="secondary" id="shShare">Share</button>':'')+'<button type="button" class="ghost" id="shClose">Close</button></div></div>';
+    m.innerHTML='<div class="sh-box"><img src="'+url+'" alt="'+esc(alt)+'"><div class="sh-act"><a class="primary" href="'+url+'" download="'+esc(fname)+'" id="shDl">Download image</a>'+(photoFn?'<label class="secondary sh-photo">Photo<input type="file" accept="image/*" id="shPhoto" hidden></label>':'')+(can?'<button type="button" class="secondary" id="shShare">Share</button>':'')+'<button type="button" class="ghost" id="shClose">Close</button></div></div>';
     document.body.appendChild(m);
     const close=()=>{m.remove();URL.revokeObjectURL(url);document.removeEventListener("keydown",k);};
     const k=e=>{if(e.key==="Escape")close();};
@@ -5132,7 +5283,12 @@ $("playersBody").innerHTML = shown.map(p =>
     m.addEventListener("click",e=>{if(e.target===m)close();});
     m.querySelector("#shClose").addEventListener("click",close);
     m.querySelector("#shDl").addEventListener("click",()=>toast("Card saved."));
-    const sb=m.querySelector("#shShare");if(sb)sb.addEventListener("click",async()=>{try{await navigator.share({files:[file],title:alt});}catch(e){}});
+    let curFile=file;
+    const sb=m.querySelector("#shShare");if(sb)sb.addEventListener("click",async()=>{try{await navigator.share({files:[curFile],title:alt});}catch(e){}});
+    const pi=m.querySelector("#shPhoto");if(pi)pi.addEventListener("change",async()=>{const fl=pi.files&&pi.files[0];if(!fl)return;
+      const im=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=URL.createObjectURL(fl);});if(!im){toast("Could not read that photo.");return;}
+      const b2=await toBlobSafe(photoFn(im));if(!b2){toast("Could not make the card.");return;}
+      const u2=URL.createObjectURL(b2);m.querySelector("img").src=u2;m.querySelector("#shDl").href=u2;curFile=new File([b2],fname,{type:"image/png"});toast("Photo added. This photo stays on your phone and is not uploaded.");});
     m.querySelector("#shDl").focus();
   }
   async function trioCard(kind,mid,btn){

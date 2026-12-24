@@ -3783,3 +3783,37 @@ html:not(.th-on) .sky-day #stGrass stop:first-child{stop-color:#169a5e}html:not(
 .h2h-tag.t-academy{background:#e3f7eb;color:#127144}
 @media (max-width:560px){.ac-hero{grid-template-columns:1fr;}.ac-big{font-size:44px}}
 .ac-settle .ghost{color:var(--ink)!important;background:#fff!important;border:1px solid var(--line)!important}
+/* ===== Bid Cup match page (COBEG style) ===== */
+.bm-head{border-radius:20px;overflow:hidden;color:#fff;margin:6px 0 14px;background:radial-gradient(120% 160% at 0% 0%,color-mix(in srgb,var(--ha) 45%,transparent),transparent 55%),radial-gradient(120% 160% at 100% 0%,color-mix(in srgb,var(--hb) 45%,transparent),transparent 55%),linear-gradient(180deg,#14203f,#0b1428)}
+.bm-top{display:flex;justify-content:center;align-items:center;position:relative;padding:12px 16px 0;font-size:13px;color:#c9d6f2;font-weight:600}
+.bm-share{position:absolute;right:12px;top:8px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.08);color:#fff;border-radius:999px;padding:5px 12px;font-weight:700;font-size:12px;cursor:pointer}
+.bm-teams{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;padding:14px 16px 6px}
+.bm-t{display:grid;justify-items:center;gap:8px;text-align:center}.bm-t b{font-size:15px;line-height:1.2}
+.bm-mid{text-align:center;min-width:120px}.bm-mid small{display:block;letter-spacing:.14em;font-weight:800;font-size:11px;color:#c9d6f2;margin-top:4px}
+.bm-score{font:800 52px/1 var(--display,inherit);display:flex;gap:8px;justify-content:center}.bm-score i{font-style:normal;color:#f6b73c}
+.bm-count{font:800 26px/1.1 var(--display,inherit)}
+.bm-sub{display:flex;justify-content:space-between;gap:10px;padding:8px 16px;font-size:12px;font-weight:700;color:#c9d6f2}.bm-sub span:last-child{color:#7fb6ff}
+.bm-tabs{display:flex;gap:4px;padding:0 10px;border-top:1px solid rgba(255,255,255,.08)}
+.bm-tabs button{border:0;background:none;color:#c9d6f2;font-weight:800;padding:11px 12px;cursor:pointer;border-bottom:3px solid transparent}
+.bm-tabs button.on{color:#fff;border-bottom-color:#3b82f6}
+.bm-join{display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:16px;margin-bottom:12px;text-decoration:none;color:#fff;background:linear-gradient(90deg,#0866ff,#a033ff)}
+.bm-join>span:first-child{font-size:26px}.bm-join small{display:block;opacity:.85;font-size:12px}.bm-join b{font-size:16px}
+.bm-join-go{margin-left:auto;background:#fff;color:#0b1530;border-radius:999px;padding:6px 14px;font-weight:800}
+.bm-nogroup{margin:0 0 12px}
+.bm-linkform{display:flex;flex-wrap:wrap;gap:10px;align-items:end;padding:12px;border:1px dashed #b8c4dc;border-radius:14px;margin-bottom:12px}
+.bm-linkform label{display:grid;gap:4px;font-weight:700;font-size:13px}.bm-linkform input[type=url]{min-width:260px}
+.bm-sec{border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-top:12px;background:#fff}
+.bm-sec-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}.bm-sec-h h4{margin:0}
+.bm-leg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}.bm-leg i{width:10px;height:10px;border-radius:50%;display:inline-block;margin-left:6px}
+.bm-mom{width:100%;height:auto;display:block}
+.bm-mom-x{display:flex;justify-content:space-around;font-size:11px;color:var(--muted);margin-top:4px}
+.bm-ic{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bm-ic-col{display:grid;gap:8px;align-content:start;border-top:4px solid var(--tc);padding-top:8px}
+.bm-ic-h{display:flex;align-items:center;gap:8px}
+.bm-ic-p{display:flex;gap:8px;align-items:center;min-width:0}.bm-ic-p>div{display:grid;gap:3px;min-width:0}.bm-ic-p b{overflow-wrap:anywhere}
+.bm-h2h{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.bm-h2h>div{display:grid;justify-items:center;gap:4px;padding:12px;border-radius:14px;background:var(--chalk)}.bm-h2h b{font:800 30px var(--display,inherit)}.bm-h2h small{color:var(--muted);text-align:center}
+.bid-tbl tr.bm-hl td{font-weight:800}
+.sh-photo{cursor:pointer;display:inline-flex;align-items:center}
+@media (max-width:620px){.bm-ic{grid-template-columns:1fr}.bm-score{font-size:42px}}
+.bm-mom{max-height:170px}
