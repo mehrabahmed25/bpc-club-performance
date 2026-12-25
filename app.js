@@ -3040,7 +3040,7 @@ $("playersBody").innerHTML = shown.map(p =>
     if(!D)return '<section class="bm-sec mv-sec"><div class="bm-sec-h"><h4>Subs &amp; swaps</h4></div><p class="small">Loading…</p></section>';
     const L=D.limits||{sub:6,swap:6,emerg:2},mine=(D.mine||[]),acts=ad.admin?ad.teams.map(t=>t.key):mine,tName=k=>(ad.teams.find(t=>t.key===k)||{}).name||"";
     const canAct=ad.live&&acts.length>0,canCard=ad.admin||mine.length>0;
-    let h='<section class="bm-sec mv-sec" data-mvkind="'+kind+'"><div class="bm-sec-h"><h4>Subs &amp; swaps</h4>'+(canCard?'<span class="au-act"><button type="button" class="secondary" data-mvblank="'+kind+'">Blank sub/swap card</button></span>':'')+'</div>';
+    let h='<section class="bm-sec mv-sec" data-mvkind="'+kind+'"><div class="bm-sec-h"><h4>Subs &amp; swaps</h4>'+(canCard?'<span class="au-act"><button type="button" class="secondary" data-mvblank="sub">Blank sub card</button><button type="button" class="secondary" data-mvblank="swap">Blank swap card</button></span>':'')+'</div>';
     h+='<div class="mv-use">'+ad.teams.map(t=>{const u=mvUsed(D,t.key);return '<div style="--tc:'+esc(t.color)+'"><b>'+esc(t.name)+'</b><span>Subs <i>'+u.sub+'/'+L.sub+'</i></span><span>Swaps <i>'+u.swap+'/'+L.swap+'</i></span><span>Emergency <i>'+u.emerg+'/'+L.emerg+'</i></span></div>';}).join("")+'</div>';
     if(canAct){
       if(mvForm.key!==ad.parent||!acts.includes(mvForm.team))mvForm={key:ad.parent,team:acts[0],type:"sub",a:"",b:"",pin:""};
@@ -3140,31 +3140,42 @@ $("playersBody").innerHTML = shown.map(p =>
     c.strokeStyle="#94a3b8";c.lineWidth=2;c.beginPath();c.moveTo(W/2-fw/2-150,1055);c.lineTo(W/2-fw/2-24,1055);c.moveTo(W/2+fw/2+24,1055);c.lineTo(W/2+fw/2+150,1055);c.stroke();
     return cv;
   }
-  function drawBlankMoveCard(ad,team){
-    const W=1080,H=1080,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");
-    let g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,"#0c3a2c");g.addColorStop(1,"#062019");c.fillStyle=g;c.fillRect(0,0,W,H);
-    let s=11;const r=()=>{s=(s*9301+49297)%233280;return s/233280;};
-    for(let i=0;i<16;i++){const x=r()*W,y=r()*H,d=200+r()*360;c.fillStyle="rgba(255,255,255,"+(.02+r()*.04)+")";c.beginPath();c.moveTo(x,y);c.lineTo(x+d*(r()-.3),y+d*(r()-.5));c.lineTo(x+d*(r()-.7),y+d*r());c.closePath();c.fill();}
-    c.strokeStyle="rgba(74,222,128,.35)";c.lineWidth=3;c.beginPath();c.moveTo(0,250);c.lineTo(W,170);c.stroke();
-    const gold="#c9a54a";
-    c.textAlign="left";c.fillStyle="#fff";c.font="900 78px "+BC_D;c.fillText("BPC",60,118);
-    c.fillStyle="#cbd5e1";c.font="600 18px "+BC_B;c.fillText("Brahmanbaria Pes Club",64,148);
-    c.textAlign="right";c.fillStyle="#fff";c.font="900 54px "+BC_D;c.fillText("SUB & SWAP",W-60,100);c.fillText("CARD",W-60,156);
-    const box=(x,y,w,h,fill,stroke)=>{c.fillStyle=fill;rrect(c,x,y,w,h,10);c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=2;c.stroke();}};
+  function drawBlankMoveCard(ad,team,type){
+    const sub=type!=="swap",W=1080,H=1080,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");
+    // sub = navy board, swap = green card on a light marble base
+    let g;
+    if(sub){g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,"#0b2a6b");g.addColorStop(.55,"#0a1d4a");g.addColorStop(1,"#050d24");c.fillStyle=g;c.fillRect(0,0,W,H);}
+    else{c.fillStyle="#ece8df";c.fillRect(0,0,W,H);}
+    let s=sub?11:23;const r=()=>{s=(s*9301+49297)%233280;return s/233280;};
+    for(let i=0;i<18;i++){const x=r()*W,y=r()*H,d=200+r()*360;c.fillStyle=sub?"rgba(96,165,250,"+(.03+r()*.06)+")":"rgba(255,255,255,"+(.35+r()*.4)+")";c.beginPath();c.moveTo(x,y);c.lineTo(x+d*(r()-.3),y+d*(r()-.5));c.lineTo(x+d*(r()-.7),y+d*r());c.closePath();c.fill();}
+    if(!sub){c.strokeStyle="rgba(16,185,129,.55)";c.lineWidth=3;c.beginPath();c.moveTo(0,300);c.quadraticCurveTo(540,170,W,330);c.stroke();}
+    // header band
+    if(sub){c.fillStyle="rgba(5,13,36,.55)";c.fillRect(0,0,W,190);c.fillStyle="#3b82f6";c.fillRect(0,190,W,5);}
+    else{g=c.createLinearGradient(0,0,W,0);g.addColorStop(0,"#0b4d36");g.addColorStop(1,"#0f6b4a");c.fillStyle=g;c.fillRect(0,0,W,190);c.fillStyle="#c9a54a";c.fillRect(0,190,W,5);}
+    c.textAlign="left";c.fillStyle="#fff";c.font="900 78px "+BC_D;c.fillText("BPC",60,112);
+    c.fillStyle="#cbd5e1";c.font="600 18px "+BC_B;c.fillText("Brahmanbaria Pes Club",64,146);
+    c.textAlign="right";c.fillStyle="#fff";c.font="900 54px "+BC_D;
+    if(sub){c.fillText("SUBSTITUTION",W-60,98);c.fillText("BOARD",W-60,154);}else{c.fillText("SWAP CARD",W-60,124);}
+    const ink=sub?"#fff":"#0b3d2c",soft=sub?"#bfdbfe":"#335c4b";
+    const box=(x,y,w,h,fill,stroke,rad)=>{c.fillStyle=fill;rrect(c,x,y,w,h,rad||10);c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=2;c.stroke();}};
     const chk=(x,y,lab,col)=>{c.strokeStyle=col;c.lineWidth=3;c.strokeRect(x,y-22,26,26);c.fillStyle=col;c.textAlign="left";c.font="700 24px "+BC_B;c.fillText(lab,x+38,y);};
-    c.textAlign="center";bcSpace(c,2);c.fillStyle="#e2e8f0";c.font="800 22px "+BC_D;c.fillText("TYPE",W/2,240);bcSpace(c,0);
-    chk(300,288,"SUB","#fff");chk(560,288,"SWAP","#fff");chk(300,334,"NORMAL","#fff");chk(560,334,"EMERGENCY","#f87171");
-    const field=(y,w,lab,val)=>{const x=(W-w)/2;box(x,y,w,50,"#14532d",gold);c.textAlign="center";bcSpace(c,2);c.fillStyle="#fff";c.font="800 22px "+BC_D;c.fillText(lab,W/2,y+34);bcSpace(c,0);box(x,y+54,w,62,"rgba(0,0,0,.35)","rgba(201,165,74,.5)");if(val){c.fillStyle="rgba(255,255,255,.55)";c.font="600 26px "+BC_B;c.fillText(val,W/2,y+95);}};
-    field(380,440,"MATCHDAY CODE",String(ad.fixture));
-    field(530,760,"CLUB NAME",team?team.name:"");
-    const pbox=(x,lab,sub,col)=>{box(x,700,400,58,col,null);c.textAlign="center";bcSpace(c,1);c.fillStyle="#fff";c.font="800 24px "+BC_D;c.fillText(lab,x+200,738);bcSpace(c,0);box(x,762,400,92,"rgba(0,0,0,.4)",col);c.fillStyle="rgba(255,255,255,.35)";c.font="600 22px "+BC_B;c.fillText(sub,x+200,816);
-      box(x+100,872,200,48,"rgba(0,0,0,.3)","rgba(255,255,255,.25)");c.fillStyle="rgba(255,255,255,.5)";c.font="600 18px "+BC_B;c.fillText(ad.kind==="academy"?"GAME / CATEGORY":"GAME NO.",x+200,902);};
-    pbox(80,"PLAYER IN / 1","PLAYER NAME","#15803d");pbox(600,"PLAYER OUT / 2","PLAYER NAME","#b91c1c");
-    c.fillStyle="#fff";c.beginPath();c.arc(540,808,40,0,7);c.fill();
-    c.strokeStyle="#15803d";c.fillStyle="#15803d";c.lineWidth=7;c.lineCap="round";
-    [[-12,1],[12,-1]].forEach(([dy,dir])=>{c.beginPath();c.moveTo(540-18*dir,808+dy);c.lineTo(540+14*dir,808+dy);c.stroke();c.beginPath();c.moveTo(540+24*dir,808+dy);c.lineTo(540+10*dir,808+dy-11);c.lineTo(540+10*dir,808+dy+11);c.closePath();c.fill();});
-    c.textAlign="center";bcSpace(c,2);c.fillStyle="#fff";c.font="800 22px "+BC_D;c.fillText("BPC  ·  BRAHMANBARIA PES CLUB",W/2,1000);bcSpace(c,0);
-    c.fillStyle="#94a3b8";c.font="500 19px "+BC_B;c.fillText(location.host,W/2,1034);
+    c.textAlign="center";bcSpace(c,2);c.fillStyle=ink;c.font="800 22px "+BC_D;c.fillText(sub?"SUB TYPE":"SWAP TYPE",W/2,262);bcSpace(c,0);
+    chk(300,310,sub?"NORMAL SUB":"NORMAL SWAP",ink);chk(590,310,sub?"EMERGENCY SUB":"EMERGENCY SWAP","#dc2626");
+    const head=sub?"#132f6e":"#0f5a3f",edge=sub?"#3b82f6":"#c9a54a",well=sub?"rgba(2,8,26,.55)":"rgba(11,61,44,.12)",val=sub?"rgba(255,255,255,.6)":"rgba(11,61,44,.6)";
+    const field=(y,w,lab,v)=>{const x=(W-w)/2;box(x,y,w,50,head,edge);c.textAlign="center";bcSpace(c,2);c.fillStyle="#fff";c.font="800 22px "+BC_D;c.fillText(lab,W/2,y+34);bcSpace(c,0);box(x,y+54,w,62,well,edge);if(v){c.fillStyle=val;c.font="600 26px "+BC_B;c.fillText(v,W/2,y+95);}};
+    field(370,440,"MATCHDAY CODE",String(ad.fixture));
+    field(520,760,"CLUB NAME",team?team.name:"");
+    if(!sub){c.textAlign="center";bcSpace(c,2);c.fillStyle=ink;c.font="800 22px "+BC_D;c.fillText("SWAP BETWEEN",W/2,690);bcSpace(c,0);}
+    const pbox=(x,lab,col)=>{box(x,712,400,58,col,null);c.textAlign="center";bcSpace(c,1);c.fillStyle="#fff";c.font="800 26px "+BC_D;c.fillText(lab,x+200,751);bcSpace(c,0);box(x,774,400,92,well,col);c.fillStyle=val;c.font="600 22px "+BC_B;c.fillText("PLAYER NAME",x+200,828);
+      box(x+90,884,220,46,well,sub?"rgba(255,255,255,.25)":"rgba(11,61,44,.3)");c.fillStyle=val;c.font="600 18px "+BC_B;c.fillText(ad.kind==="academy"?"GAME / CATEGORY":"GAME NO.",x+200,913);};
+    if(sub){pbox(80,"PLAYER IN","#16a34a");pbox(600,"PLAYER OUT","#dc2626");
+      c.strokeStyle="#fff";c.fillStyle="#fff";c.lineWidth=7;c.lineCap="round";c.beginPath();c.moveTo(512,820);c.lineTo(560,820);c.stroke();c.beginPath();c.moveTo(574,820);c.lineTo(554,806);c.lineTo(554,834);c.closePath();c.fill();}
+    else{pbox(80,"PLAYER 1","#0f5a3f");pbox(600,"PLAYER 2","#0f5a3f");
+      c.fillStyle="#0f5a3f";c.beginPath();c.arc(540,820,42,0,7);c.fill();c.strokeStyle="#fff";c.lineWidth=6;c.lineCap="round";
+      c.beginPath();c.arc(540,820,20,Math.PI*1.05,Math.PI*1.9);c.stroke();c.beginPath();c.arc(540,820,20,Math.PI*.05,Math.PI*.9);c.stroke();
+      c.fillStyle="#fff";[[1.9,1],[.9,-1]].forEach(([a,d])=>{const x=540+20*Math.cos(Math.PI*a),y=820+20*Math.sin(Math.PI*a);c.beginPath();c.moveTo(x+8*d,y-2*d);c.lineTo(x-6*d,y-9*d);c.lineTo(x-4*d,y+9*d);c.closePath();c.fill();});}
+    c.textAlign="center";bcSpace(c,2);c.fillStyle=ink;c.font="800 22px "+BC_D;c.fillText("BPC  ·  BRAHMANBARIA PES CLUB",W/2,1004);bcSpace(c,0);
+    c.fillStyle=soft;c.font="500 19px "+BC_B;c.fillText(location.host,W/2,1036);
     return cv;
   }
   async function mvFonts(){try{if(document.fonts&&document.fonts.load){await document.fonts.load("800 40px 'Bricolage Grotesque'");await document.fonts.load("300 40px Inter");await document.fonts.load("600 20px Inter");}}catch(e){}if(!bcCrestImg)bcCrestImg=await loadImg("icons/icon-192.png");}
@@ -3182,7 +3193,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const tm=t.closest("[data-mvteam]");if(tm){mvForm={key:ad.parent,team:tm.dataset.mvteam,type:mvForm.type,a:"",b:"",pin:""};ad.repaint();return;}
     const ty=t.closest("[data-mvtype]");if(ty){mvForm.type=ty.dataset.mvtype;mvForm.a="";mvForm.b="";mvForm.pin="";ad.repaint();return;}
     const cd=t.closest("[data-mvcard]");if(cd){mvCardFor(kind,cd.dataset.mvcard,cd);return;}
-    const bl=t.closest("[data-mvblank]");if(bl){bl.disabled=true;try{await mvFonts();const D=mvCache.data||{},my=(D.mine||[])[0]||mvForm.team,team=ad.teams.find(x=>x.key===my)||null;await presentCard(drawBlankMoveCard(ad,team),ad.slug+"-sub-swap-card.png","Blank sub & swap card");}finally{bl.disabled=false;}return;}
+    const bl=t.closest("[data-mvblank]");if(bl){bl.disabled=true;try{await mvFonts();const D=mvCache.data||{},my=(D.mine||[])[0]||mvForm.team,team=ad.teams.find(x=>x.key===my)||null;const ty=bl.dataset.mvblank;await presentCard(drawBlankMoveCard(ad,team,ty),ad.slug+(ty==="swap"?"-swap-card.png":"-sub-board.png"),ty==="swap"?"Blank swap card":"Blank substitution board");}finally{bl.disabled=false;}return;}
     const un=t.closest("[data-mvundo]");if(un){if(!confirm("Undo this move? The players go back to their games."))return;un.disabled=true;
       const {error}=await client.rpc("match_move_undo",{p_id:un.dataset.mvundo});if(error){toast(error.message);un.disabled=false;return;}
       toast("Move undone.");mvCache.at=0;await ad.reload();return;}
