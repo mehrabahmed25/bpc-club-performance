@@ -2874,6 +2874,118 @@ $("playersBody").innerHTML = shown.map(p =>
       setTimeout(async()=>{try{await client.rpc("auction_next_lot",{p_id:auId});}catch(e){}await auFetch(true);auNexting=false;auAt=Date.now();},300);
     }
   }
+  // ================= Messenger (COBEG-style) fixture text: copy out, paste results back =================
+  const MT_BLOCKS=["Star","Midnight","Non-Star","Late Night"];
+  function mtFmtDay(d){return d?new Date(d).toLocaleDateString([], {month:"short",day:"numeric"}):"";}
+  function mtFmtTime(d){return d?new Date(d).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}).replace(/\s/g,"").toLowerCase():"";}
+  function mtLine(hn,an,hostH,hostA,hs,as){return hn+(hostH?" 🔑":"")+(hs!=null?" "+hs:"")+" 🆚 "+(as!=null?as+" ":"")+an+(hostA?" 🔑":"");}
+  // games: [{slot,hn,an,host:'h'|'a'|null,hs,as,approved,deadline}]
+  function mtText(o){
+    const L=[];L.push(o.title);L.push("");L.push(o.teamH.toUpperCase()+" ⚒️ "+o.teamA.toUpperCase());L.push("");
+    let lastBlock=null;
+    o.games.forEach(g=>{
+      if(o.blocks&&g.block!==lastBlock){if(lastBlock!==null)L.push("");L.push(g.block+": "+mtFmtDay(g.dayRef||g.deadline)+" | Deadline "+mtFmtTime(g.deadline));lastBlock=g.block;}
+      L.push(mtLine(g.hn,g.an,g.host==="h",g.host==="a",o.live&&g.approved?g.hs:null,o.live&&g.approved?g.as:null));
+    });
+    if(!o.blocks&&o.deadline){L.splice(4,0,"Deadline: "+mtFmtDay(o.deadline)+" "+mtFmtTime(o.deadline),"");}
+    const done=o.games.filter(g=>g.approved),wh=done.filter(g=>g.hs>g.as).length,wa=done.filter(g=>g.as>g.hs).length;
+    L.push("");L.push("Match Remaining: "+String(o.games.length-done.length).padStart(2,"0"));
+    L.push("WINS: "+o.shortH+" "+String(wh).padStart(2,"0")+" | "+o.shortA+" "+String(wa).padStart(2,"0"));
+    if(o.leaders)L.push(o.leaders);
+    L.push("📋 "+o.link);
+    return L.join("\n");
+  }
+  function mtParse(text){
+    const out=[];
+    String(text||"").split(/\r?\n/).forEach(raw=>{
+      const line=raw.normalize("NFKC").replace(/[\u200d\ufe0f]/g,"").trim();
+      if(!/🆚|\svs\s/i.test(line))return;
+      const p=line.split(/\s*(?:🆚|\bvs\b)\s*/i);if(p.length!==2)return;
+      const clean=t=>t.replace(/🔑/g," ").replace(/\(@[^)]*\)?/g," ").replace(/[^\p{L}\p{N} .'_-]/gu," ").replace(/\s+/g," ").trim();
+      const L=clean(p[0]),R=clean(p[1]),lm=L.match(/^(.*?)(?:\s+(\d{1,2}))?$/),rm=R.match(/^(?:(\d{1,2})\s+)?(.*)$/);
+      if(!lm[1].trim()||!rm[2].trim())return;
+      out.push({l:lm[1].trim(),r:rm[2].trim(),ls:lm[2]==null?null:+lm[2],rs:rm[1]==null?null:+rm[1],raw:line});
+    });
+    return out;
+  }
+  function mtKey(t){return String(t||"").normalize("NFKC").toLowerCase().replace(/[^a-z0-9\u0980-\u09ff]+/g,"");}
+  // match parsed lines to games: by names first (either side order), then by position
+  function mtMatch(lines,games){
+    const used=new Set(),rows=[];
+    lines.forEach((ln,i)=>{
+      const kl=mtKey(ln.l),kr=mtKey(ln.r);let g=null,swap=false,how="name";
+      g=games.find(x=>!used.has(x.id)&&mtKey(x.hn)===kl&&mtKey(x.an)===kr);
+      if(!g){g=games.find(x=>!used.has(x.id)&&mtKey(x.hn)===kr&&mtKey(x.an)===kl);if(g)swap=true;}
+      if(!g){g=games.find(x=>!used.has(x.id)&&(mtKey(x.hn)===kl||mtKey(x.an)===kr));if(g)how="one name";}
+      if(!g&&games[i]&&!used.has(games[i].id)){g=games[i];how="order";}
+      if(g)used.add(g.id);
+      const hs=swap?ln.rs:ln.ls,as=swap?ln.ls:ln.rs;
+      let st="nomatch";
+      if(g){if(hs==null||as==null)st="noscore";else if(g.approved&&g.hs===hs&&g.as===as)st="same";else if(g.approved)st="diff";else st="new";}
+      rows.push({ln,g,hs,as,how,st,apply:st==="new"});
+    });
+    return rows;
+  }
+  function mtPreviewHtml(rows,games,kind){
+    const lab={new:"New score",same:"Same as saved",diff:"Different from saved",noscore:"No score (not played)",nomatch:"Couldn’t match"};
+    const opt=r=>'<select data-mtpick aria-label="Which game"><option value="">Choose game</option>'+games.map(g=>'<option value="'+esc(g.id)+'"'+(r.g&&r.g.id===g.id?' selected':'')+'>'+g.slot+'. '+esc(g.hn)+' v '+esc(g.an)+'</option>').join("")+'</select>';
+    const n=rows.filter(r=>r.apply).length;
+    return '<div class="mt-prev" data-mtkind="'+kind+'"><div class="table-wrap"><table class="bid-tbl"><thead><tr><th>Text line</th><th>Game</th><th>Score</th><th>Status</th><th>Save?</th></tr></thead><tbody>'
+      +rows.map((r,i)=>'<tr data-mtrow="'+i+'" class="mt-'+r.st+'"><td class="mt-raw">'+esc(r.ln.raw)+'</td><td>'+(r.st==="nomatch"||r.how!=="name"?opt(r)+(r.how!=="name"&&r.g?'<small class="muted">matched by '+r.how+'</small>':''):r.g.slot+'. '+esc(r.g.hn)+' v '+esc(r.g.an))+'</td><td><b>'+(r.hs!=null&&r.as!=null?r.hs+' – '+r.as:'–')+'</b>'+(r.st==="diff"?'<br><small class="muted">saved '+r.g.hs+' – '+r.g.as+'</small>':'')+'</td><td><span class="pill '+(r.st==="new"?'good':r.st==="diff"||r.st==="nomatch"?'bad':'')+'">'+lab[r.st]+'</span></td><td>'+(r.hs!=null&&r.as!=null&&r.g?'<input type="checkbox" data-mtapply'+(r.apply?' checked':'')+' aria-label="Save this score">':'')+'</td></tr>').join("")
+      +'</tbody></table></div><div class="au-act"><button type="button" class="primary" data-mtsave>Save '+n+' score'+(n===1?'':'s')+'</button><span class="small">Saved scores are approved straight away.</span></div></div>';
+  }
+  let mtState=null;
+  async function mtCopy(text){
+    try{await navigator.clipboard.writeText(text);toast("Text copied. Paste it in the Messenger group.");}
+    catch(e){const ov=document.createElement("div");ov.className="bid-icard-ov";ov.innerHTML='<div class="bid-icard-box"><textarea class="mt-ta" rows="16" readonly>'+esc(text)+'</textarea><div class="au-act"><button type="button" class="secondary" data-bidclose>Close</button></div></div>';document.body.appendChild(ov);ov.addEventListener("click",ev=>{if(ev.target===ov||ev.target.closest("[data-bidclose]"))ov.remove();});ov.querySelector("textarea").select();}
+  }
+  function mtSectionHtml(kind,canPaste,hasGames){
+    if(!hasGames)return '';
+    return '<section class="bm-sec mt-sec"><div class="bm-sec-h"><h4>Messenger text</h4><span class="au-act"><button type="button" class="secondary" data-mtcopy="'+kind+'" data-live="0">Copy fixture text</button><button type="button" class="secondary" data-mtcopy="'+kind+'" data-live="1">Copy live text</button></span></div>'
+      +'<p class="small">COBEG-style text for the matchday group. “Live” fills in the scores approved so far.</p>'
+      +(canPaste?'<details class="mt-paste"'+(mtState&&mtState.kind===kind?' open':'')+'><summary>Paste the final group text to save results</summary><textarea class="mt-ta" rows="8" data-mtin placeholder="Paste the final text from the Messenger group here">'+esc(mtState&&mtState.kind===kind?mtState.text:"")+'</textarea><div class="au-act"><button type="button" class="primary" data-mtread="'+kind+'">Read results</button></div>'+(mtState&&mtState.kind===kind&&mtState.rows?mtPreviewHtml(mtState.rows,mtState.games,kind):'')+'</details>':'')+'</section>';
+  }
+  // data adapters
+  function mtAcademyGames(w){
+    const half=(w.size||(w.games||[]).length)/2;
+    return (w.games||[]).slice().sort((a,b)=>a.slot-b.slot).map(g=>{const s=g.slot,b=s<=half?(s<=2?0:1):(s-half<=2?2:3);
+      return {id:g.id,slot:s,hn:acName(g.mp),an:acName(g.ap),host:g.host==="main"?"h":"a",hs:g.ms,as:g.as,approved:g.status==="approved"&&!g.wo,deadline:g.deadline,dayRef:b<2?w.d1_early:w.d2_early,block:MT_BLOCKS[b]};});
+  }
+  function mtAcademyText(live){
+    const w=acB.week,caps=t=>{const r=acB.roster.find(x=>x.team===t&&x.role==="captain");return r?r.name:"";};
+    return mtText({title:"BPC MAIN v ACADEMY — "+String(w.title).replace(/^Main v Academy\s*·\s*/i,"")+" · "+w.size+"v"+w.size,teamH:"Main Team",teamA:"Academy",shortH:"MAIN",shortA:"ACADEMY",
+      games:mtAcademyGames(w),blocks:true,live,leaders:(caps("main")||caps("academy"))?"Captain: "+[caps("main"),caps("academy")].filter(Boolean).join(" & "):"",link:location.origin+location.pathname+"#/academy/"+w.id});
+  }
+  function mtBidGames(f){return (f.games||[]).slice().sort((a,b)=>a.slot-b.slot).map(g=>({id:g.id,slot:g.slot,hn:(bidPl(g.hp)||{}).name||"",an:(bidPl(g.ap)||{}).name||"",host:null,hs:g.hs,as:g.as,approved:g.status==="approved",deadline:f.deadline}));}
+  function mtBidText(f,live){
+    const H=bidTeam(f.home),A=bidTeam(f.away),mg=t=>{const p=(t.players||[]).find(x=>x.is_manager);return p?p.name:"";};
+    const short=t=>t.name.split(/\s+/).map(w=>w[0]).join("").toUpperCase().slice(0,4);
+    return mtText({title:String(bidC.comp.name).toUpperCase()+" — "+(f.group?"Group "+f.group+" · ":"")+bidRoundName(f),teamH:H.name,teamA:A.name,shortH:short(H),shortA:short(A),
+      games:mtBidGames(f),blocks:false,deadline:f.deadline,live,leaders:"Managers: "+[mg(H),mg(A)].filter(Boolean).join(" & "),link:bidMatchLink(f.id)});
+  }
+  document.addEventListener("click",async e=>{
+    const t=e.target;
+    const cp=t.closest("[data-mtcopy]");
+    if(cp){const live=cp.dataset.live==="1";if(cp.dataset.mtcopy==="academy")mtCopy(mtAcademyText(live));else{const f=bidC.fixtures.find(x=>x.id===bidMatch);if(f)mtCopy(mtBidText(f,live));}return;}
+    const rd=t.closest("[data-mtread]");
+    if(rd){const kind=rd.dataset.mtread,txt=(rd.closest(".mt-paste").querySelector("[data-mtin]")||{}).value||"";
+      const games=kind==="academy"?mtAcademyGames(acB.week):mtBidGames(bidC.fixtures.find(x=>x.id===bidMatch));
+      const lines=mtParse(txt);if(!lines.length){toast("No game lines found. Paste the full text with the 🆚 lines.");return;}
+      mtState={kind,text:txt,games,rows:mtMatch(lines,games)};if(kind==="academy")acPaint();else auPaint(true);return;}
+    const sv=t.closest("[data-mtsave]");
+    if(sv&&mtState){
+      const box=sv.closest(".mt-prev");
+      box.querySelectorAll("[data-mtrow]").forEach(tr=>{const r=mtState.rows[+tr.dataset.mtrow],cb=tr.querySelector("[data-mtapply]"),pk=tr.querySelector("[data-mtpick]");
+        if(pk&&pk.value){r.g=mtState.games.find(g=>g.id===pk.value)||r.g;}r.apply=!!(cb&&cb.checked);});
+      const todo=mtState.rows.filter(r=>r.apply&&r.g&&r.hs!=null&&r.as!=null);
+      if(!todo.length){toast("Nothing ticked to save.");return;}
+      if(new Set(todo.map(r=>r.g.id)).size!==todo.length){toast("Two lines point at the same game. Fix the Game column.");return;}
+      if(!confirm("Save and approve "+todo.length+" score"+(todo.length>1?"s":"")+"?"))return;
+      sv.disabled=true;let ok=0,bad=0;
+      for(const r of todo){const {error}=mtState.kind==="academy"?await client.rpc("academy_submit_score",{p_game:r.g.id,p_main:r.hs,p_academy:r.as}):await client.rpc("bid_submit_game",{p_game:r.g.id,p_home:r.hs,p_away:r.as});if(error)bad++;else ok++;}
+      const kind=mtState.kind;mtState=null;toast(ok+" score"+(ok===1?"":"s")+" saved"+(bad?", "+bad+" failed":"")+".");
+      if(kind==="academy")await loadAcademy();else await bidLoad();return;}
+  });
   // ================= Main v Academy (weekly COBEG-style fixture) =================
   const AC_COL={main:"#1d4ed8",academy:"#13a46b"},AC_NAME={main:"Main Team",academy:"Academy"};
   let acB=null,acWeek=null,acTab="week",acSquadTeam=null,acAllPlayers=null;
@@ -2923,6 +3035,7 @@ $("playersBody").innerHTML = shown.map(p =>
     h+='</div>';
     if(w.status==="done")h+=acCardsHtml(w);
     else if(w.status==="playing")h+='<div class="au-act"><button type="button" class="secondary" data-accard="fixture">Fixture card</button></div>';
+    if(w.status==="playing"||w.status==="done")h+=mtSectionHtml("academy",B.is_admin,(w.games||[]).length>0);
     if(w.status!=="squads")h+=acIcardHtml(w);
     if(w.status==="playing"||w.status==="done")h+=acMomentumSvg(w);
     return h;
@@ -3252,7 +3365,7 @@ $("playersBody").innerHTML = shown.map(p =>
   document.addEventListener("change",async e=>{
     if(!$("view-academy")||$("view-academy").classList.contains("hidden"))return;
     const t=e.target;
-    if(t.matches("[data-acweek]")){acWeek=t.value;acMatchTab="details";try{history.pushState(null,"","#/academy/"+acWeek);}catch(e){}await loadAcademy();return;}
+    if(t.matches("[data-acweek]")){mtState=null;acWeek=t.value;acMatchTab="details";try{history.pushState(null,"","#/academy/"+acWeek);}catch(e){}await loadAcademy();return;}
     if(t.matches("[data-acsize]")){acB._size=t.value;const sel=[...document.querySelectorAll(".ac-squad select[name^=p]")].map(s=>s.value);document.activeElement.blur();acPaint();return;}
     if(t.matches("[data-acrole]")){await acCall("academy_set_member",{p_player:t.dataset.acrole,p_team:t.dataset.team,p_role:t.value},"Role saved.");return;}
   });
@@ -3574,7 +3687,7 @@ $("playersBody").innerHTML = shown.map(p =>
   // ---- Bid Cup: one page per fixture (header, i-cards, matchday group, standings, H2H, momentum) ----
   let bidMatch=null,bidMatchTab="details";
   function bidMatchLink(fid){return location.origin+location.pathname+"#/bid/"+auId+"/"+fid;}
-  function bidOpenMatch(fid){bidMatch=fid;bidMatchTab="details";try{history.pushState(null,"","#/bid/"+auId+"/"+fid);}catch(e){}auPaint(true);window.scrollTo({top:0,behavior:"smooth"});}
+  function bidOpenMatch(fid){mtState=null;bidMatch=fid;bidMatchTab="details";try{history.pushState(null,"","#/bid/"+auId+"/"+fid);}catch(e){}auPaint(true);window.scrollTo({top:0,behavior:"smooth"});}
   function bidCloseMatch(){bidMatch=null;try{history.pushState(null,"","#/auction");}catch(e){}auPaint(true);}
   function bidMomentumSvg(f){
     const g=(f.games||[]).filter(x=>x.status==="approved").sort((a,b)=>a.slot-b.slot);if(!g.length)return "";
@@ -3625,6 +3738,7 @@ $("playersBody").innerHTML = shown.map(p =>
     else if(mgr&&!f.group_link)h+='<p class="small bm-nogroup">The matchday group link isn’t up yet. An admin will add it here.</p>';
     if(adm)h+='<form class="bm-linkform" data-bidlink="'+esc(f.id)+'"><label>Matchday group link (Messenger invite)<input name="link" type="url" placeholder="https://m.me/j/…" value="'+esc(f.group_link||"")+'"></label><label class="au-chk"><input type="checkbox" name="round"> Use for every fixture in this round</label><button class="secondary" type="submit">Save link</button></form>';
     h+=bidDetailHtml(f).replace('<button type="button" class="secondary" data-bidicard="'+esc(f.id)+'">i-card</button>','');
+    if(done||f.status==="playing")h+=mtSectionHtml("bid",adm,(f.games||[]).length>0);
     h+=bidIcardHtml(f);
     if(done||f.status==="playing")h+=bidMomentumSvg(f);
     return h;

@@ -3823,3 +3823,10 @@ html:not(.th-on) .sky-day #stGrass stop:first-child{stop-color:#169a5e}html:not(
 .ac-hrow em.m{background:#e0e9ff;color:#1d4ed8}.ac-hrow em.a{background:#e3f7eb;color:#127144}.ac-hrow em.d{background:var(--chalk);color:var(--muted)}
 .bm-ic-p .ac-n{width:18px;flex:none}
 .ac-res{display:grid;justify-items:center}
+.mt-sec .au-act{margin:0}
+.mt-ta{width:100%;box-sizing:border-box;font:13px/1.45 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:10px;padding:10px;margin:8px 0}
+.mt-paste summary{cursor:pointer;font-weight:700;margin-top:6px}
+.mt-prev{margin-top:10px}
+.mt-raw{font-family:ui-monospace,Menlo,monospace;font-size:12px;max-width:280px;overflow-wrap:anywhere}
+.mt-prev tr.mt-diff td{background:#fff6e6}.mt-prev tr.mt-nomatch td{background:#fff1f1}.mt-prev tr.mt-same td{opacity:.6}
+.mt-prev select{max-width:230px;font-size:12px}
