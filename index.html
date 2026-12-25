@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="cl">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#101d35">
@@ -81,8 +81,6 @@
   <button id="menuBtn" class="mobile-menu" aria-label="Open menu">☰</button>
   <nav id="nav">
     <button data-view="home" class="navlink active">Home</button>
-    <button data-view="leaderboard" class="navlink">Leaderboard</button>
-    <button data-view="tournaments" class="navlink">Tournaments</button>
     <div class="navgroup"><button type="button" class="navgroup-btn" aria-expanded="false" aria-haspopup="true">Matches</button>
       <div class="navmenu">
         <button data-view="submit" class="navlink auth-only hidden">Submit result</button>
@@ -90,15 +88,17 @@
         <button data-view="history" class="navlink">Match history</button>
         <button data-view="official" class="navlink">Official Matches</button>
       </div></div>
-    <div class="navgroup"><button type="button" class="navgroup-btn" aria-expanded="false" aria-haspopup="true">Club</button>
+    <button data-view="tournaments" class="navlink">Tournaments</button>
+    <button data-view="leaderboard" class="navlink">Leaderboard</button>
+    <button data-view="account" class="navlink" id="accountNav">Sign in</button>
+    <div class="navgroup"><button type="button" class="navgroup-btn" aria-expanded="false" aria-haspopup="true">More</button>
       <div class="navmenu">
         <button data-view="about" class="navlink">About BPC</button>
         <button data-view="rules" class="navlink">Rules</button>
         <button data-view="stories" class="navlink">Stories</button>
         <button data-view="funds" id="fundsNav" class="navlink hidden">BPC Funds</button>
+        <button data-view="admin" class="navlink admin-only hidden">Admin</button>
       </div></div>
-    <button data-view="admin" class="navlink admin-only hidden">Admin</button>
-    <button data-view="account" class="navlink" id="accountNav">Sign in</button>
   </nav>
 </header>
 <main>
@@ -135,21 +135,21 @@
         <g fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"><path d="M190 250H1010"/><path d="M600 250V340"/><ellipse cx="600" cy="298" rx="110" ry="26"/></g>
         <circle cx="600" cy="298" r="3" fill="#fff" opacity=".7"/>
       </svg>
-      <div class="home-hero-copy"><h1>Brahmanbaria Pes Club</h1><p>Friendly leagues, monthly awards and club tournaments. Play, submit your score and climb the table.</p>
+      <div class="home-hero-copy"><h1>Brahmanbaria Pes Club</h1><p>Friendly leagues, monthly awards and club tournaments.</p>
         <div class="home-cta"><button class="primary" data-view="leaderboard">See the leaderboard</button><button class="ghost" data-view="tournaments">Join a tournament</button></div></div>
       <div class="sdm-board" id="heroBoard"><div class="sdm-board-top"><span id="hbLabel">Matchday</span><span id="hbDots" class="sdm-dots" aria-hidden="true"></span></div><div class="sdm-board-main" id="hbMain" aria-live="polite"><b class="hb-s">BPC</b></div><div class="sdm-board-foot" id="hbFoot">Play. Submit. Climb.</div></div>
     </div>
     <section id="homeMatchday" class="md hidden" aria-label="Matchday"></section>
     <div id="homeTicker" class="home-ticker hidden" aria-label="Recent results"></div>
     <section id="uclPosterSection" class="poster-section hidden" aria-label="Club announcements">
-    <div class="poster-heading"><div><p class="eyebrow">CLUB ANNOUNCEMENT</p><h2 id="posterTitle">Club announcement</h2></div><span class="poster-badge">Featured</span></div>
+    <div class="poster-heading"><div><p class="eyebrow">CLUB ANNOUNCEMENT</p><h2 id="posterTitle">Club announcement</h2></div></div>
     <img id="posterImage" class="poster-image" alt="Club announcement">
     <div id="posterControls" class="poster-controls hidden" aria-label="Announcement slideshow controls">
       <button id="posterPrev" class="poster-arrow" type="button" aria-label="Previous announcement">‹</button>
       <div id="posterIndicators" class="poster-indicators" aria-label="Choose announcement"></div>
       <button id="posterNext" class="poster-arrow" type="button" aria-label="Next announcement">›</button>
     </div>
-    <p id="posterCaption" class="poster-caption">Featured for a limited time.</p>
+    <p id="posterCaption" class="poster-caption"></p>
   </section>
     <section id="homeAuction" class="home-series hidden" aria-label="Auction"></section>
     <section id="homeHouses" class="home-houses hidden" aria-label="BPC House Cup"></section>
@@ -159,20 +159,20 @@
 
   <section id="view-leaderboard" class="view hidden">
     <div class="hero">
-      <div><p class="eyebrow">BPC SEASON · MONTHLY RANKINGS</p><h1>Every match counts.<br><span>Every point matters.</span></h1><p class="hero-sub">Follow the leaderboard, compare performance, and track the road to monthly awards.</p></div>
-      <div class="hero-stat"><span class="trophy"><svg class="ic ic-xl" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trophy"/></svg></span><b id="leaderboardMonthLabel">Monthly leaderboard</b><small>Updated from approved results</small></div>
+      <div><p class="eyebrow">BPC SEASON · MONTHLY RANKINGS</p><h1>Every match counts.<br><span>Every point matters.</span></h1></div>
+      <div class="hero-stat"><span class="trophy"><svg class="ic ic-xl" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trophy"/></svg></span><b id="leaderboardMonthLabel">Monthly leaderboard</b></div>
     </div>
     <div id="lbPodium" class="lb-podium hidden" aria-label="Top three players"></div>
     <button type="button" id="potmReplay" class="potm-btn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trophy"/></svg><span>Player of the Month</span><em>Open the card</em></button>
     <div class="toolbar"><div><label for="monthPicker">Competition month</label><input id="monthPicker" type="month"></div><button class="secondary" id="refreshLeaderboard">↻ Refresh</button></div>
     <div id="leaderboardStatus" class="status"></div>
     <div class="table-wrap"><table><thead><tr><th>#</th><th>Player</th><th>MP</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th><th>COBEG XI</th><th>Total MP vs COBEG XI</th><th>Award</th></tr></thead><tbody id="leaderboardBody"><tr><td colspan="13" class="empty">Loading leaderboard…</td></tr></tbody></table></div>
-    <p class="table-note">MP = counted matches · GF/GA = goals for/against · GD = goal difference. Pending or rejected results do not affect rankings.</p>
+    <details class="cl-info cl-note"><summary>Key</summary><div class="cl-info-body">MP = counted matches · GF/GA = goals for/against · GD = goal difference. Only approved results count.</div></details>
   </section>
 
   <section id="view-h2h" class="view hidden">
     <div class="h2h-hero">
-      <div class="h2h-hero-copy"><h1>Head to Head</h1><p>Pick any two players and see who really rules the rivalry.</p></div>
+      <div class="h2h-hero-copy"><h1>Head to Head</h1></div>
       <div class="h2h-pick">
         <label><span>Player one</span><select id="h2hA"><option value="">Choose player</option></select></label>
         <button type="button" class="h2h-swap" id="h2hSwap" title="Swap players" aria-label="Swap players">⇄</button>
@@ -180,7 +180,7 @@
       </div>
     </div>
     <div id="h2hResult" class="h2h-result"></div>
-    <div class="section-head compact legends-head"><div><h2>BPC Stars</h2><p>Top scorers and clean-sheet kings, across all time and any month you pick.</p></div></div>
+    <div class="section-head compact legends-head"><div><h2>BPC Stars</h2></div></div>
     <div class="toolbar"><div><label for="legendsMonth">Month</label><input id="legendsMonth" type="month"></div></div>
     <div id="legendsGrid" class="legends-grid"></div>
   </section>
@@ -193,10 +193,9 @@
   </section>
   <section id="view-account" class="view hidden">
     <div class="auth-grid">
-      <aside class="auth-side"><span class="auth-mark">BPC</span><h3>Your matches.<br>Your table.</h3><p>One account per player. Send in your results, follow your fixtures and see where you stand in the monthly race.</p>
-        <ul class="auth-points"><li>Results count once an admin approves them</li><li>Your dashboard shows stats, deadlines and tournament fixtures</li><li>Reach the monthly award with 40 matches, 25 of them against COBEG XI</li></ul></aside>
+      <aside class="auth-side"><span class="auth-mark">BPC</span><h3>Your matches.<br>Your table.</h3><p>One account per player.</p></aside>
       <div class="auth-main">
-        <div class="section-head"><h2 id="authTitle">Welcome back</h2><p>Sign in to submit results and view your personal match records.</p></div>
+        <div class="section-head"><h2 id="authTitle">Welcome back</h2></div>
         <form id="authForm" class="panel">
           <label id="displayNameLabel" class="hidden">Display name<input id="displayName" autocomplete="name" placeholder="Your name"></label>
           <label>Email address<input id="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
@@ -211,7 +210,7 @@
   </section>
 
   <section id="view-submit" class="view hidden">
-    <div class="section-head"><p class="eyebrow">MATCH CENTRE</p><h2>Submit a result</h2><p>Enter the final score exactly as played. An admin will review the submission.</p></div>
+    <div class="section-head"><p class="eyebrow">MATCH CENTRE</p><h2>Submit a result</h2><p>An admin approves each result before it counts.</p></div>
     <div class="form-grid">
       <form id="matchForm" class="panel">
         <div class="opp-search"><label>Search opponent<input id="oppSearch" type="search" placeholder="Type a name to find a player" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="oppSearchList"></label><div id="oppSearchList" class="opp-list hidden" role="listbox" aria-label="Matching players"></div></div>
@@ -231,13 +230,13 @@
         <label>Notes (optional)<textarea id="matchNotes" maxlength="500" rows="3" placeholder="Any useful context"></textarea></label>
         <button class="primary" type="submit" id="matchSubmit">Submit result</button><div id="matchMessage" class="status"></div>
       </form>
-      <aside class="panel soft"><h3>Monthly rules</h3><ul><li>Maximum 80 counted matches per month.</li><li>Maximum 5 counted matches against the same opponent per month.</li><li>Monthly award: at least 40 counted matches, including 25 against COBEG XI players, covering at least 5 different COBEG XI players.</li></ul><p class="small">Submitting a result does not count it automatically. It must be approved. <a href="#/rules" data-view="rules">All rules</a></p></aside>
+      <aside class="panel soft cl-aside"><details class="cl-info"><summary>Monthly rules</summary><div class="cl-info-body"><ul><li>Maximum 80 counted matches per month.</li><li>Maximum 5 counted matches against the same opponent per month.</li><li>Monthly award: at least 40 counted matches, including 25 against COBEG XI players, covering at least 5 different COBEG XI players.</li></ul><p><a href="#/rules" data-view="rules">All rules</a></p></div></details></aside>
     </div>
   </section>
 
   <section id="view-history" class="view hidden">
-    <div class="section-head"><p class="eyebrow">MATCH RECORDS</p><h2>Match history</h2><p id="historyIntro">Browse approved match results. Sign in to see your own complete history.</p></div>
-    <div id="historySignIn" class="panel soft"><p>Sign in to view your personal match history, including pending submissions.</p><button class="primary" data-view="account">Sign in</button></div>
+    <div class="section-head"><p class="eyebrow">MATCH RECORDS</p><h2>Match history</h2><p id="historyIntro"></p></div>
+    <div id="historySignIn" class="panel soft"><p>Sign in to see your match history.</p><button class="primary" data-view="account">Sign in</button></div>
     <div id="historyContent" class="hidden">
       <div class="toolbar"><div><label for="historyMonth">Filter by month</label><input id="historyMonth" type="month"></div><button class="secondary" id="refreshHistory">↻ Refresh</button></div>
       <div id="historyStatus" class="status"></div>
@@ -246,7 +245,7 @@
   </section>
 
   <section id="view-rules" class="view hidden">
-    <div class="section-head"><p class="eyebrow">CLUB RULES</p><h2 id="rulesTitle">Rules</h2><p id="rulesSubtitle">How matches count, how the monthly award works, and how BPC competitions are run.</p></div>
+    <div class="section-head"><p class="eyebrow">CLUB RULES</p><h2 id="rulesTitle">Rules</h2><p id="rulesSubtitle"></p></div>
     <div class="rl-layout">
       <nav class="rl-toc" id="rulesToc" aria-label="On this page"></nav>
       <div class="rl-body" id="rulesBody"></div>
@@ -254,7 +253,7 @@
     <p class="small rl-updated" id="rulesUpdated"></p>
     <form id="rulesEdit" class="panel ab-edit rl-edit hidden">
       <h3>Edit rules</h3>
-      <p class="small">Only admins see this form. Formatting: start a line with <b>- </b> for a bullet point, wrap words in <b>**double stars**</b> for bold, and leave a blank line between paragraphs. Links: <b>[See tournaments](#/tournaments)</b>.</p>
+      <details class="cl-info"><summary>Formatting help</summary><div class="cl-info-body">Start a line with <b>- </b> for a bullet, wrap words in <b>**double stars**</b> for bold, leave a blank line between paragraphs. Links: <b>[See tournaments](#/tournaments)</b>.</div></details>
       <fieldset><legend>Page header</legend>
         <label>Page title<input id="rlTitleIn" maxlength="60" placeholder="Rules"></label>
         <label>Subtitle<input id="rlSubtitleIn" maxlength="200" placeholder="How matches count, how the monthly award works, and how BPC competitions are run."></label>
@@ -276,7 +275,7 @@
     </div>
     <form id="aboutEdit" class="panel ab-edit hidden">
       <h3>Edit About page</h3>
-      <p class="small">Only admins see this form. Every text on the page can be changed here. Leave a box empty to use the default text.</p>
+      <p class="small">Leave a box empty to use the default text.</p>
       <fieldset><legend>Page header</legend>
         <label>Page title<input id="abTitleIn" maxlength="60" placeholder="About BPC"></label>
         <label>Subtitle<input id="abSubtitleIn" maxlength="160" placeholder="Brahmanbaria Pes Club: who we are and how the club is run."></label>
@@ -438,7 +437,7 @@
     </thead>
     <tbody id="playersBody"></tbody>
   </table>
-</div>      <p class="small">To make another admin, use Supabase SQL Editor after they create an account: <code>update public.profiles set role='admin' where id='AUTH_USER_UUID';</code></p>
+</div>      
     </div>
   </section>
 
@@ -496,15 +495,15 @@
   <section id="view-auction" class="view hidden"><div id="auctionPage"></div></section>
   <section id="view-academy" class="view hidden"><button type="button" class="ghost au-back" data-view-go="tournaments">Tournaments</button><div id="academyPage"></div></section>
   <section id="view-tournaments" class="view hidden">
-    <div class="tn-masthead"><h2>Tournaments</h2><p>Register, follow your fixtures, and send in scores before the deadline. Tournament results are kept separate from friendly-match statistics.</p></div>
+    <div class="tn-masthead"><h2>Tournaments</h2></div>
     <div id="auctionStrip" class="sr-strip hidden"></div>
-    <button type="button" class="ac-strip" data-academy-open><span class="ac-strip-crests"><i style="background:#1d4ed8">M</i><i style="background:#13a46b">A</i></span><span><b>Main v Academy</b><small>Weekly Friday fixture · squads, games, records</small></span><span class="ac-strip-go">Open</span></button>
+    <button type="button" class="ac-strip" data-academy-open><span class="ac-strip-crests"><i style="background:#1d4ed8">M</i><i style="background:#13a46b">A</i></span><span><b>Main v Academy</b><small>Weekly Friday fixture</small></span><span class="ac-strip-go">Open</span></button>
     <div id="tournamentStatus" class="status"></div>
-    <div id="tournamentAdminPanel" class="tn-createbar hidden"><div><b>Run a tournament</b><span class="small">Choose a format, decide how players join and how scores work, and open sign-ups in three steps.</span></div><button type="button" class="primary" id="tnCreateBtn">Create tournament</button></div>
+    <div id="tournamentAdminPanel" class="tn-createbar hidden"><div><b>Run a tournament</b></div><button type="button" class="primary" id="tnCreateBtn">Create tournament</button></div>
     <details id="tnManagersPanel" class="panel tn-mgr-panel hidden">
-      <summary><span class="tn-mgr-key" aria-hidden="true">&#128273;</span><span class="tn-mgr-title"><b>Tournament managers</b><span class="small">Give a trusted member control of this page only. Full admins only.</span></span><span class="tn-count" id="tnManagersCount">0</span></summary>
+      <summary><span class="tn-mgr-key" aria-hidden="true">&#128273;</span><span class="tn-mgr-title"><b>Tournament managers</b></span><span class="tn-count" id="tnManagersCount">0</span></summary>
       <form id="tnManagerForm" class="inline-form"><select id="tnManagerAccount" required aria-label="Registered account"></select><button class="primary" type="submit">Grant access</button></form>
-      <p class="small tn-mgr-note">Managers can create tournaments, approve entrants and scores, set deadlines, and end or archive tournaments. They cannot reach Funds, Admin, branding, or other site settings.</p>
+      <p class="small tn-mgr-note">Managers run tournaments only. No access to Funds, Admin or site settings.</p>
       <div id="tnManagersStatus" class="status"></div>
       <div id="tnManagersList" class="tn-mgr-list"></div>
     </details>
@@ -514,7 +513,7 @@
   </section>
 
   <section id="view-official" class="view hidden">
-    <div class="section-head"><p class="eyebrow">BPC COMPETITION RECORDS</p><h2>Official Matches</h2><p>Track BPC players' results against outside opponents. Only the designated editor and admins can manage records.</p></div>
+    <div class="section-head"><p class="eyebrow">BPC COMPETITION RECORDS</p><h2>Official Matches</h2><p>BPC players' results against outside opponents.</p></div>
     <div class="official-tabs" role="tablist" aria-label="Official standings views">
       <button type="button" class="primary" id="officialAllTimeTab">All-time standings</button>
       <button type="button" class="secondary" id="officialSeasonTab">Season standings</button>
