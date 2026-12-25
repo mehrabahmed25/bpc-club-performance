@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="en" class="cl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#101d35">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="BPC"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Brahmanbaria Pes Club — Official Website</title>
+<meta name="description" content="Official website of Brahmanbaria Pes Club (BPC), an eFootball club in Bangladesh: monthly leaderboard, player profiles, tournaments, the BPC Trio and match highlights.">
+<link rel="canonical" href="https://mehrabahmed25.github.io/bpc-club-performance/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Brahmanbaria Pes Club">
+<meta property="og:title" content="Brahmanbaria Pes Club — Official Website">
+<meta property="og:description" content="eFootball leagues, monthly awards, tournaments and the BPC Trio. Play, submit your score and climb the table.">
+<meta property="og:url" content="https://mehrabahmed25.github.io/bpc-club-performance/">
+<meta property="og:image" content="https://mehrabahmed25.github.io/bpc-club-performance/icons/og-image.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Brahmanbaria Pes Club crest on a floodlit pitch">
+<meta property="og:locale" content="en_US">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Brahmanbaria Pes Club — Official Website">
+<meta name="twitter:description" content="eFootball leagues, monthly awards, tournaments and the BPC Trio.">
+<meta name="twitter:image" content="https://mehrabahmed25.github.io/bpc-club-performance/icons/og-image.png">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SportsOrganization","name":"Brahmanbaria Pes Club","alternateName":"BPC","sport":"eFootball","url":"https://mehrabahmed25.github.io/bpc-club-performance/","logo":"https://mehrabahmed25.github.io/bpc-club-performance/icons/icon-512.png","sameAs":["https://www.facebook.com/bpc.efootball"],"location":{"@type":"Place","name":"Brahmanbaria, Bangladesh"}}</script>
+<script>try{(function(){var t=JSON.parse(localStorage.getItem("bpc_theme")||"null"),n=Date.now(),pv=localStorage.getItem("bpc_theme_preview"),k=pv||(t&&t.name&&n>=Date.parse(t.start)&&(!t.end||n<Date.parse(t.end))?t.name:"");if(k){document.documentElement.classList.add("th-on","theme-"+k);}})();}catch(e){}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,700;12..96,800&display=swap">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="clean.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../config.js"></script>
+</head>
+<body>
+<a class="cl-preview" href="../">Preview · Back to live site</a>
+<div id="bellPanel" class="bell-panel hidden" role="dialog" aria-label="Notifications"><div class="bell-head"><b>Notifications</b><button type="button" class="bell-x" id="bellClose" aria-label="Close notifications">&times;</button></div><div id="bellList" class="bell-list"></div></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3M12 13v4M8 21h8M9 17h6v4H9z"/></symbol>
+<symbol id="i-ball" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5l3.8 2.8-1.5 4.4H9.7l-1.5-4.4zM12 3v4.5M15.8 10.3l4.6-1.4M14.3 14.7l2.8 3.9M9.7 14.7l-2.8 3.9M8.2 10.3L3.6 8.9"/></symbol>
+<symbol id="i-boot" viewBox="0 0 24 24"><path d="M5 4h6v6l7 3a3 3 0 0 1 2 3v1H4z"/><path d="M4 20h16M8 17v3M12 17v3M16 17v3"/></symbol>
+<symbol id="i-glove" viewBox="0 0 24 24"><path d="M7 21v-6L4 11a1.5 1.5 0 0 1 2.2-2L8 10.5V5a1.5 1.5 0 0 1 3 0v5V3.5a1.5 1.5 0 0 1 3 0V10V5a1.5 1.5 0 0 1 3 0v6a8 8 0 0 1-2 5v5z"/></symbol>
+<symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 3c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5 0 2 1 3 2 3 0-4-1-6.5.5-9z"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9" r="2.6"/><path d="M3 20a6 6 0 0 1 12 0M14.5 15.2A5 5 0 0 1 21 20"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M8 14h2M12 14h2M16 14h.5M8 17h2M12 17h2"/></symbol>
+<symbol id="i-hundred" viewBox="0 0 24 24"><path d="M4 8l2-1.5V17"/><rect x="9" y="6.5" width="5" height="10.5" rx="2.5"/><rect x="16" y="6.5" width="5" height="10.5" rx="2.5"/></symbol>
+<symbol id="i-whistle" viewBox="0 0 24 24"><circle cx="9" cy="14" r="5"/><path d="M13 11h8v4h-4M9 9V5M6.5 9.5L5 7M11.5 9.5L13 7"/></symbol>
+</defs></svg>
+<div id="thBg" class="th-bg" aria-hidden="true"></div>
+<div class="nn-bg" aria-hidden="true"><svg viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice" focusable="false">
+<defs><linearGradient id="nnSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0b2e"/><stop offset=".45" stop-color="#5b1a6e"/><stop offset=".72" stop-color="#e2416f"/><stop offset=".86" stop-color="#ff9a4a"/></linearGradient>
+<linearGradient id="nnSun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe066"/><stop offset=".6" stop-color="#ff7a59"/><stop offset="1" stop-color="#ff3d8b"/></linearGradient>
+<linearGradient id="nnSea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a1460"/><stop offset="1" stop-color="#12062a"/></linearGradient>
+<clipPath id="nnSunClip"><rect x="0" y="0" width="1600" height="742"/></clipPath>
+<mask id="nnStripes"><rect x="500" y="440" width="600" height="320" fill="#fff"/><g fill="#000"><rect x="500" y="600" width="600" height="6"/><rect x="500" y="630" width="600" height="9"/><rect x="500" y="662" width="600" height="12"/><rect x="500" y="696" width="600" height="15"/><rect x="500" y="728" width="600" height="18"/></g></mask></defs>
+<rect width="1600" height="1000" fill="url(#nnSky)"/>
+<g class="nn-stars" fill="#fff"><circle cx="120" cy="90" r="1.6"/><circle cx="340" cy="160" r="1.1"/><circle cx="610" cy="70" r="1.4"/><circle cx="880" cy="130" r="1"/><circle cx="1130" cy="60" r="1.5"/><circle cx="1390" cy="150" r="1.2"/><circle cx="1520" cy="80" r="1"/><circle cx="250" cy="260" r="1"/><circle cx="1260" cy="250" r="1.1"/></g>
+<g clip-path="url(#nnSunClip)"><circle class="nn-sun" cx="800" cy="640" r="250" fill="url(#nnSun)" mask="url(#nnStripes)"/></g>
+<g class="nn-city" fill="#2a0d45"><rect x="120" y="640" width="60" height="102"/><rect x="186" y="600" width="46" height="142"/><rect x="238" y="660" width="70" height="82"/><rect x="314" y="620" width="40" height="122"/><rect x="1180" y="630" width="54" height="112"/><rect x="1240" y="590" width="40" height="152"/><rect x="1286" y="650" width="76" height="92"/><rect x="1368" y="610" width="48" height="132"/><rect x="1422" y="664" width="64" height="78"/></g>
+<g class="nn-win" fill="#ffcf5a"><rect x="196" y="616" width="6" height="6"/><rect x="214" y="640" width="6" height="6"/><rect x="250" y="676" width="6" height="6"/><rect x="1250" y="606" width="6" height="6"/><rect x="1262" y="640" width="6" height="6"/><rect x="1300" y="668" width="6" height="6"/><rect x="1380" y="630" width="6" height="6"/></g>
+<rect y="742" width="1600" height="258" fill="url(#nnSea)"/>
+<g class="nn-glints" stroke="#ff7ab3" stroke-width="3" stroke-linecap="round" opacity=".55"><line x1="700" y1="770" x2="900" y2="770"/><line x1="730" y1="800" x2="870" y2="800"/><line x1="760" y1="834" x2="840" y2="834"/><line x1="780" y1="870" x2="820" y2="870"/></g>
+<g class="nn-palms" fill="#12062a"><path d="M80 1000 C 96 860 112 760 150 640 L 160 644 C 128 760 116 870 108 1000 Z"/><path d="M150 642 C 90 600 40 610 0 650 C 60 620 110 630 150 650 Z"/><path d="M152 640 C 140 570 90 540 40 548 C 100 560 130 590 148 646 Z"/><path d="M152 640 C 190 580 250 570 300 590 C 240 590 200 610 156 648 Z"/><path d="M154 642 C 220 630 270 660 300 710 C 250 670 200 660 156 652 Z"/><path d="M150 646 C 110 670 80 710 70 760 C 100 710 130 685 154 656 Z"/>
+<path d="M1500 1000 C 1490 880 1470 790 1430 690 L 1440 686 C 1484 790 1504 880 1528 1000 Z"/><path d="M1434 690 C 1490 650 1550 650 1600 690 C 1540 668 1490 676 1436 700 Z"/><path d="M1434 690 C 1430 620 1470 590 1520 590 C 1470 610 1450 640 1440 696 Z"/><path d="M1432 690 C 1380 640 1320 640 1280 670 C 1340 660 1390 670 1430 700 Z"/><path d="M1432 692 C 1380 700 1340 740 1330 790 C 1360 740 1400 716 1436 702 Z"/></g>
+</svg></div>
+<svg class="sbg" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+<defs><marker id="sbgAh" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#13a46b" fill-opacity=".6"/></marker></defs>
+<text class="sbg-num" x="120" y="330" style="font-size:230px" transform="rotate(-8 120 330)">10</text><text class="sbg-num" x="1010" y="930" style="font-size:210px" transform="rotate(6 1010 930)">7</text><text class="sbg-num" x="560" y="960" style="font-size:170px" transform="rotate(-4 560 960)">9</text><text class="sbg-num" x="330" y="170" style="font-size:120px" transform="rotate(5 330 170)">14</text>
+<g fill="none" stroke="#1c3f96" stroke-opacity=".10" stroke-width="3"><rect x="40" y="40" width="1520" height="920" rx="6"/><path d="M800 40V960"/><circle cx="800" cy="500" r="130"/><rect x="40" y="250" width="230" height="500"/><rect x="40" y="380" width="84" height="240"/><path d="M270 410A120 120 0 0 1 270 590"/><rect x="1330" y="250" width="230" height="500"/><rect x="1476" y="380" width="84" height="240"/><path d="M1330 410A120 120 0 0 0 1330 590"/></g>
+<g fill="none" stroke="#1c3f96" stroke-opacity=".24" stroke-width="3.5"><circle class="sbg-mk" cx="430" cy="260" r="17"/><circle class="sbg-mk" style="animation-delay:.6s" cx="430" cy="740" r="17"/><circle class="sbg-mk" style="animation-delay:1.2s" cx="640" cy="420" r="17"/><circle class="sbg-mk" style="animation-delay:1.8s" cx="1000" cy="640" r="17"/><path d="M938 178l28 28m0-28l-28 28M1238 808l28 28m0-28l-28 28M210 500l28 28m0-28l-28 28"/></g>
+<g fill="none" stroke="#13a46b" stroke-opacity=".55" stroke-width="3.5" stroke-linecap="round"><path class="sbg-run" pathLength="100" d="M448 742C600 800 760 780 860 700" marker-end="url(#sbgAh)"/><path class="sbg-run sbg-r2" pathLength="100" d="M660 425C820 470 900 560 985 630" marker-end="url(#sbgAh)"/></g>
+<path d="M150 880C380 520 760 360 1160 200" fill="none" stroke="#e39a12" stroke-opacity=".5" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="2 13"/>
+<g class="sbg-ball"><g><g fill="none" stroke="#1c3f96" stroke-opacity="0.55" stroke-width="2.2" stroke-linejoin="round"><circle r="26" fill="#f6f9ff"/><polygon points="0.0,-9.4 8.9,-2.9 5.5,7.6 -5.5,7.6 -8.9,-2.9" fill="#1c3f96" fill-opacity="0.55"/><path d="M0.0 -9.4L0.0 -25.5"/><path d="M8.9 -2.9L24.2 -7.9"/><path d="M5.5 7.6L15.0 20.6"/><path d="M-5.5 7.6L-15.0 20.6"/><path d="M-8.9 -2.9L-24.2 -7.9"/><path d="M0.0 -25.5L11.0 -15.1L24.2 -7.9"/><path d="M24.2 -7.9L17.8 5.8L15.0 20.6"/><path d="M15.0 20.6L0.0 18.7L-15.0 20.6"/><path d="M-15.0 20.6L-17.8 5.8L-24.2 -7.9"/><path d="M-24.2 -7.9L-11.0 -15.1L0.0 -25.5"/></g></g></g>
+<g class="sbg-cities" transform="translate(1215 250)"><path class="sbg-route" pathLength="100" d="M150 290L110 210L50 120L40 30" fill="none" stroke="#1c3f96" stroke-opacity=".16" stroke-width="1.6"/><path class="sbg-route" pathLength="100" d="M150 290L190 210L250 120L260 30" fill="none" stroke="#1c3f96" stroke-opacity=".16" stroke-width="1.6"/><path class="sbg-route" pathLength="100" d="M20 210L50 120L150 120L250 120L280 210" fill="none" stroke="#1c3f96" stroke-opacity=".16" stroke-width="1.6"/><path class="sbg-route" pathLength="100" d="M110 210L150 120L150 30" fill="none" stroke="#1c3f96" stroke-opacity=".16" stroke-width="1.6"/><path class="sbg-route" pathLength="100" d="M190 210L150 120" fill="none" stroke="#1c3f96" stroke-opacity=".16" stroke-width="1.6"/><path class="sbg-route" pathLength="100" d="M40 30L150 30L260 30" fill="none" stroke="#1c3f96" stroke-opacity=".16" stroke-width="1.6"/><circle class="sbg-city" style="animation-delay:0.00s" cx="40" cy="30" r="5" fill="#e39a12"/><text x="40" y="49" text-anchor="middle">Ronaldinho</text><circle class="sbg-city" style="animation-delay:0.45s" cx="150" cy="30" r="5" fill="#e39a12"/><text x="150" y="49" text-anchor="middle">Van Basten</text><circle class="sbg-city" style="animation-delay:0.90s" cx="260" cy="30" r="5" fill="#e39a12"/><text x="260" y="49" text-anchor="middle">Pelé</text><circle class="sbg-city" style="animation-delay:1.35s" cx="50" cy="120" r="5" fill="#e39a12"/><text x="50" y="139" text-anchor="middle">Kaká</text><circle class="sbg-city" style="animation-delay:1.80s" cx="150" cy="120" r="5" fill="#e39a12"/><text x="150" y="139" text-anchor="middle">Maradona</text><circle class="sbg-city" style="animation-delay:2.25s" cx="250" cy="120" r="5" fill="#e39a12"/><text x="250" y="139" text-anchor="middle">Cruyff</text><circle class="sbg-city" style="animation-delay:2.70s" cx="20" cy="210" r="5" fill="#e39a12"/><text x="20" y="229" text-anchor="middle">Maldini</text><circle class="sbg-city" style="animation-delay:3.15s" cx="110" cy="210" r="5" fill="#e39a12"/><text x="110" y="229" text-anchor="middle">Rijkaard</text><circle class="sbg-city" style="animation-delay:3.60s" cx="190" cy="210" r="5" fill="#e39a12"/><text x="190" y="229" text-anchor="middle">Beckenbauer</text><circle class="sbg-city" style="animation-delay:4.05s" cx="280" cy="210" r="5" fill="#e39a12"/><text x="280" y="229" text-anchor="middle">Cafu</text><circle class="sbg-city" style="animation-delay:4.50s" cx="150" cy="290" r="5" fill="#e39a12"/><text x="150" y="309" text-anchor="middle">Kahn</text><text class="sbg-cap" x="150" y="345" text-anchor="middle">Legends XI</text></g>
+</svg>
+
+
+
+<header class="topbar">
+  <a class="brand" href="#" data-view="home"><img id="siteLogo" class="brand-logo is-crest" src="../icons/icon-192.png" alt="Brahmanbaria Pes Club logo"><span id="siteLogoFallback" class="brand-mark hidden">BPC</span><span><b id="siteBrandName">Brahmanbaria Pes Club</b><small id="siteBrandSubtitle">Official Website</small></span></a>
+  <button id="bellBtn" class="bell hidden" type="button" aria-label="Notifications" aria-expanded="false" aria-controls="bellPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6.5 2 6.5H4S6 14 6 9"/><path d="M10 19a2 2 0 0 0 4 0"/></svg><span class="bell-n hidden" id="bellCount"></span></button>
+  <button id="menuBtn" class="mobile-menu" aria-label="Open menu">☰</button>
+  <nav id="nav">
+    <button data-view="home" class="navlink active">Home</button>
+    <div class="navgroup"><button type="button" class="navgroup-btn" aria-expanded="false" aria-haspopup="true">Matches</button>
+      <div class="navmenu">
+        <button data-view="submit" class="navlink auth-only hidden">Submit result</button>
+        <button data-view="h2h" class="navlink">Head to Head</button>
+        <button data-view="history" class="navlink">Match history</button>
+        <button data-view="official" class="navlink">Official Matches</button>
+      </div></div>
+    <button data-view="tournaments" class="navlink">Tournaments</button>
+    <button data-view="leaderboard" class="navlink">Leaderboard</button>
+    <button data-view="account" class="navlink" id="accountNav">Sign in</button>
+    <div class="navgroup"><button type="button" class="navgroup-btn" aria-expanded="false" aria-haspopup="true">More</button>
+      <div class="navmenu">
+        <button data-view="about" class="navlink">About BPC</button>
+        <button data-view="rules" class="navlink">Rules</button>
+        <button data-view="stories" class="navlink">Stories</button>
+        <button data-view="funds" id="fundsNav" class="navlink hidden">BPC Funds</button>
+        <button data-view="admin" class="navlink admin-only hidden">Admin</button>
+      </div></div>
+  </nav>
+</header>
+<main>
+  <section id="pauseNotice" class="pause-notice hidden" role="status" aria-live="polite">
+    <div class="pn-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></div>
+    <div class="pn-text">
+      <h2>BPC is taking a short break</h2>
+      <p>Logins, results, the leaderboard and tournaments are paused while we sort out our hosting. <b>We're coming back today. This message disappears by itself the moment we're live.</b></p>
+      <p class="pn-small">Your results, stats and accounts are safe. Nothing has been lost. Please don't re-submit matches; anything you sent before the break is still saved.</p>
+    </div>
+  </section>
+  <section id="view-home" class="view">
+    <div class="nn-strip hidden" id="nnStrip" role="status"></div>
+    <section id="homeSpot" class="spot hidden" aria-label="Club spotlight"></section>
+    <section id="homeClips" class="clips hidden" aria-roledescription="carousel" aria-label="Highlight clips"></section>
+    <div class="home-hero sdm-hero">
+      <svg class="sdm-art" viewBox="0 0 1200 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="stBeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9b0" stop-opacity=".6"/><stop offset="1" stop-color="#ffe9b0" stop-opacity="0"/></linearGradient>
+          <linearGradient id="stGrass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a5e3f"/><stop offset="1" stop-color="#17ad71"/></linearGradient>
+          <linearGradient id="stStand" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#20397a"/><stop offset="1" stop-color="#0b1838"/></linearGradient>
+          <pattern id="stCrowd" width="14" height="10" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.6" fill="#fff" opacity=".22"/><circle cx="10" cy="8" r="1.6" fill="#f6b73c" opacity=".3"/></pattern>
+        </defs>
+        <g fill="#fff" opacity=".55"><circle cx="90" cy="30" r="1.4"/><circle cx="300" cy="18" r="1"/><circle cx="520" cy="40" r="1.3"/><circle cx="800" cy="22" r="1"/><circle cx="960" cy="52" r="1.2"/><circle cx="1120" cy="26" r="1"/><circle cx="420" cy="70" r="1"/></g>
+        <g class="sdm-beams"><polygon points="176,44 -40,340 520,340" fill="url(#stBeam)" opacity=".3"/><polygon points="690,44 420,340 980,340" fill="url(#stBeam)" opacity=".3"/><polygon points="1090,44 860,340 1260,340" fill="url(#stBeam)" opacity=".3"/></g>
+        <path d="M-10 186 Q600 120 1210 186 V262 H-10Z" fill="url(#stStand)"/>
+        <path d="M-10 186 Q600 120 1210 186 V262 H-10Z" fill="url(#stCrowd)"/>
+        <path d="M-10 186 Q600 120 1210 186" fill="none" stroke="#f6b73c" stroke-opacity=".55" stroke-width="2"/>
+        <g fill="#0a1530" stroke="#3a4f86" stroke-width="2"><rect x="171" y="44" width="10" height="170"/><rect x="685" y="44" width="10" height="150"/><rect x="1085" y="44" width="10" height="170"/></g>
+        <g class="sdm-lamps" fill="#fff3cf"><rect x="148" y="22" width="56" height="26" rx="5"/><rect x="662" y="22" width="56" height="26" rx="5"/><rect x="1062" y="22" width="56" height="26" rx="5"/></g>
+        <g fill="#b88a25"><circle cx="162" cy="35" r="3.2"/><circle cx="176" cy="35" r="3.2"/><circle cx="190" cy="35" r="3.2"/><circle cx="676" cy="35" r="3.2"/><circle cx="690" cy="35" r="3.2"/><circle cx="704" cy="35" r="3.2"/><circle cx="1076" cy="35" r="3.2"/><circle cx="1090" cy="35" r="3.2"/><circle cx="1104" cy="35" r="3.2"/></g>
+        <polygon points="-120,340 1320,340 1010,250 190,250" fill="url(#stGrass)"/>
+        <g fill="#fff" opacity=".07"><polygon points="120,340 360,340 394,250 300,250"/><polygon points="600,340 840,340 806,250 600,250"/><polygon points="1080,340 1320,340 1010,250 908,250"/></g>
+        <g fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"><path d="M190 250H1010"/><path d="M600 250V340"/><ellipse cx="600" cy="298" rx="110" ry="26"/></g>
+        <circle cx="600" cy="298" r="3" fill="#fff" opacity=".7"/>
+      </svg>
+      <div class="home-hero-copy"><h1>Brahmanbaria Pes Club</h1><p>Friendly leagues, monthly awards and club tournaments.</p>
+        <div class="home-cta"><button class="primary" data-view="leaderboard">See the leaderboard</button><button class="ghost" data-view="tournaments">Join a tournament</button></div></div>
+      <div class="sdm-board" id="heroBoard"><div class="sdm-board-top"><span id="hbLabel">Matchday</span><span id="hbDots" class="sdm-dots" aria-hidden="true"></span></div><div class="sdm-board-main" id="hbMain" aria-live="polite"><b class="hb-s">BPC</b></div><div class="sdm-board-foot" id="hbFoot">Play. Submit. Climb.</div></div>
+    </div>
+    <section id="homeMatchday" class="md hidden" aria-label="Matchday"></section>
+    <div id="homeTicker" class="home-ticker hidden" aria-label="Recent results"></div>
+    <section id="uclPosterSection" class="poster-section hidden" aria-label="Club announcements">
+    <div class="poster-heading"><div><p class="eyebrow">CLUB ANNOUNCEMENT</p><h2 id="posterTitle">Club announcement</h2></div></div>
+    <img id="posterImage" class="poster-image" alt="Club announcement">
+    <div id="posterControls" class="poster-controls hidden" aria-label="Announcement slideshow controls">
+      <button id="posterPrev" class="poster-arrow" type="button" aria-label="Previous announcement">‹</button>
+      <div id="posterIndicators" class="poster-indicators" aria-label="Choose announcement"></div>
+      <button id="posterNext" class="poster-arrow" type="button" aria-label="Next announcement">›</button>
+    </div>
+    <p id="posterCaption" class="poster-caption"></p>
+  </section>
+    <section id="homeAuction" class="home-series hidden" aria-label="Auction"></section>
+    <section id="homeHouses" class="home-houses hidden" aria-label="BPC House Cup"></section>
+    <section id="homeTeam" class="home-team hidden" aria-label="Team of the month"></section>
+    <section id="homeStories" class="home-stories hidden" aria-label="Latest stories"></section>
+  </section>
+
+  <section id="view-leaderboard" class="view hidden">
+    <div class="hero">
+      <div><p class="eyebrow">BPC SEASON · MONTHLY RANKINGS</p><h1>Every match counts.<br><span>Every point matters.</span></h1></div>
+      <div class="hero-stat"><span class="trophy"><svg class="ic ic-xl" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trophy"/></svg></span><b id="leaderboardMonthLabel">Monthly leaderboard</b></div>
+    </div>
+    <div id="lbPodium" class="lb-podium hidden" aria-label="Top three players"></div>
+    <button type="button" id="potmReplay" class="potm-btn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trophy"/></svg><span>Player of the Month</span><em>Open the card</em></button>
+    <div class="toolbar"><div><label for="monthPicker">Competition month</label><input id="monthPicker" type="month"></div><button class="secondary" id="refreshLeaderboard">↻ Refresh</button></div>
+    <div id="leaderboardStatus" class="status"></div>
+    <div class="table-wrap"><table><thead><tr><th>#</th><th>Player</th><th>MP</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th><th>COBEG XI</th><th>Total MP vs COBEG XI</th><th>Award</th></tr></thead><tbody id="leaderboardBody"><tr><td colspan="13" class="empty">Loading leaderboard…</td></tr></tbody></table></div>
+    <details class="cl-info cl-note"><summary>Key</summary><div class="cl-info-body">MP = counted matches · GF/GA = goals for/against · GD = goal difference. Only approved results count.</div></details>
+  </section>
+
+  <section id="view-h2h" class="view hidden">
+    <div class="h2h-hero">
+      <div class="h2h-hero-copy"><h1>Head to Head</h1></div>
+      <div class="h2h-pick">
+        <label><span>Player one</span><select id="h2hA"><option value="">Choose player</option></select></label>
+        <button type="button" class="h2h-swap" id="h2hSwap" title="Swap players" aria-label="Swap players">⇄</button>
+        <label><span>Player two</span><select id="h2hB"><option value="">Choose player</option></select></label>
+      </div>
+    </div>
+    <div id="h2hResult" class="h2h-result"></div>
+    <div class="section-head compact legends-head"><div><h2>BPC Stars</h2></div></div>
+    <div class="toolbar"><div><label for="legendsMonth">Month</label><input id="legendsMonth" type="month"></div></div>
+    <div id="legendsGrid" class="legends-grid"></div>
+  </section>
+  <section id="view-player" class="view hidden">
+    <button type="button" class="pf-back" id="pfBack">← Back</button>
+    <div id="playerPage"></div>
+  </section>
+  <section id="view-stories" class="view hidden">
+    <div id="storiesPage"></div>
+  </section>
+  <section id="view-account" class="view hidden">
+    <div class="auth-grid">
+      <aside class="auth-side"><span class="auth-mark">BPC</span><h3>Your matches.<br>Your table.</h3><p>One account per player.</p></aside>
+      <div class="auth-main">
+        <div class="section-head"><h2 id="authTitle">Welcome back</h2></div>
+        <form id="authForm" class="panel">
+          <label id="displayNameLabel" class="hidden">Display name<input id="displayName" autocomplete="name" placeholder="Your name"></label>
+          <label>Email address<input id="email" type="email" autocomplete="email" required placeholder="you@example.com"></label>
+          <label>Password<input id="password" type="password" autocomplete="current-password" minlength="8" required placeholder="At least 8 characters"></label>
+          <button id="authSubmit" class="primary" type="submit">Sign in</button>
+          <button id="forgotPw" class="text-button" type="button">Forgot password?</button>
+          <button id="toggleAuth" class="text-button" type="button">Need an account? Create one</button>
+          <div id="authMessage" class="status"></div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <section id="view-submit" class="view hidden">
+    <div class="section-head"><p class="eyebrow">MATCH CENTRE</p><h2>Submit a result</h2><p>An admin approves each result before it counts.</p></div>
+    <div class="form-grid">
+      <form id="matchForm" class="panel">
+        <div class="opp-search"><label>Search opponent<input id="oppSearch" type="search" placeholder="Type a name to find a player" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="oppSearchList"></label><div id="oppSearchList" class="opp-list hidden" role="listbox" aria-label="Matching players"></div></div>
+        <label>Opponent type<select id="opponentType"><option value="cobeg">COBEG XI member</option><option value="other">Other opponent</option></select></label>
+        <label id="cobegOpponentLabel">COBEG XI opponent<select id="cobegOpponent" required><option value="">Loading members…</option></select></label>
+
+
+<label id="otherOpponentLabel" class="hidden">
+  Other opponent
+  <select id="otherOpponent" required>
+    <option value="">Choose registered player</option>
+  </select>
+</label> 
+        <label>Match date<input id="matchDate" type="date" required></label>
+        <div id="submitLimits" class="lim hidden" aria-live="polite"></div>
+        <div class="score-grid"><label>Your goals<input id="playerGoals" type="number" min="0" max="99" step="1" required></label><span class="vs">VS</span><label>Opponent goals<input id="opponentGoals" type="number" min="0" max="99" step="1" required></label></div>
+        <label>Notes (optional)<textarea id="matchNotes" maxlength="500" rows="3" placeholder="Any useful context"></textarea></label>
+        <button class="primary" type="submit" id="matchSubmit">Submit result</button><div id="matchMessage" class="status"></div>
+      </form>
+      <aside class="panel soft cl-aside"><details class="cl-info"><summary>Monthly rules</summary><div class="cl-info-body"><ul><li>Maximum 80 counted matches per month.</li><li>Maximum 5 counted matches against the same opponent per month.</li><li>Monthly award: at least 40 counted matches, including 25 against COBEG XI players, covering at least 5 different COBEG XI players.</li></ul><p><a href="#/rules" data-view="rules">All rules</a></p></div></details></aside>
+    </div>
+  </section>
+
+  <section id="view-history" class="view hidden">
+    <div class="section-head"><p class="eyebrow">MATCH RECORDS</p><h2>Match history</h2><p id="historyIntro"></p></div>
+    <div id="historySignIn" class="panel soft"><p>Sign in to see your match history.</p><button class="primary" data-view="account">Sign in</button></div>
+    <div id="historyContent" class="hidden">
+      <div class="toolbar"><div><label for="historyMonth">Filter by month</label><input id="historyMonth" type="month"></div><button class="secondary" id="refreshHistory">↻ Refresh</button></div>
+      <div id="historyStatus" class="status"></div>
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Submitted By</th><th>Complete Lineup</th><th>Score</th><th>Result</th><th>Pts</th><th>Lineup Sequence</th><th>Status</th><th>Counted</th></tr></thead><tbody id="historyBody"><tr><td colspan="9" class="empty">Sign in to load your history.</td></tr></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="view-rules" class="view hidden">
+    <div class="section-head"><p class="eyebrow">CLUB RULES</p><h2 id="rulesTitle">Rules</h2><p id="rulesSubtitle"></p></div>
+    <div class="rl-layout">
+      <nav class="rl-toc" id="rulesToc" aria-label="On this page"></nav>
+      <div class="rl-body" id="rulesBody"></div>
+    </div>
+    <p class="small rl-updated" id="rulesUpdated"></p>
+    <form id="rulesEdit" class="panel ab-edit rl-edit hidden">
+      <h3>Edit rules</h3>
+      <details class="cl-info"><summary>Formatting help</summary><div class="cl-info-body">Start a line with <b>- </b> for a bullet, wrap words in <b>**double stars**</b> for bold, leave a blank line between paragraphs. Links: <b>[See tournaments](#/tournaments)</b>.</div></details>
+      <fieldset><legend>Page header</legend>
+        <label>Page title<input id="rlTitleIn" maxlength="60" placeholder="Rules"></label>
+        <label>Subtitle<input id="rlSubtitleIn" maxlength="200" placeholder="How matches count, how the monthly award works, and how BPC competitions are run."></label>
+      </fieldset>
+      <div id="rlSections"></div>
+      <div class="ab-edit-act"><button type="button" class="secondary" id="rlAdd">Add a section</button></div>
+      <div class="ab-edit-act"><button class="primary" type="submit">Save rules</button><button class="secondary" type="button" id="rlUndo">Undo unsaved changes</button><button class="secondary" type="button" id="rlDefault">Start from the original rules</button></div>
+      <div id="rulesStatus" class="status"></div>
+    </form>
+  </section>
+
+  <section id="view-about" class="view hidden">
+    <div class="section-head"><p class="eyebrow">THE CLUB</p><h2 id="aboutTitle">About BPC</h2><p id="aboutSubtitle">Brahmanbaria Pes Club: who we are and how the club is run.</p></div>
+    <div class="ab-grid">
+      <article class="ab-card ab-intro"><img src="../icons/icon-192.png" alt="Brahmanbaria Pes Club crest" class="ab-crest" width="96" height="96"><div><h3 id="aboutIntroTitle">Brahmanbaria Pes Club</h3><div id="aboutIntro" class="ab-text"></div></div></article>
+      <article class="ab-card"><h3 id="aboutRunTitle">What we run</h3><ul class="ab-list" id="aboutRun"></ul></article>
+      <article class="ab-card"><h3 id="aboutComTitle">Management Committee</h3><div id="aboutCommittee"></div></article>
+      <article class="ab-card"><h3 id="aboutContactTitle">Contact</h3><div id="aboutContact" class="ab-text"></div><p><a class="ft-fb" href="https://www.facebook.com/bpc.efootball" target="_blank" rel="noopener">BPC on Facebook</a></p><p class="small"><a href="#/rules" data-view="rules">Read the club rules</a></p></article>
+    </div>
+    <form id="aboutEdit" class="panel ab-edit hidden">
+      <h3>Edit About page</h3>
+      <p class="small">Leave a box empty to use the default text.</p>
+      <fieldset><legend>Page header</legend>
+        <label>Page title<input id="abTitleIn" maxlength="60" placeholder="About BPC"></label>
+        <label>Subtitle<input id="abSubtitleIn" maxlength="160" placeholder="Brahmanbaria Pes Club: who we are and how the club is run."></label>
+      </fieldset>
+      <fieldset><legend>About the club</legend>
+        <label>Card heading<input id="abIntroTitleIn" maxlength="60" placeholder="Brahmanbaria Pes Club"></label>
+        <label>Text<textarea id="aboutIntroInput" rows="6" maxlength="2500" placeholder="A short history of the club: when and where it started, and what it stands for."></textarea></label>
+        <p class="small">Leave a blank line between paragraphs.</p>
+      </fieldset>
+      <fieldset><legend>What we run</legend>
+        <label>Card heading<input id="abRunTitleIn" maxlength="60" placeholder="What we run"></label>
+        <label>Items<textarea id="abRunIn" rows="6" maxlength="2000" placeholder="One item per line, as Title: description&#10;e.g. Monthly league: Friendly matches counted toward a monthly table and award."></textarea></label>
+        <p class="small">One item per line. Put a colon between the title and its description.</p>
+      </fieldset>
+      <fieldset><legend>Management Committee</legend>
+        <label>Card heading<input id="abComTitleIn" maxlength="60" placeholder="Management Committee"></label>
+        <label>Members<textarea id="aboutCommitteeInput" rows="5" maxlength="1500" placeholder="One person per line, as Name, Role&#10;e.g. Mehrab Ahmed Apu, President"></textarea></label>
+        <p class="small">One person per line, name and role separated by a comma.</p>
+      </fieldset>
+      <fieldset><legend>Contact</legend>
+        <label>Card heading<input id="abContactTitleIn" maxlength="60" placeholder="Contact"></label>
+        <label>Text<textarea id="abContactIn" rows="3" maxlength="800" placeholder="For questions, results or disputes, message the Management Committee on Facebook."></textarea></label>
+      </fieldset>
+      <div class="ab-edit-act"><button class="primary" type="submit">Save About page</button><button class="secondary" type="button" id="abReset">Undo unsaved changes</button></div>
+      <div id="aboutStatus" class="status"></div>
+    </form>
+  </section>
+
+  <section id="view-admin" class="view hidden">
+    <div class="section-head"><p class="eyebrow">ADMIN CONSOLE</p><h2>Admin console</h2><p>Your inbox first, then every club tool. Use the jump links to move between sections.</p></div>
+    <div id="adminDenied" class="panel soft">This section is only available to administrators.</div>
+    <div id="adminContent" class="hidden">
+      <section id="adminInbox" class="ai" aria-label="Admin inbox"></section>
+      <nav id="adminJump" class="ai-jump" aria-label="Admin sections"></nav>
+      <div class="section-head compact" id="adm-results"><h2>Results to approve</h2><p>Friendly matches waiting for a decision.</p></div>
+      <div class="toolbar"><button class="secondary" id="refreshPending">↻ Refresh pending</button><span id="pendingCount" class="pill">0 pending</span></div>
+      <div id="adminStatus" class="status"></div>
+      <div id="pendingList" class="pending-list"></div>
+      <div class="section-head compact"><h2>All match history</h2><p>View every submitted result, including approved, pending, and rejected matches. Delete a wrong entry from here; the month is recounted automatically.</p></div>
+      <div class="panel ai-recount"><div><b>Recount a month</b><p class="small">Re-applies the counting rules (5 per pair, 80 per player) to every approved match of the month, in the order they were approved. Check first to see what would change.</p></div><div class="ai-recount-row"><label>Month<input type="month" id="recountMonth"></label><button type="button" class="secondary" id="recountCheck">Check</button><button type="button" class="primary hidden" id="recountApply">Apply changes</button></div><div id="recountStatus" class="status"></div></div>
+      <div class="toolbar"><button type="button" class="secondary" id="toggleAllMatchHistory">Show all match history</button><button type="button" class="secondary" id="refreshAllMatchHistory">↻ Refresh all matches</button></div>
+      <div id="allMatchHistoryPanel" class="hidden">
+        <div class="panel" id="headToHeadSearchPanel">
+          <div class="section-head compact"><h3>Search matches between two players</h3><p>Includes both lineup directions and approved, rejected, and pending submissions.</p></div>
+          <div class="inline-form"><label>Player A<select id="headToHeadPlayerA"><option value="">Choose player</option></select></label><label>Player B<select id="headToHeadPlayerB"><option value="">Choose player</option></select></label><button type="button" class="primary" id="searchHeadToHead">Search</button><button type="button" class="secondary" id="clearHeadToHead">Clear search</button></div>
+        </div>
+        <div id="allMatchHistoryStatus" class="status"></div>
+        <div id="allMatchHistoryGroups"><div class="panel soft">Click “Show all match history” to load records.</div></div>
+      </div>
+            <div class="section-head compact"><h2>Article drafts</h2><p>Newsworthy matches are turned into articles automatically (English and Bangla). Review each draft, edit it if needed, then publish.</p></div>
+      <div class="toolbar"><button type="button" class="secondary" id="generateArticles">Generate now</button></div>
+      <div id="articleAdminStatus" class="status"></div>
+      <div id="articleTabs" class="st-tabs"></div>
+      <div id="articleAdminList" class="st-admin-list"></div>
+      <div class="section-head compact"><h2>BPC Houses</h2><p>Split the club into named houses that compete for a monthly House Cup. You choose the names, colours and mottos.</p></div>
+      <div class="panel" id="housesAdmin"></div>
+      <div class="section-head compact"><h2>Weekly roundup</h2><p>One post for the club group: results, top scorer, biggest win, the table and stories. Edit it if you like, then copy.</p></div>
+      <div class="panel ru-panel">
+        <div class="ru-bar"><label class="small">Week ending<input type="date" id="ruEnd"></label><span class="st-lang ru-lang" role="group" aria-label="Language"><button type="button" data-rulang="en" class="on">EN</button><button type="button" data-rulang="bn">বাংলা</button></span><button type="button" class="secondary" id="ruBuild">Write roundup</button></div>
+        <textarea id="ruText" rows="14" placeholder="Press “Write roundup” to draft this week’s post." aria-label="Roundup text"></textarea>
+        <div class="ru-bar"><button type="button" class="primary" id="ruCopy">Copy text</button><span id="ruStatus" class="status"></span></div>
+      </div>
+      <div class="section-head compact" id="adm-theme"><h2>Site theme</h2><p>Dress the whole site in a temporary theme. It switches on and off by itself on the dates you set, then the normal design returns.</p></div>
+      <form id="themeForm" class="panel nn-admin">
+        <fieldset class="th-pick"><legend>Theme</legend><div id="themePick" class="th-cards"></div></fieldset>
+        <div class="nn-admin-row"><label>Starts<input id="themeStart" type="datetime-local" required></label><label>Ends<input id="themeEnd" type="datetime-local"><small class="nn-hint">Leave empty to keep it on until you press End now.</small></label></div>
+        <label>Banner text<input id="themeText" maxlength="60" placeholder="Optional, e.g. Eid Mubarak"><small class="nn-hint">Replaces the title in the Home strip.</small></label>
+        <div id="themeCount" class="nn-admin-row"><label>Countdown to<input id="themeCountAt" type="datetime-local"><small class="nn-hint">Optional. Shows a countdown in the Home strip.</small></label><label>Countdown label<input id="themeCountLabel" maxlength="30" placeholder="e.g. Drop-in, Kick-off"></label></div>
+        <div id="themeFinal" class="th-final hidden">
+          <div class="nn-admin-row"><label>Finalist one<input id="themeTeamA" maxlength="40" placeholder="e.g. Titans"></label><label>Finalist two<input id="themeTeamB" maxlength="40" placeholder="e.g. Royals"></label></div>
+          <div class="nn-admin-row"><label>Final kicks off<input id="themeFinalAt" type="datetime-local"></label><label>Champion<input id="themeChampion" maxlength="40" placeholder="Fill in after the final"><small class="nn-hint">Saving a champion shows the champion screen to everyone once.</small></label></div>
+        </div>
+        <p id="themeNow" class="small"></p>
+        <div class="nn-admin-acts"><button class="primary" type="submit">Save</button><button class="secondary" type="button" id="themeEndNow">End now</button><button class="secondary" type="button" id="themePreview">Preview on this device</button></div>
+        <div id="themeStatus" class="status"></div>
+      </form>
+      <div class="section-head compact"><h2>Website branding</h2><p>Upload your official BPC logo and set the name shown in the website header.</p></div>
+      <form id="brandingForm" class="panel poster-admin-form">
+        <label>Club name<input id="brandNameInput" maxlength="80" value="Brahmanbaria Pes Club" required></label>
+        <label>Subtitle<input id="brandSubtitleInput" maxlength="100" value="Official Website" required></label>
+        <label>Upload club logo<input id="brandLogoFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+        <p class="small">Logo is optional. Use a square PNG with a transparent background for best results. JPG, PNG, WEBP, or GIF up to 8 MB.</p>
+        <button class="primary" id="saveBrandingBtn" type="submit">Save branding</button>
+        <div id="brandingStatus" class="status"></div>
+      </form>
+      <div class="section-head compact"><h2>Highlight clips</h2><p>Short clips of great passes, goals and saves play in a banner at the top of the Home page, newest first.</p></div>
+      <form id="clipForm" class="panel poster-admin-form">
+        <label>Clip title<input id="clipTitle" maxlength="80" required placeholder="e.g. Solo run from halfway"></label>
+        <label>Player<input id="clipPlayer" maxlength="60" placeholder="Who made it (optional)"></label>
+        <label>Type
+          <select id="clipKind"><option value="goal">Goal</option><option value="pass">Pass</option><option value="save">Save</option><option value="skill">Skill</option></select>
+        </label>
+        <label>Choose video<input id="clipFile" type="file" accept="video/mp4,video/webm,video/quicktime" required></label>
+        <p class="small">MP4 works on every phone. WEBM and MOV are accepted, but some iPhone MOV clips will not play on Android. Up to 30 MB and 60 seconds; 10 to 30 seconds loads fastest.</p>
+        <button class="primary" id="publishClipBtn" type="submit">Upload clip</button>
+        <div id="clipAdminStatus" class="status"></div>
+      </form>
+      <div id="clipAdminList" class="poster-admin-list"></div>
+      <div class="section-head compact" id="adm-spotlight"><h2>Home spotlight</h2><p>A message at the top of the Home page, with a button link (Discord, a form, a stream) and a poster. Reuse it for finals, events and big announcements.</p></div>
+      <form id="spotForm" class="panel spot-admin">
+        <label class="spot-on"><input type="checkbox" id="spotOn"> Show the spotlight on Home</label>
+        <div class="spot-grid">
+          <label>Small tag<input id="spotTag" maxlength="30" placeholder="e.g. Tonight"></label>
+          <label>Headline<input id="spotTitle" maxlength="90" placeholder="e.g. Are you guys ready for the final?" required></label>
+          <label class="wide">Message<textarea id="spotText" maxlength="240" rows="2" placeholder="Optional short line under the headline"></textarea></label>
+          <label>Button text<input id="spotBtn" maxlength="30" placeholder="e.g. Join us on Discord"></label>
+          <label>Button link<input id="spotUrl" type="url" placeholder="https://discord.gg/..."></label>
+          <label>Hide automatically after<input id="spotUntil" type="datetime-local"></label>
+          <label>Poster<select id="spotPosterType"><option value="matchup">Match poster (made by the site, no upload)</option><option value="image">Upload or pick an image</option><option value="none">No poster</option></select></label>
+        </div>
+        <fieldset id="spotMatchup" class="spot-fs"><legend>Match poster</legend>
+          <div class="spot-grid">
+            <label>Fill from a fixture<select id="spotTour"><option value="">Choose tournament</option></select></label>
+            <label>&nbsp;<select id="spotFixture" disabled><option value="">Choose fixture</option></select></label>
+            <label>Big word<input id="spotKicker" maxlength="20" placeholder="e.g. FINAL"></label>
+            <label>Competition<input id="spotComp" maxlength="40" placeholder="e.g. BPC Trio"></label>
+            <label>Side A<input id="spotA" maxlength="40"></label>
+            <label>Side B<input id="spotB" maxlength="40"></label>
+            <label>Kick-off / deadline<input id="spotAt" type="datetime-local"></label>
+          </div>
+        </fieldset>
+        <fieldset id="spotImage" class="spot-fs hidden"><legend>Poster image</legend>
+          <label>Upload a poster<input id="spotFile" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <label>Or pick an image already posted<select id="spotPosterId"><option value="">Choose a posted announcement</option></select></label>
+          <div id="spotPreview" class="spot-preview hidden"></div>
+          <p class="small">Uploads are shrunk on your device before sending (about 1200 px wide), so they stay light. JPG, PNG or WEBP up to 8 MB.</p>
+        </fieldset>
+        <div class="spot-actions"><button class="primary" type="submit">Save spotlight</button><button class="secondary" type="button" id="spotOff">Turn off</button></div>
+        <div id="spotStatus" class="status"></div>
+      </form>
+      <div class="section-head compact"><h2>Announcements</h2><p>Post an announcement image (champions, new tournaments, finals). Active announcements rotate on the Home page until you remove them.</p></div>
+      <form id="posterForm" class="panel poster-admin-form">
+        <label>Title<input id="posterUploadTitle" maxlength="120" placeholder="e.g. November champion" required></label>
+        <label>Choose poster image<input id="posterFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" required></label>
+        <p class="small">Use JPG, PNG, WEBP, or GIF. Maximum file size: 8 MB.</p>
+        <button class="primary" id="publishPosterBtn" type="submit">Post announcement</button>
+        <div id="posterAdminStatus" class="status"></div>
+      </form>
+      <div id="posterAdminList" class="poster-admin-list"></div>
+      <div class="section-head compact"><h2>Manage COBEG XI members</h2><p>Add members who count toward the award requirement.</p></div>
+      <form id="memberForm" class="inline-form panel"><input id="newMemberName" maxlength="100" required placeholder="New COBEG XI member name"><button class="primary" type="submit">Add member</button></form>
+      <div id="memberList" class="member-list"></div>
+      <div class="section-head compact"><h2>BPC Funds access</h2><p>Grant or remove access to the private BPC Funds page. Only administrators can manage access.</p></div>
+      <form id="fundsAccessForm" class="inline-form panel"><select id="fundsAccessAccount" required aria-label="Registered account"></select><button class="primary" type="submit">Grant access</button></form>
+      <div id="fundsAccessStatus" class="status"></div>
+      <div id="fundsAccessList" class="member-list"></div>
+      <div class="section-head compact"><h2>Player accounts</h2><p>Newly registered players appear here. Use Rename to fix a member's name; their past matches move to the new name automatically.</p></div>
+
+<div class="tn-hidebar" id="playersRemovedBar" hidden></div>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>Player</th>
+        <th>Status</th>
+        <th>Created</th>
+        <th>Account Recovery</th>
+      </tr>
+    </thead>
+    <tbody id="playersBody"></tbody>
+  </table>
+</div>      
+    </div>
+  </section>
+
+  <section id="view-funds" class="view hidden">
+    <div class="section-head"><p class="eyebrow">PRIVATE CLUB RECORDS</p><h2>BPC Funds</h2><p>Donation history for authorized members only.</p></div>
+    <div id="fundsDenied" class="panel soft">This page is private. You do not have access.</div>
+    <div id="fundsContent" class="hidden">
+      <div class="stats-grid">
+        <div class="panel"><p class="eyebrow">TOTAL DONATIONS</p><h2 id="fundTotalDonations">৳0.00</h2></div>
+        <div class="panel"><p class="eyebrow">TOTAL EXPENSES</p><h2 id="fundTotalExpenses">৳0.00</h2></div>
+        <div class="panel"><p class="eyebrow">CURRENT BALANCE</p><h2 id="fundCurrentBalance">৳0.00</h2></div>
+      </div>
+      <form id="fundDonationForm" class="panel admin-only">
+        <div class="section-head compact"><h2>Record a donation</h2><p>Add the donor, amount, and date to the funds history.</p></div>
+        <label>Donor name<input id="fundDonorName" maxlength="120" required placeholder="Donor's name"></label>
+        <div class="score-grid"><label>Amount (BDT)<input id="fundAmount" type="number" min="0.01" step="0.01" required placeholder="0.00"></label><span class="vs">ON</span><label>Donation date<input id="fundDate" type="date" required></label></div>
+        <label>Note (optional)<input id="fundNote" maxlength="300" placeholder="Optional note"></label>
+        <button class="primary" type="submit">Save donation</button><div id="fundFormStatus" class="status"></div>
+      </form>
+      <div class="toolbar"><h2>Donation history</h2><button type="button" class="secondary" id="refreshFunds">↻ Refresh</button></div>
+      <div id="fundsStatus" class="status"></div>
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Donor</th><th>Amount (BDT)</th><th>Note</th><th>Recorded by</th></tr></thead><tbody id="fundsHistoryBody"><tr><td colspan="5" class="empty">Loading donation history…</td></tr></tbody></table></div>
+      <form id="fundExpenseForm" class="panel admin-only">
+        <div class="section-head compact"><h2>Record a fund expense</h2><p>Only website administrators can record spending from BPC Funds.</p></div>
+        <label>Expense description / reason<input id="fundExpenseDescription" maxlength="200" required placeholder="What was the fund used for?"></label>
+        <div class="score-grid"><label>Amount (BDT)<input id="fundExpenseAmount" type="number" min="0.01" step="0.01" required placeholder="0.00"></label><span class="vs">ON</span><label>Expense date<input id="fundExpenseDate" type="date" required></label></div>
+        <label>Additional note (optional)<input id="fundExpenseNote" maxlength="500" placeholder="Details or receipt reference"></label>
+        <button class="primary" type="submit">Save expense</button><div id="fundExpenseStatus" class="status"></div>
+      </form>
+      <div class="toolbar"><h2>Expense history</h2></div>
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Description / reason</th><th>Amount (BDT)</th><th>Note</th><th>Recorded by</th></tr></thead><tbody id="fundExpensesBody"><tr><td colspan="5" class="empty">Loading expense history…</td></tr></tbody></table></div>
+    </div>
+  </section>
+
+  <section id="view-profile" class="view hidden">
+    <div class="db-hero">
+      <div class="db-left"><div class="db-who"><span class="db-avatar" id="dbAvatar" role="button" tabindex="0" title="Change profile photo">?</span><div><h2 id="profileHeading">My dashboard</h2><p class="db-sub" id="dbSub">Your fixtures and results in one place.</p><p class="db-photo"><input type="file" id="dbPhotoFile" accept="image/*" hidden><button type="button" class="db-photo-btn" id="dbPhotoPick">Change photo</button><button type="button" class="db-photo-btn" id="dbPhotoRemove" hidden>Remove</button><span id="dbPhotoMsg" role="status"></span></p></div></div><button type="button" class="db-signout" id="dbSignOut">Sign out</button><button type="button" class="db-signout" id="dbPublicProfile">Public profile</button></div>
+      <div class="db-next" id="dbNext"></div>
+    </div>
+    <div id="myTournamentSection" class="hidden">
+      <div class="section-head compact"><h3>Your tournament matches</h3><p>Enter the score in the boxes beside the names before the deadline. Your opponent and an admin are notified when you submit.</p></div>
+      <div id="myTournamentStatus" class="status"></div>
+      <div id="myTournamentUpcoming"></div>
+      <div class="section-head compact"><h3>Tournament results</h3><p>Results appear here once an administrator approves them.</p></div>
+      <div id="myTournamentResults"></div>
+    </div>
+    <div class="section-head compact"><h3 id="dbMonthHead">Friendly matches this month</h3><p>Counted results for matches you played, including ones another member logged against you.</p></div>
+    <div id="profileStats" class="stats-grid"></div>
+    <div class="panel soft"><h3>Monthly award eligibility</h3><p id="eligibilityText">Sign in to view your eligibility.</p><div id="eligibilityBars" class="db-bars"></div><button class="primary" data-view="submit">Submit a match</button></div>
+  </section>
+
+
+
+  <section id="view-houses" class="view hidden"><div id="housesPage"></div></section>
+  <section id="view-auction" class="view hidden"><div id="auctionPage"></div></section>
+  <section id="view-academy" class="view hidden"><button type="button" class="ghost au-back" data-view-go="tournaments">Tournaments</button><div id="academyPage"></div></section>
+  <section id="view-tournaments" class="view hidden">
+    <div class="tn-masthead"><h2>Tournaments</h2></div>
+    <div id="auctionStrip" class="sr-strip hidden"></div>
+    <button type="button" class="ac-strip" data-academy-open><span class="ac-strip-crests"><i style="background:#1d4ed8">M</i><i style="background:#13a46b">A</i></span><span><b>Main v Academy</b><small>Weekly Friday fixture</small></span><span class="ac-strip-go">Open</span></button>
+    <div id="tournamentStatus" class="status"></div>
+    <div id="tournamentAdminPanel" class="tn-createbar hidden"><div><b>Run a tournament</b></div><button type="button" class="primary" id="tnCreateBtn">Create tournament</button></div>
+    <details id="tnManagersPanel" class="panel tn-mgr-panel hidden">
+      <summary><span class="tn-mgr-key" aria-hidden="true">&#128273;</span><span class="tn-mgr-title"><b>Tournament managers</b></span><span class="tn-count" id="tnManagersCount">0</span></summary>
+      <form id="tnManagerForm" class="inline-form"><select id="tnManagerAccount" required aria-label="Registered account"></select><button class="primary" type="submit">Grant access</button></form>
+      <p class="small tn-mgr-note">Managers run tournaments only. No access to Funds, Admin or site settings.</p>
+      <div id="tnManagersStatus" class="status"></div>
+      <div id="tnManagersList" class="tn-mgr-list"></div>
+    </details>
+    <div id="tournamentTabs" class="tn-tabs hidden" role="tablist" aria-label="Tournament groups"></div>
+    <div id="tournamentList" class="tournament-list" aria-busy="true"><div class="sk-card sk"></div><div class="sk-card sk"></div></div>
+    <div id="tournamentDetail" class="hidden"></div>
+  </section>
+
+  <section id="view-official" class="view hidden">
+    <div class="section-head"><p class="eyebrow">BPC COMPETITION RECORDS</p><h2>Official Matches</h2><p>BPC players' results against outside opponents.</p></div>
+    <div class="official-tabs" role="tablist" aria-label="Official standings views">
+      <button type="button" class="primary" id="officialAllTimeTab">All-time standings</button>
+      <button type="button" class="secondary" id="officialSeasonTab">Season standings</button>
+    </div>
+    <div class="official-comm" role="tablist" aria-label="Community"><span class="small">Show</span><button type="button" class="chip-btn on" data-off-comm="all">All official</button><button type="button" class="chip-btn" data-off-comm="cobeg">COBEG</button></div>
+    <div id="officialSeasonPickerWrap" class="toolbar hidden"><div><label for="officialSeasonPicker">Choose season</label><select id="officialSeasonPicker"></select></div><span id="officialSeasonDates" class="small"></span></div>
+    <div id="officialStatus" class="status"></div>
+    <div class="table-wrap"><table><thead><tr><th>#</th><th>Player</th><th>Played</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr></thead><tbody id="officialStandingsBody"><tr><td colspan="10" class="empty">Loading official standings…</td></tr></tbody></table></div>
+    <p class="table-note" id="officialNote">Points: win 3, draw 1, loss 0. Rankings use points, goal difference, then wins.</p>
+    <section id="cobegFixtures" class="hidden">
+      <div class="section-head compact"><h2>BPC in COBEG</h2><p id="cobegRecord">Team fixtures imported from COBEG scorecards.</p></div>
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Competition</th><th>Opponent</th><th>Games won</th><th>Result</th></tr></thead><tbody id="cobegFixturesBody"></tbody></table></div>
+    </section>
+    <section id="officialEditorPanel" class="hidden">
+      <div class="section-head compact"><h2>Official match editor</h2><p>Add or correct a BPC player's official result. Results update all-time and season standings automatically.</p></div>
+      <div id="officialEditorStatus" class="status"></div>
+      <div class="panel cobeg-import">
+        <h3>Import a COBEG scorecard</h3>
+        <p class="small">Paste the full scorecard post (with the cobegbd.com match link), then read it. Nothing is saved until you check the preview. Pasting the same match again updates it, with no duplicates.</p>
+        <textarea id="cobegPaste" rows="8" placeholder="COBEG … — Matchday 8&#10;TEAM ⚒️ BRAHMANBARIA PES CLUB&#10;Star: Dec 21 | …&#10;Player A 🔑 0 🆚 2 Player B&#10;…&#10;https://cobegbd.com/match/100522/"></textarea>
+        <div class="official-form-actions"><button type="button" class="primary" id="cobegRead">Read scorecard</button><button type="button" class="secondary hidden" id="cobegClear">Clear</button></div>
+        <div id="cobegPreview"></div>
+      </div>
+      <div class="section-head compact"><h2>Add one result by hand</h2></div>
+      <form id="officialResultForm" class="panel">
+        <input type="hidden" id="officialResultId">
+        <label>BPC player<select id="officialPlayer" required></select></label>
+        <label>Match date<input id="officialMatchDate" type="date" required></label>
+        <div class="score-grid"><label>Goals scored<input id="officialGoalsFor" type="number" min="0" max="99" step="1" required></label><span class="vs">VS</span><label>Goals conceded<input id="officialGoalsAgainst" type="number" min="0" max="99" step="1" required></label></div>
+        <div class="official-form-actions"><button class="primary" id="officialSaveResult" type="submit">Save official result</button><button class="secondary hidden" id="officialCancelEdit" type="button">Cancel edit</button></div>
+      </form>
+      <div class="section-head compact"><h2>Saved official results</h2></div>
+      <div class="table-wrap"><table><thead><tr><th>Date</th><th>Player</th><th>Score</th><th>Result</th><th>Actions</th></tr></thead><tbody id="officialResultsBody"><tr><td colspan="5" class="empty">Loading…</td></tr></tbody></table></div>
+      <div class="section-head compact"><h2>Manage seasons</h2><p>Create a season with custom dates, or edit and close an existing season.</p></div>
+      <form id="officialSeasonForm" class="panel">
+        <input type="hidden" id="officialSeasonId">
+        <label>Season name<input id="officialSeasonName" maxlength="80" required placeholder="2026 Season"></label>
+        <div class="score-grid"><label>Start date<input id="officialSeasonStart" type="date" required></label><span class="vs">TO</span><label>End date<input id="officialSeasonEnd" type="date" required></label></div>
+        <button class="primary" type="submit" id="officialSaveSeason">Save season</button>
+        <button class="secondary hidden" type="button" id="officialCancelSeasonEdit">Cancel edit</button>
+      </form>
+      <div id="officialSeasonAdminList" class="member-list"></div>
+      <div id="officialEditorAdminControls" class="admin-only hidden">
+        <div class="section-head compact"><h2>Designated editor</h2><p>Assign a registered account to manage this page only. This does not grant full website admin access.</p></div>
+        <form id="officialEditorAssignForm" class="inline-form panel"><select id="officialEditorAccount" required aria-label="Registered account"></select><button class="primary" type="submit">Assign editor</button></form>
+        <div id="officialEditorList" class="member-list"></div>
+      </div>
+    </section>
+  </section>
+
+<div class="sbg-stand" aria-hidden="true"><svg viewBox="0 0 1820 120" focusable="false"><g class="sbg-fan" style="animation-delay:0.00s"><circle cx="14" cy="40" r="10"/><rect x="3" y="51" width="22" height="60" rx="10"/><circle cx="144" cy="46" r="10"/><rect x="133" y="57" width="22" height="60" rx="10"/><circle cx="274" cy="40" r="10"/><rect x="263" y="51" width="22" height="60" rx="10"/><circle cx="404" cy="46" r="10"/><rect x="393" y="57" width="22" height="60" rx="10"/><circle cx="534" cy="40" r="10"/><rect x="523" y="51" width="22" height="60" rx="10"/><circle cx="664" cy="46" r="10"/><rect x="653" y="57" width="22" height="60" rx="10"/><circle cx="794" cy="40" r="10"/><rect x="783" y="51" width="22" height="60" rx="10"/><circle cx="924" cy="46" r="10"/><rect x="913" y="57" width="22" height="60" rx="10"/><circle cx="1054" cy="40" r="10"/><rect x="1043" y="51" width="22" height="60" rx="10"/><circle cx="1184" cy="46" r="10"/><rect x="1173" y="57" width="22" height="60" rx="10"/><circle cx="1314" cy="40" r="10"/><rect x="1303" y="51" width="22" height="60" rx="10"/><circle cx="1444" cy="46" r="10"/><rect x="1433" y="57" width="22" height="60" rx="10"/><circle cx="1574" cy="40" r="10"/><rect x="1563" y="51" width="22" height="60" rx="10"/><circle cx="1704" cy="46" r="10"/><rect x="1693" y="57" width="22" height="60" rx="10"/></g><g class="sbg-fan" style="animation-delay:0.18s"><circle cx="40" cy="46" r="10"/><rect x="29" y="57" width="22" height="60" rx="10"/><circle cx="170" cy="40" r="10"/><rect x="159" y="51" width="22" height="60" rx="10"/><circle cx="300" cy="46" r="10"/><rect x="289" y="57" width="22" height="60" rx="10"/><circle cx="430" cy="40" r="10"/><rect x="419" y="51" width="22" height="60" rx="10"/><circle cx="560" cy="46" r="10"/><rect x="549" y="57" width="22" height="60" rx="10"/><circle cx="690" cy="40" r="10"/><rect x="679" y="51" width="22" height="60" rx="10"/><circle cx="820" cy="46" r="10"/><rect x="809" y="57" width="22" height="60" rx="10"/><circle cx="950" cy="40" r="10"/><rect x="939" y="51" width="22" height="60" rx="10"/><circle cx="1080" cy="46" r="10"/><rect x="1069" y="57" width="22" height="60" rx="10"/><circle cx="1210" cy="40" r="10"/><rect x="1199" y="51" width="22" height="60" rx="10"/><circle cx="1340" cy="46" r="10"/><rect x="1329" y="57" width="22" height="60" rx="10"/><circle cx="1470" cy="40" r="10"/><rect x="1459" y="51" width="22" height="60" rx="10"/><circle cx="1600" cy="46" r="10"/><rect x="1589" y="57" width="22" height="60" rx="10"/><circle cx="1730" cy="40" r="10"/><rect x="1719" y="51" width="22" height="60" rx="10"/></g><g class="sbg-fan" style="animation-delay:0.36s"><circle cx="66" cy="40" r="10"/><rect x="55" y="51" width="22" height="60" rx="10"/><circle cx="196" cy="46" r="10"/><rect x="185" y="57" width="22" height="60" rx="10"/><circle cx="326" cy="40" r="10"/><rect x="315" y="51" width="22" height="60" rx="10"/><circle cx="456" cy="46" r="10"/><rect x="445" y="57" width="22" height="60" rx="10"/><circle cx="586" cy="40" r="10"/><rect x="575" y="51" width="22" height="60" rx="10"/><circle cx="716" cy="46" r="10"/><rect x="705" y="57" width="22" height="60" rx="10"/><circle cx="846" cy="40" r="10"/><rect x="835" y="51" width="22" height="60" rx="10"/><circle cx="976" cy="46" r="10"/><rect x="965" y="57" width="22" height="60" rx="10"/><circle cx="1106" cy="40" r="10"/><rect x="1095" y="51" width="22" height="60" rx="10"/><circle cx="1236" cy="46" r="10"/><rect x="1225" y="57" width="22" height="60" rx="10"/><circle cx="1366" cy="40" r="10"/><rect x="1355" y="51" width="22" height="60" rx="10"/><circle cx="1496" cy="46" r="10"/><rect x="1485" y="57" width="22" height="60" rx="10"/><circle cx="1626" cy="40" r="10"/><rect x="1615" y="51" width="22" height="60" rx="10"/><circle cx="1756" cy="46" r="10"/><rect x="1745" y="57" width="22" height="60" rx="10"/></g><g class="sbg-fan" style="animation-delay:0.54s"><circle cx="92" cy="46" r="10"/><rect x="81" y="57" width="22" height="60" rx="10"/><circle cx="222" cy="40" r="10"/><rect x="211" y="51" width="22" height="60" rx="10"/><circle cx="352" cy="46" r="10"/><rect x="341" y="57" width="22" height="60" rx="10"/><circle cx="482" cy="40" r="10"/><rect x="471" y="51" width="22" height="60" rx="10"/><circle cx="612" cy="46" r="10"/><rect x="601" y="57" width="22" height="60" rx="10"/><circle cx="742" cy="40" r="10"/><rect x="731" y="51" width="22" height="60" rx="10"/><circle cx="872" cy="46" r="10"/><rect x="861" y="57" width="22" height="60" rx="10"/><circle cx="1002" cy="40" r="10"/><rect x="991" y="51" width="22" height="60" rx="10"/><circle cx="1132" cy="46" r="10"/><rect x="1121" y="57" width="22" height="60" rx="10"/><circle cx="1262" cy="40" r="10"/><rect x="1251" y="51" width="22" height="60" rx="10"/><circle cx="1392" cy="46" r="10"/><rect x="1381" y="57" width="22" height="60" rx="10"/><circle cx="1522" cy="40" r="10"/><rect x="1511" y="51" width="22" height="60" rx="10"/><circle cx="1652" cy="46" r="10"/><rect x="1641" y="57" width="22" height="60" rx="10"/><circle cx="1782" cy="40" r="10"/><rect x="1771" y="51" width="22" height="60" rx="10"/></g><g class="sbg-fan" style="animation-delay:0.72s"><circle cx="118" cy="40" r="10"/><rect x="107" y="51" width="22" height="60" rx="10"/><circle cx="248" cy="46" r="10"/><rect x="237" y="57" width="22" height="60" rx="10"/><circle cx="378" cy="40" r="10"/><rect x="367" y="51" width="22" height="60" rx="10"/><circle cx="508" cy="46" r="10"/><rect x="497" y="57" width="22" height="60" rx="10"/><circle cx="638" cy="40" r="10"/><rect x="627" y="51" width="22" height="60" rx="10"/><circle cx="768" cy="46" r="10"/><rect x="757" y="57" width="22" height="60" rx="10"/><circle cx="898" cy="40" r="10"/><rect x="887" y="51" width="22" height="60" rx="10"/><circle cx="1028" cy="46" r="10"/><rect x="1017" y="57" width="22" height="60" rx="10"/><circle cx="1158" cy="40" r="10"/><rect x="1147" y="51" width="22" height="60" rx="10"/><circle cx="1288" cy="46" r="10"/><rect x="1277" y="57" width="22" height="60" rx="10"/><circle cx="1418" cy="40" r="10"/><rect x="1407" y="51" width="22" height="60" rx="10"/><circle cx="1548" cy="46" r="10"/><rect x="1537" y="57" width="22" height="60" rx="10"/><circle cx="1678" cy="40" r="10"/><rect x="1667" y="51" width="22" height="60" rx="10"/><circle cx="1808" cy="46" r="10"/><rect x="1797" y="57" width="22" height="60" rx="10"/></g><g transform="translate(90 0)"><path d="M0 46V4" stroke="#0d1a36" stroke-opacity=".3" stroke-width="3"/><path class="sbg-flag" style="animation-delay:0.0s" d="M1 4h36l-9 11 9 11H1z" fill="#e39a12" fill-opacity=".5"/></g><g transform="translate(300 0)"><path d="M0 46V4" stroke="#0d1a36" stroke-opacity=".3" stroke-width="3"/><path class="sbg-flag" style="animation-delay:0.3s" d="M1 4h36l-9 11 9 11H1z" fill="#2459e8" fill-opacity=".5"/></g><g transform="translate(510 0)"><path d="M0 46V4" stroke="#0d1a36" stroke-opacity=".3" stroke-width="3"/><path class="sbg-flag" style="animation-delay:0.6s" d="M1 4h36l-9 11 9 11H1z" fill="#e39a12" fill-opacity=".5"/></g><g transform="translate(720 0)"><path d="M0 46V4" stroke="#0d1a36" stroke-opacity=".3" stroke-width="3"/><path class="sbg-flag" style="animation-delay:0.9s" d="M1 4h36l-9 11 9 11H1z" fill="#2459e8" fill-opacity=".5"/></g><g transform="translate(930 0)"><path d="M0 46V4" stroke="#0d1a36" stroke-opacity=".3" stroke-width="3"/><path class="sbg-flag" style="animation-delay:1.2s" d="M1 4h36l-9 11 9 11H1z" fill="#e39a12" fill-opacity=".5"/></g><g transform="translate(1140 0)"><path d="M0 46V4" stroke="#0d1a36" stroke-opacity=".3" stroke-width="3"/><path class="sbg-flag" style="animation-delay:1.5s" d="M1 4h36l-9 11 9 11H1z" fill="#2459e8" fill-opacity=".5"/></g><g transform="translate(1350 0)"><path d="M0 46V4" stroke="#0d1a36" stroke-opacity=".3" stroke-width="3"/><path class="sbg-flag" style="animation-delay:1.8s" d="M1 4h36l-9 11 9 11H1z" fill="#e39a12" fill-opacity=".5"/></g><g transform="translate(1560 0)"><path d="M0 46V4" stroke="#0d1a36" stroke-opacity=".3" stroke-width="3"/><path class="sbg-flag" style="animation-delay:2.1s" d="M1 4h36l-9 11 9 11H1z" fill="#2459e8" fill-opacity=".5"/></g><g transform="translate(1770 0)"><path d="M0 46V4" stroke="#0d1a36" stroke-opacity=".3" stroke-width="3"/><path class="sbg-flag" style="animation-delay:2.4s" d="M1 4h36l-9 11 9 11H1z" fill="#e39a12" fill-opacity=".5"/></g></svg></div>
+  <footer class="footer site-ft">
+    <div class="ft-top">
+      <div class="ft-club"><img src="../icons/icon-192.png" alt="" width="56" height="56" class="ft-crest"><div><b>Brahmanbaria Pes Club</b><span>eFootball club from Brahmanbaria, Bangladesh</span><span class="ft-season" id="ftSeason"></span></div></div>
+      <nav class="ft-links" aria-label="Footer">
+        <div><b>Compete</b><a href="#/leaderboard" data-view="leaderboard">Leaderboard</a><a href="#/tournaments" data-view="tournaments">Tournaments</a><a href="#/h2h" data-view="h2h">Head to Head</a></div>
+        <div><b>Club</b><a href="#/about" data-view="about">About BPC</a><a href="#/rules" data-view="rules">Rules</a><a href="#/stories" data-view="stories">Stories</a></div>
+        <div><b>Follow</b><a class="ft-fb" href="https://www.facebook.com/bpc.efootball" target="_blank" rel="noopener" aria-label="BPC on Facebook"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M22 12a10 10 0 1 0-11.6 9.9v-7H7.9V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.5h-1.3c-1.2 0-1.6.8-1.6 1.6V12h2.8l-.4 2.9h-2.3v7A10 10 0 0 0 22 12z"/></svg>Facebook</a><button type="button" id="installBtn" class="ft-install hidden">Install app</button></div>
+      </nav>
+    </div>
+    <div class="ft-bottom"><span>© <span id="ftYear">2026</span> Brahmanbaria Pes Club. All rights reserved.</span><span class="ft-dev">Developed by <a href="https://mehrabahmed25.github.io/portfolio/" target="_blank" rel="noopener">Mehrab Uddin Ahmed</a></span></div>
+  </footer>
+</main>
+
+<nav id="tabbar" class="tabbar" aria-label="Main">
+  <button type="button" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg><span>Home</span></button>
+  <button type="button" data-tab="leaderboard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10h4v10zm6 0V4h4v16zm6 0v-7h4v7z"/></svg><span>Table</span></button>
+  <button type="button" data-tab="fab" class="tb-fab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></svg><span>Submit</span></button>
+  <button type="button" data-tab="tournaments"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v3h3v3a4 4 0 0 1-4 4 5 5 0 0 1-3 2.6V18h3v3H8v-3h3v-2.4A5 5 0 0 1 8 13a4 4 0 0 1-4-4V6h3zM6 8v1a2 2 0 0 0 1 1.7V8zm12 0h-1v2.7A2 2 0 0 0 18 9z"/></svg><span>Cups</span></button>
+  <button type="button" data-tab="me"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm-8 9a8 8 0 0 1 16 0z"/></svg><span>Me</span></button>
+</nav>
+<div id="toast" class="toast" role="status"></div>
+<script src="app.js"></script>
+</body></html>
