@@ -2883,13 +2883,13 @@ $("playersBody").innerHTML = shown.map(p =>
   function mtText(o){
     const L=[];L.push(o.title);L.push("");L.push(o.teamH.toUpperCase()+" ⚒️ "+o.teamA.toUpperCase());L.push("");
     let lastBlock=null;
+    if(!o.blocks&&o.deadline){L.push("Deadline: "+mtFmtDay(o.deadline)+" "+mtFmtTime(o.deadline));L.push("");}
     o.games.forEach(g=>{
-      if(o.blocks&&g.block!==lastBlock){if(lastBlock!==null)L.push("");L.push(g.block+": "+mtFmtDay(g.dayRef||g.deadline)+" | Deadline "+mtFmtTime(g.deadline));lastBlock=g.block;}
-      L.push(mtLine(g.hn,g.an,g.host==="h",g.host==="a",o.live&&g.approved?g.hs:null,o.live&&g.approved?g.as:null));
+      if(o.blocks&&g.block!==lastBlock){L.push(g.block+": "+mtFmtDay(g.dayRef||g.deadline)+" | Deadline "+mtFmtTime(g.deadline));L.push("");lastBlock=g.block;}
+      L.push(mtLine(g.hn,g.an,g.host==="h",g.host==="a",o.live&&g.approved?g.hs:null,o.live&&g.approved?g.as:null));L.push("");
     });
-    if(!o.blocks&&o.deadline){L.splice(4,0,"Deadline: "+mtFmtDay(o.deadline)+" "+mtFmtTime(o.deadline),"");}
     const done=o.games.filter(g=>g.approved),wh=done.filter(g=>g.hs>g.as).length,wa=done.filter(g=>g.as>g.hs).length;
-    L.push("");L.push("Match Remaining: "+String(o.games.length-done.length).padStart(2,"0"));
+    L.push("Match Remaining: "+String(o.games.length-done.length).padStart(2,"0"));
     L.push("WINS: "+o.shortH+" "+String(wh).padStart(2,"0")+" | "+o.shortA+" "+String(wa).padStart(2,"0"));
     if(o.leaders)L.push(o.leaders);
     L.push("📋 "+o.link);
