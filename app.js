@@ -166,6 +166,7 @@
     if(!m){if(!location.hash||location.hash==="#/"){showView("home",{fromRoute:true});return true;}return false;}
     const [,page,arg]=m;
     if(page==="player"&&arg){state.viewPlayerId=arg;pfScope={mode:"all",month:monthNow};showView("player",{fromRoute:true});return true;}
+    if(page==="academy"&&arg){acWeek=arg;acMatchTab="details";showView("academy",{fromRoute:true});return true;}
     if(page==="tournaments"&&arg){showView("tournaments",{fromRoute:true});setTimeout(()=>openTournament(arg,{fromRoute:true}),60);return true;}
     if(page==="home"||$("view-"+page)){showView(page,{fromRoute:true});return true;}
     return false;
@@ -2908,23 +2909,22 @@ $("playersBody").innerHTML = shown.map(p =>
     const B=acB,w=B.week;
     if(!w)return '<div class="panel soft"><p>No fixture yet. '+(B.is_admin?'Create one in Admin.':'The admins post the next Friday fixture here.')+'</p></div>';
     const pick=B.weeks.length>1?'<label class="ac-pick">Fixture <select data-acweek>'+B.weeks.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===w.id?' selected':'')+'>'+esc(x.title)+(x.status==="done"?' · '+x.mw+'–'+x.aw:x.status==="cancelled"?' · cancelled':'')+'</option>').join("")+'</select></label>':'';
-    const st={squads:"Squads due",playing:"In play",done:"Full time",cancelled:"Cancelled"}[w.status];
-    const games=w.games||[],ap=games.filter(g=>g.status==="approved"),mw=ap.filter(g=>g.ms>g.as).length,aw=ap.filter(g=>g.as>g.ms).length;
-    let h=pick+'<div class="ac-week"><div class="ac-wh"><div><h3>'+esc(w.title)+'</h3><span class="au-chip '+(w.status==="done"?"finished":"live")+'">'+st+'</span>'+(w.size?' <span class="pill">'+w.size+'v'+w.size+'</span>':'')+'</div>'
-      +(w.status!=="squads"?'<div class="ac-tally"><span>WINS</span>'+acCrest("main",22)+'<b>'+String(mw).padStart(2,"0")+'</b><i>|</i><b>'+String(aw).padStart(2,"0")+'</b>'+acCrest("academy",22)+'</div>':'')+'</div>'
-      +'<div class="ac-times"><span>Squads by <b>'+esc(acTime(w.squad_deadline))+'</b></span><span>Day 1: first 2 by <b>'+esc(acTime(w.d1_early))+'</b>, rest by <b>'+esc(acTime(w.d1_late))+'</b></span><span>Day 2: first 2 by <b>'+esc(acTime(w.d2_early))+'</b>, rest by <b>'+esc(acTime(w.d2_late))+'</b></span></div>';
+    let h=pick+acHeadHtml(w);
+    if(acMatchTab==="series")return h+acSeriesHtml();
+    h+=acGroupHtml(w);
+    h+='<div class="ac-week"><div class="ac-times"><span>Squads by <b>'+esc(acTime(w.squad_deadline))+'</b></span><span>Day 1: first 2 by <b>'+esc(acTime(w.d1_early))+'</b>, rest by <b>'+esc(acTime(w.d1_late))+'</b></span><span>Day 2: first 2 by <b>'+esc(acTime(w.d2_early))+'</b>, rest by <b>'+esc(acTime(w.d2_late))+'</b></span></div>';
     if(w.status==="squads"){
       h+='<div class="ac-in"><span class="'+(w.main_in?'ok':'')+'">'+acCrest("main",22)+' Main squad '+(w.main_in?'in ✓':'waiting')+'</span><span class="'+(w.academy_in?'ok':'')+'">'+acCrest("academy",22)+' Academy squad '+(w.academy_in?'in ✓':'waiting')+'</span></div>';
       const me=B.me||{},myTeams=B.is_admin?["main","academy"]:(me.team&&["captain","vice"].includes(me.role)?[me.team]:[]);
-      if(myTeams.length){
-        if(!acSquadTeam||!myTeams.includes(acSquadTeam))acSquadTeam=myTeams[0];
-        h+=acSquadForm(w,acSquadTeam,myTeams);
-      }else h+='<p class="small">The captains are picking their squads. Pairings appear once both are in.</p>';
+      if(myTeams.length){if(!acSquadTeam||!myTeams.includes(acSquadTeam))acSquadTeam=myTeams[0];h+=acSquadForm(w,acSquadTeam,myTeams);}
+      else h+='<p class="small">The captains are picking their squads. Pairings appear once both are in.</p>';
       if(B.is_admin&&w.size)h+=acHostEditor(w);
-    }else h+=acGamesHtml(w);
+    }else if(w.status!=="cancelled")h+=acGamesHtml(w);
     h+='</div>';
     if(w.status==="done")h+=acCardsHtml(w);
     else if(w.status==="playing")h+='<div class="au-act"><button type="button" class="secondary" data-accard="fixture">Fixture card</button></div>';
+    if(w.status!=="squads")h+=acIcardHtml(w);
+    if(w.status==="playing"||w.status==="done")h+=acMomentumSvg(w);
     return h;
   }
   function acSquadForm(w,team,myTeams){
@@ -2956,7 +2956,7 @@ $("playersBody").innerHTML = shown.map(p =>
     games.forEach((g,i)=>{
       if(i===0||i===half)h+='<div class="ac-day">Day '+(i===0?1:2)+'</div>';
       const can=adm||me===g.mp||me===g.ap||cap;
-      const res=g.status==="approved"?'<b class="bid-gs">'+g.ms+' – '+g.as+'</b>'+(g.wo?'<small class="ac-wo">W.O.</small>':''):g.status==="submitted"?'<span class="bid-gs pend">'+g.ms+' – '+g.as+' <small>waiting for approval</small></span>':g.status==="void"?'<span class="bid-gs none">Void</span>':'<span class="bid-gs none">–</span>';
+      const res=g.status==="approved"?'<span class="ac-res"><b class="bid-gs">'+g.ms+' – '+g.as+'</b>'+(g.wo?'<small class="ac-wo">W.O.</small>':'')+'</span>':g.status==="submitted"?'<span class="bid-gs pend">'+g.ms+' – '+g.as+' <small>waiting for approval</small></span>':g.status==="void"?'<span class="bid-gs none">Void</span>':'<span class="bid-gs none">–</span>';
       const left=g.deadline?timeLeft(g.deadline):null;
       let extra='';
       if(can&&(g.status==="pending"||(g.status==="submitted"&&adm)||(adm&&g.status==="approved")))extra+=(g.status==="approved"?'<details class="bid-ed"><summary>Correct score</summary>':'')+'<form class="bid-gform" data-acgame="'+esc(g.id)+'"><input inputmode="numeric" maxlength="2" name="m" aria-label="'+esc(acName(g.mp))+' goals" value="'+(g.ms!=null?g.ms:"")+'"><span>–</span><input inputmode="numeric" maxlength="2" name="a" aria-label="'+esc(acName(g.ap))+' goals" value="'+(g.as!=null?g.as:"")+'"><button class="secondary" type="submit">'+(adm?'Save':'Send')+'</button></form>'+(g.status==="approved"?'</details>':'');
@@ -2978,7 +2978,7 @@ $("playersBody").innerHTML = shown.map(p =>
       const ids=[];(w.games||[]).forEach(g=>{if(g.status!=="approved"||g.wo)return;if(!win||win==="main")ids.push(g.mp);if(!win||win==="academy")ids.push(g.ap);});
       h+='<form class="bid-motm-form" data-acmotm><label>'+(w.motm_player?'Change the Man of the Match':win?AC_NAME[win]+' won. Pick the Man of the Match':'It finished level. Either captain can pick')+'<select name="p" required><option value="">Choose player</option>'+ids.map(id=>'<option value="'+esc(id)+'"'+(w.motm_player===id?' selected':'')+'>'+esc(acName(id))+'</option>').join("")+'</select></label><button class="primary" type="submit">Save</button></form>';
     }else if(!w.motm_player)h+='<p class="small">'+(win?'The '+AC_NAME[win]+' captain picks the Man of the Match.':'Either captain can pick the Man of the Match.')+'</p>';
-    h+='<div class="au-act"><button type="button" class="primary" data-accard="result">Result card</button><button type="button" class="secondary" data-accard="fixture">Fixture card</button>'+(w.motm_player?'<button type="button" class="secondary" data-accard="motm">Man of the Match card</button>':'')+'</div></section>';
+    h+='<div class="au-act"><button type="button" class="primary" data-accard="result">Scorecard</button><button type="button" class="secondary" data-accard="fixture">Fixture card</button>'+(w.motm_player?'<button type="button" class="secondary" data-accard="motm">Man of the Match card</button>':'')+'</div></section>';
     return h;
   }
   function acTeamsHtml(){
@@ -3016,6 +3016,110 @@ $("playersBody").innerHTML = shown.map(p =>
     const pend=(w&&w.games||[]).filter(g=>g.status==="submitted").length;
     if(pend)h+='<div class="panel au-reqs"><h3>'+pend+' score'+(pend>1?'s':'')+' to approve</h3><p class="small">Approve them in This week.</p></div>';
     return h;
+  }
+  // ---- Main v Academy match page pieces ----
+  let acMatchTab="details";
+  const acPl=id=>acB.roster.find(r=>r.player_id===id)||{player_id:id,name:acName(id)};
+  function acIcardHtml(w){
+    const sq=t=>(w.squads||[]).filter(s=>s.team===t).sort((a,b)=>a.slot-b.slot).map(s=>acPl(s.player));
+    const M=sq("main"),A=sq("academy");if(!M.length&&!A.length)return "";
+    const col=(t,list)=>'<div class="bm-ic-col" style="--tc:'+AC_COL[t]+'"><div class="bm-ic-h">'+acCrest(t,28)+'<b>'+AC_NAME[t]+'</b></div>'+(list.length?list.map((p,i)=>'<div class="bm-ic-p"><span class="ac-n">'+(i+1)+'</span>'+avBig(p.name,p.player_id,"au-av sm")+'<div><b>'+esc(p.name)+(p.role&&p.role!=="player"?' <em class="bid-mgr">'+(p.role==="captain"?"C":"VC")+'</em>':'')+(w.hosts&&w.hosts[i]===t?' <span class="ac-key">🔑</span>':'')+'</b>'+auInfoBits({uid:p.uid,device:p.device})+'</div></div>').join(""):'<small class="muted">Squad hidden until both are in.</small>')+'</div>';
+    return '<section class="bm-sec"><div class="bm-sec-h"><h4>i-cards</h4></div><div class="bm-ic">'+col("main",M)+col("academy",A)+'</div></section>';
+  }
+  function acMomentumSvg(w){
+    const g=(w.games||[]).filter(x=>x.status==="approved").sort((a,b)=>a.slot-b.slot);if(!g.length)return "";
+    const W=640,Hh=150,mid=75,step=W/g.length;let up="",dn="";
+    g.forEach((x,i)=>{const d=x.ms-x.as,amp=Math.min(60,18+Math.abs(d)*12),x0=i*step,xm=x0+step/2,x1=x0+step;
+      if(d>0)up+='<path d="M'+x0+' '+mid+' Q'+xm+' '+(mid-amp*2)+' '+x1+' '+mid+' Z"/>';else if(d<0)dn+='<path d="M'+x0+' '+mid+' Q'+xm+' '+(mid+amp*2)+' '+x1+' '+mid+' Z"/>';else up+='<path d="M'+x0+' '+mid+' Q'+xm+' '+(mid-14)+' '+x1+' '+mid+' Z" opacity=".35"/>';});
+    return '<section class="bm-sec"><div class="bm-sec-h"><h4>Match momentum</h4><span class="bm-leg"><i style="background:'+AC_COL.main+'"></i>Main<i style="background:'+AC_COL.academy+'"></i>Academy</span></div><svg viewBox="0 0 '+W+' '+Hh+'" class="bm-mom" preserveAspectRatio="none" role="img" aria-label="Who won each game, in order"><line x1="0" y1="'+mid+'" x2="'+W+'" y2="'+mid+'" stroke="#d6dcea"/><g fill="'+AC_COL.main+'" fill-opacity=".85">'+up+'</g><g fill="'+AC_COL.academy+'" fill-opacity=".85">'+dn+'</g></svg><div class="bm-mom-x">'+g.map(x=>'<span>'+x.slot+'</span>').join("")+'</div></section>';
+  }
+  function acHeadHtml(w){
+    const games=w.games||[],ap=games.filter(g=>g.status==="approved"),mw=ap.filter(g=>g.ms>g.as).length,aw=ap.filter(g=>g.as>g.ms).length;
+    const day=w.d1_early?new Date(new Date(w.d1_early).getTime()-6*36e5):null;
+    const centre=w.status==="done"?'<div class="bm-score">'+(w.main_wins||0)+'<i>–</i>'+(w.academy_wins||0)+'</div><small>FULL TIME</small>'
+      :w.status==="playing"?'<div class="bm-score">'+mw+'<i>–</i>'+aw+'</div><small>LIVE · '+ap.length+'/'+games.length+' IN</small>'
+      :w.status==="cancelled"?'<div class="bm-count">Cancelled</div>'
+      :'<div class="bm-count">'+esc(bidWhen(w.squad_deadline).replace("Due in","Squads in"))+'</div><small>'+(w.squad_deadline?esc(new Date(w.squad_deadline).toLocaleString([], {day:"numeric",month:"short",hour:"numeric",minute:"2-digit"})).toUpperCase():"")+'</small>';
+    return '<header class="bm-head" style="--ha:'+AC_COL.main+';--hb:'+AC_COL.academy+'"><div class="bm-top"><span>'+(day?esc(day.toLocaleDateString([], {weekday:"short",day:"numeric",month:"short",year:"numeric"})):"")+'</span><button type="button" class="bm-share" data-acshare aria-label="Copy fixture link">Share</button></div>'
+      +'<div class="bm-teams"><div class="bm-t">'+acCrest("main",72)+'<b>Main Team</b></div><div class="bm-mid">'+centre+'</div><div class="bm-t">'+acCrest("academy",72)+'<b>Academy</b></div></div>'
+      +'<div class="bm-sub"><span>'+esc(w.title)+'</span><span>'+(w.size?w.size+'v'+w.size+' · ':'')+'2 days</span></div>'
+      +'<div class="bm-tabs">'+[["details","Details"],["series","Series"]].map(t=>'<button type="button" class="'+(acMatchTab===t[0]?'on':'')+'" data-acmtab="'+t[0]+'">'+t[1]+'</button>').join("")+'</div></header>';
+  }
+  function acSeriesHtml(){
+    const B=acB,s=B.series||{},W=(B.weeks||[]).filter(x=>x.status==="done");
+    return '<div class="bm-h2h"><div>'+acCrest("main",36)+'<b>'+(s.main||0)+'</b><small>Main wins</small></div><div><b>'+(s.drawn||0)+'</b><small>Draws</small></div><div>'+acCrest("academy",36)+'<b>'+(s.academy||0)+'</b><small>Academy wins</small></div></div>'
+      +'<p class="small">Games won overall: Main '+(s.main_games||0)+' – '+(s.academy_games||0)+' Academy.</p>'
+      +(W.length?'<div class="ac-hist">'+W.map(x=>'<button type="button" class="ac-hrow" data-acgo="'+esc(x.id)+'"><span>'+esc(x.title)+'</span><b>'+x.mw+'–'+x.aw+'</b><em class="'+(x.mw>x.aw?'m':x.aw>x.mw?'a':'d')+'">'+(x.mw>x.aw?'Main':x.aw>x.mw?'Academy':'Draw')+'</em></button>').join("")+'</div>':'<div class="panel soft"><p>No finished fixtures yet.</p></div>');
+  }
+  function acGroupHtml(w){
+    const B=acB,cap=B.me&&["captain","vice"].includes(B.me.role);let h='';
+    if(w.group_link&&(cap||B.is_admin))h+='<a class="bm-join" href="'+esc(w.group_link)+'" target="_blank" rel="noopener"><span>💬</span><span><b>Join matchday group</b><small>Messenger group for this fixture · only the captains see this</small></span><span class="bm-join-go">Join</span></a>';
+    else if(cap&&!w.group_link&&w.status!=="done")h+='<p class="small bm-nogroup">The matchday group link isn’t up yet. An admin will add it here.</p>';
+    if(B.is_admin)h+='<form class="bm-linkform" data-aclink><label>Matchday group link (Messenger invite)<input name="link" type="url" placeholder="https://m.me/j/…" value="'+esc(w.group_link||"")+'"></label><button class="secondary" type="submit">Save link</button></form>';
+    return h;
+  }
+  // COBEG-style scorecard and photo MOTM for Main v Academy
+  function drawAcScorecard(w,crest,av){
+    const games=(w.games||[]).slice().sort((a,b)=>a.slot-b.slot),n=games.length,W=1080,rowH=n>12?74:84,gap=n>12?10:12,top=300,H=top+n*(rowH+gap)+150;
+    const cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");
+    c.fillStyle="#0a0e1c";c.fillRect(0,0,W,H);
+    let g=c.createRadialGradient(0,0,10,0,0,620);g.addColorStop(0,bcAlpha(AC_COL.main,.35));g.addColorStop(1,bcAlpha(AC_COL.main,0));c.fillStyle=g;c.fillRect(0,0,W,H);
+    g=c.createRadialGradient(W,0,10,W,0,620);g.addColorStop(0,bcAlpha(AC_COL.academy,.35));g.addColorStop(1,bcAlpha(AC_COL.academy,0));c.fillStyle=g;c.fillRect(0,0,W,H);
+    c.textAlign="center";bcSpace(c,4);c.fillStyle="#f6b73c";c.font="800 22px "+BC_D;c.fillText(("Main v Academy  ·  "+w.title.replace(/^Main v Academy\s*·\s*/i,"")+"  ·  "+w.size+"v"+w.size).toUpperCase(),W/2,62);bcSpace(c,0);
+    c.fillStyle="#8a9bc0";c.font="500 20px "+BC_B;c.fillText(w.done_at?new Date(w.done_at).toLocaleDateString([], {day:"numeric",month:"short",year:"numeric"}):"",W/2,94);
+    const mw=w.main_wins||0,aw=w.academy_wins||0,box=(x,v,colr)=>{c.fillStyle=colr;rrect(c,x,140,104,104,18);c.fill();c.fillStyle="#fff";c.font="800 64px "+BC_D;c.textAlign="center";c.textBaseline="middle";c.fillText(String(v),x+52,194);c.textBaseline="alphabetic";};
+    box(430,mw,mw>aw?"#16a34a":mw<aw?"#dc2626":"#64748b");box(546,aw,aw>mw?"#16a34a":aw<mw?"#dc2626":"#64748b");
+    bcShield(c,360,192,92,AC_COL.main,"Main Team");bcShield(c,720,192,92,AC_COL.academy,"Academy");
+    c.fillStyle="#fff";c.textAlign="right";c.font="800 34px "+BC_D;c.fillText("Main Team",300,204);c.textAlign="left";c.fillText("Academy",780,204);
+    games.forEach((x,i)=>{
+      const y=top+i*(rowH+gap),cy=y+rowH/2,mp=acPl(x.mp),ap=acPl(x.ap),ok=x.status==="approved",mW=ok&&x.ms>x.as,aW=ok&&x.as>x.ms,dr=ok&&x.ms===x.as;
+      const hm=w.motm_player===x.mp,ha=w.motm_player===x.ap;
+      c.fillStyle=hm?"#f5c518":"#161c33";rrect(c,48,y,412,rowH,16);c.fill();c.fillStyle=ha?"#f5c518":"#161c33";rrect(c,620,y,412,rowH,16);c.fill();
+      bcAvatar(c,94,cy,rowH*.35,av[x.mp],mp.name,AC_COL.main);bcAvatar(c,986,cy,rowH*.35,av[x.ap],ap.name,AC_COL.academy);
+      c.textBaseline="middle";c.textAlign="left";c.fillStyle=hm?"#1a1200":"#fff";bcFit(c,mp.name+(x.host==="main"?"  🔑":""),310,27,"700");c.fillText(mp.name+(x.host==="main"?"  🔑":""),138,cy+1);
+      c.textAlign="right";c.fillStyle=ha?"#1a1200":"#fff";bcFit(c,(x.host==="academy"?"🔑  ":"")+ap.name,310,27,"700");c.fillText((x.host==="academy"?"🔑  ":"")+ap.name,942,cy+1);
+      const sb=(bx,v,colr)=>{c.fillStyle=colr;rrect(c,bx,cy-28,60,56,12);c.fill();c.fillStyle="#fff";c.font="800 30px "+BC_D;c.textAlign="center";c.fillText(v,bx+30,cy+2);};
+      if(x.status==="void"){c.fillStyle="#334155";rrect(c,474,cy-28,132,56,12);c.fill();c.fillStyle="#fff";c.font="800 22px "+BC_D;c.textAlign="center";c.fillText("VOID",540,cy+2);}
+      else if(x.wo){const mwo=x.wo==="main";c.fillStyle=mwo?"#16a34a":"#dc2626";rrect(c,474,cy-28,60,56,12);c.fill();c.fillStyle=mwo?"#dc2626":"#16a34a";rrect(c,546,cy-28,60,56,12);c.fill();
+        c.fillStyle="#fff";c.textAlign="center";c.font="800 17px "+BC_D;c.fillText(mwo?"W.O.":"–",504,cy+2);c.fillText(mwo?"–":"W.O.",576,cy+2);}
+      else{sb(474,ok?String(x.ms):"–",!ok?"#334155":dr?"#64748b":mW?"#16a34a":"#dc2626");sb(546,ok?String(x.as):"–",!ok?"#334155":dr?"#64748b":aW?"#16a34a":"#dc2626");}
+      c.textBaseline="alphabetic";
+    });
+    const fy=H-70;
+    if(crest){c.save();c.beginPath();c.arc(82,fy,26,0,7);c.clip();c.drawImage(crest,56,fy-26,52,52);c.restore();}
+    c.textAlign="left";bcSpace(c,3);c.fillStyle="#f6b73c";c.font="800 20px "+BC_D;c.fillText("BRAHMANBARIA PES CLUB",122,fy+7);bcSpace(c,0);
+    c.textAlign="right";c.fillStyle="#8a9bc0";c.font="500 19px "+BC_B;c.fillText((w.motm_player?"★ Man of the Match: "+acName(w.motm_player)+"  ·  ":"")+location.host,W-56,fy+7);
+    return cv;
+  }
+  function drawAcMotmPhoto(w,crest,img){
+    const pid=w.motm_player,g0=(w.games||[]).find(x=>x.mp===pid||x.ap===pid),team=g0&&g0.ap===pid?"academy":"main",col=AC_COL[team],nm=acName(pid);
+    const mine=g0?(team==="main"?g0.ms:g0.as):null,theirs=g0?(team==="main"?g0.as:g0.ms):null,vs=g0?acName(team==="main"?g0.ap:g0.mp):"";
+    const W=1080,H=1350,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");
+    if(img){const s=Math.max(W/img.width,H/img.height),iw=img.width*s,ih=img.height*s;c.drawImage(img,(W-iw)/2,Math.max(H-ih,Math.min(0,H*.42-ih/2)),iw,ih);}
+    else{let g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,bcShade(col,1.1));g.addColorStop(1,"#070b18");c.fillStyle=g;c.fillRect(0,0,W,H);c.fillStyle="rgba(255,255,255,.10)";c.font="800 520px "+BC_D;c.textAlign="center";c.fillText(initials(nm),W/2,700);}
+    let g=c.createLinearGradient(0,H*.42,0,H);g.addColorStop(0,"rgba(5,8,20,0)");g.addColorStop(.45,"rgba(5,8,20,.82)");g.addColorStop(1,"rgba(5,8,20,.98)");c.fillStyle=g;c.fillRect(0,H*.42,W,H*.58);
+    g=c.createLinearGradient(0,0,0,220);g.addColorStop(0,"rgba(5,8,20,.65)");g.addColorStop(1,"rgba(5,8,20,0)");c.fillStyle=g;c.fillRect(0,0,W,220);
+    if(crest){c.save();c.beginPath();c.arc(96,92,40,0,7);c.clip();c.drawImage(crest,56,52,80,80);c.restore();}
+    c.textAlign="left";bcSpace(c,3);c.fillStyle="#fff";c.font="800 26px "+BC_D;c.fillText("MAIN v ACADEMY",152,88);bcSpace(c,1);c.fillStyle="#cbd5e1";c.font="600 19px "+BC_B;c.fillText("Brahmanbaria Pes Club",152,116);bcSpace(c,0);
+    bcShield(c,900,88,58,AC_COL.main,"Main Team");bcShield(c,976,88,58,AC_COL.academy,"Academy");
+    c.textAlign="center";c.fillStyle="#e2e8f0";c.font="600 18px "+BC_B;c.fillText(w.done_at?new Date(w.done_at).toLocaleDateString([], {day:"numeric",month:"short",year:"numeric"}):"",938,150);
+    const ry=880;let big=104,small=40,wMan,wOf,wMatch;
+    for(;;){c.font="italic 900 "+big+"px "+BC_D;wMan=c.measureText("MAN").width;wMatch=c.measureText("MATCH").width;c.font="italic 900 "+small+"px "+BC_D;wOf=c.measureText("THE").width;if(wMan+wOf+wMatch+24<=W-260||big<=60)break;big-=4;small=Math.round(big*.38);}
+    const tot=wMan+wOf+wMatch+24,rw=tot+90;
+    c.save();c.translate(W/2,ry);c.transform(1,0,-.18,1,0,0);c.fillStyle="#f6b73c";c.fillRect(-rw/2,-big*.72,rw,big*1.2);c.restore();
+    c.fillStyle="#0b1530";c.textAlign="left";let x0=W/2-tot/2;
+    c.font="italic 900 "+big+"px "+BC_D;c.fillText("MAN",x0,ry+big*.33);
+    c.font="italic 900 "+small+"px "+BC_D;c.fillText("OF",x0+wMan+12+(wOf-c.measureText("OF").width)/2,ry-big*.08);c.fillText("THE",x0+wMan+12,ry+big*.31);
+    c.font="italic 900 "+big+"px "+BC_D;c.fillText("MATCH",x0+wMan+wOf+24,ry+big*.33);
+    const tx=W/2+rw/2-150;c.save();c.translate(tx,ry+big*.48+22);c.transform(1,0,-.18,1,0,0);c.fillStyle=col;c.fillRect(-130,-20,260,40);c.restore();
+    bcSpace(c,2);c.fillStyle="#fff";c.font="800 20px "+BC_D;c.textAlign="center";c.fillText(team==="main"?"MAIN TEAM MOTM":"ACADEMY MOTM",tx,ry+big*.48+29);bcSpace(c,0);
+    c.fillStyle="#fff";c.textAlign="center";bcFit(c,nm.toUpperCase(),W-120,82,"900");c.fillText(nm.toUpperCase(),W/2,1050);
+    const res=mine==null?"":mine>theirs?"WON ":mine<theirs?"LOST ":"DREW ",t1=res+(mine!=null?mine+"-"+theirs:"")+"  VS  ",t2=vs.toUpperCase();
+    c.font="600 30px "+BC_B;const w1=c.measureText(t1).width;c.font="800 30px "+BC_B;const w2=c.measureText(t2).width;let lx=W/2-(w1+w2)/2;
+    c.textAlign="left";c.fillStyle="#cbd5e1";c.font="600 30px "+BC_B;c.fillText(t1,lx,1100);c.fillStyle="#fff";c.font="800 30px "+BC_B;c.fillText(t2,lx+w1,1100);
+    c.textAlign="center";c.fillStyle="#cbd5e1";c.font="600 24px "+BC_B;c.fillText(AC_NAME[team]+"  ·  Main Team "+(w.main_wins||0)+"–"+(w.academy_wins||0)+" Academy",W/2,1152);
+    bcSpace(c,3);c.fillStyle="#94a3b8";c.font="700 17px "+BC_D;c.fillText(String(w.title).toUpperCase(),W/2,H-54);bcSpace(c,0);
+    return cv;
   }
   // ---- cards ----
   function drawAcFixture(w,crest){
@@ -3119,9 +3223,10 @@ $("playersBody").innerHTML = shown.map(p =>
       if(!bcCrestImg)bcCrestImg=await loadImg("icons/icon-192.png");
       const slug=String(w.title).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
       if(kind==="fixture")await presentCard(drawAcFixture(w,bcCrestImg),"main-v-academy-"+slug+"-fixtures.png","Fixture card: "+w.title);
-      else if(kind==="result")await presentCard(drawAcResult(w,bcCrestImg),"main-v-academy-"+slug+"-result.png","Result card: "+w.title);
+      else if(kind==="result"){await ensureAvatars();const av={};await Promise.all((w.games||[]).flatMap(g=>[g.mp,g.ap]).map(async id=>{const u=avUrl({id,name:acName(id)});if(u){const im=await loadImg(u+(u.includes("?")?"&":"?")+"cors=1");if(im)av[id]=im;}}));
+        await presentCard(drawAcScorecard(w,bcCrestImg,av),"main-v-academy-"+slug+"-scorecard.png","Scorecard: "+w.title,()=>drawAcScorecard(w,bcCrestImg,{}));}
       else{await ensureAvatars();const u=avUrl({id:w.motm_player,name:acName(w.motm_player)});const img=u?await loadImg(u+(u.includes("?")?"&":"?")+"cors=1"):null;
-        await presentCard(drawAcMotm(w,bcCrestImg,img),"main-v-academy-motm-"+slug+".png","Man of the Match card",img?()=>drawAcMotm(w,bcCrestImg,null):null);}
+        await presentCard(drawAcMotmPhoto(w,bcCrestImg,img),"main-v-academy-motm-"+slug+".png","Man of the Match card",img?()=>drawAcMotmPhoto(w,bcCrestImg,null):null,ph=>drawAcMotmPhoto(w,bcCrestImg,ph));}
     }finally{if(btn)btn.disabled=false;}
   }
   // ---- events ----
@@ -3131,6 +3236,9 @@ $("playersBody").innerHTML = shown.map(p =>
     if(!$("view-academy")||$("view-academy").classList.contains("hidden"))return;
     const t=e.target;
     const tb=t.closest("[data-actab]");if(tb){acTab=tb.dataset.actab;acPaint();return;}
+    const mt=t.closest("[data-acmtab]");if(mt){acMatchTab=mt.dataset.acmtab;acPaint();return;}
+    const go=t.closest("[data-acgo]");if(go){acWeek=go.dataset.acgo;acMatchTab="details";try{history.pushState(null,"","#/academy/"+acWeek);}catch(e){}await loadAcademy();window.scrollTo({top:0,behavior:"smooth"});return;}
+    if(t.closest("[data-acshare]")){const u=location.origin+location.pathname+"#/academy/"+acB.week.id;try{if(navigator.share)await navigator.share({url:u,title:acB.week.title});else{await navigator.clipboard.writeText(u);toast("Fixture link copied.");}}catch(err){try{await navigator.clipboard.writeText(u);toast("Fixture link copied.");}catch(e2){toast(u);}}return;}
     const st=t.closest("[data-acsqteam]");if(st){acSquadTeam=st.dataset.acsqteam;acPaint();return;}
     const cd=t.closest("[data-accard]");if(cd){acCard(cd.dataset.accard,cd);return;}
     const rv=t.closest("[data-acrev]");if(rv){await acCall("academy_review",{p_game:rv.dataset.acrev,p_ok:rv.dataset.ok==="1"},rv.dataset.ok==="1"?"Score approved.":"Score rejected.");return;}
@@ -3143,7 +3251,7 @@ $("playersBody").innerHTML = shown.map(p =>
   document.addEventListener("change",async e=>{
     if(!$("view-academy")||$("view-academy").classList.contains("hidden"))return;
     const t=e.target;
-    if(t.matches("[data-acweek]")){acWeek=t.value;await loadAcademy();return;}
+    if(t.matches("[data-acweek]")){acWeek=t.value;acMatchTab="details";try{history.pushState(null,"","#/academy/"+acWeek);}catch(e){}await loadAcademy();return;}
     if(t.matches("[data-acsize]")){acB._size=t.value;const sel=[...document.querySelectorAll(".ac-squad select[name^=p]")].map(s=>s.value);document.activeElement.blur();acPaint();return;}
     if(t.matches("[data-acrole]")){await acCall("academy_set_member",{p_player:t.dataset.acrole,p_team:t.dataset.team,p_role:t.value},"Role saved.");return;}
   });
@@ -3155,6 +3263,7 @@ $("playersBody").innerHTML = shown.map(p =>
       await acCall("academy_submit_squad",{p_week:acB.week.id,p_team:f.dataset.acsquad,p_size:size,p_players:ids},r=>r==="playing"?"Both squads are in. Fixtures are set!":"Squad sent. Waiting for the other captain.");return;}
     if(f.dataset.acgame){const m=f.elements.m.value.trim(),a=f.elements.a.value.trim();if(!/^\d{1,2}$/.test(m)||!/^\d{1,2}$/.test(a)){toast("Enter both scores.");return;}
       await acCall("academy_submit_score",{p_game:f.dataset.acgame,p_main:Number(m),p_academy:Number(a)},r=>r==="approved"?"Score saved.":"Score sent for approval.");return;}
+    if(f.dataset.aclink!==undefined){await acCall("academy_set_group_link",{p_week:acB.week.id,p_link:f.elements.link.value},"Group link saved.");return;}
     if(f.dataset.acmotm!==undefined){const v=f.elements.p.value;if(!v){toast("Choose a player.");return;}await acCall("academy_set_motm",{p_week:acB.week.id,p_player:v},"Man of the Match saved.");return;}
     if(f.id==="acAdd"){const fd=new FormData(f);if(!fd.get("pl")){toast("Choose a player.");return;}await acCall("academy_set_member",{p_player:fd.get("pl"),p_team:fd.get("team"),p_role:fd.get("role")},"Player added.");return;}
     if(f.id==="acCreate"){const fd=new FormData(f),iso=k=>new Date(fd.get(k)).toISOString();

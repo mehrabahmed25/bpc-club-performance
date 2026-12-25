@@ -3817,3 +3817,9 @@ html:not(.th-on) .sky-day #stGrass stop:first-child{stop-color:#169a5e}html:not(
 .sh-photo{cursor:pointer;display:inline-flex;align-items:center}
 @media (max-width:620px){.bm-ic{grid-template-columns:1fr}.bm-score{font-size:42px}}
 .bm-mom{max-height:170px}
+.ac-hist{display:grid;gap:8px}
+.ac-hrow{display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:center;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;cursor:pointer;text-align:left;color:var(--ink)}
+.ac-hrow b{font:800 18px var(--display,inherit)}.ac-hrow em{font-style:normal;font-weight:800;font-size:12px;border-radius:8px;padding:3px 8px}
+.ac-hrow em.m{background:#e0e9ff;color:#1d4ed8}.ac-hrow em.a{background:#e3f7eb;color:#127144}.ac-hrow em.d{background:var(--chalk);color:var(--muted)}
+.bm-ic-p .ac-n{width:18px;flex:none}
+.ac-res{display:grid;justify-items:center}
