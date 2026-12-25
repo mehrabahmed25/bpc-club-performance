@@ -3052,9 +3052,10 @@ $("playersBody").innerHTML = shown.map(p =>
       +(W.length?'<div class="ac-hist">'+W.map(x=>'<button type="button" class="ac-hrow" data-acgo="'+esc(x.id)+'"><span>'+esc(x.title)+'</span><b>'+x.mw+'–'+x.aw+'</b><em class="'+(x.mw>x.aw?'m':x.aw>x.mw?'a':'d')+'">'+(x.mw>x.aw?'Main':x.aw>x.mw?'Academy':'Draw')+'</em></button>').join("")+'</div>':'<div class="panel soft"><p>No finished fixtures yet.</p></div>');
   }
   function acGroupHtml(w){
-    const B=acB,cap=B.me&&["captain","vice"].includes(B.me.role);let h='';
-    if(w.group_link&&(cap||B.is_admin))h+='<a class="bm-join" href="'+esc(w.group_link)+'" target="_blank" rel="noopener"><span>💬</span><span><b>Join matchday group</b><small>Messenger group for this fixture · only the captains see this</small></span><span class="bm-join-go">Join</span></a>';
-    else if(cap&&!w.group_link&&w.status!=="done")h+='<p class="small bm-nogroup">The matchday group link isn’t up yet. An admin will add it here.</p>';
+    const B=acB;let h='';
+    if(w.group_link)h+='<a class="bm-join" href="'+esc(w.group_link)+'" target="_blank" rel="noopener"><span>💬</span><span><b>Join matchday group</b><small>Messenger group for this fixture · for signed-in members</small></span><span class="bm-join-go">Join</span></a>';
+    else if(w.has_group&&!state.session)h+='<p class="small bm-nogroup">Sign in to join the matchday group.</p>';
+    else if(state.session&&!w.group_link&&w.status!=="done"&&w.status!=="cancelled")h+='<p class="small bm-nogroup">The matchday group link isn’t up yet. An admin will add it here.</p>';
     if(B.is_admin)h+='<form class="bm-linkform" data-aclink><label>Matchday group link (Messenger invite)<input name="link" type="url" placeholder="https://m.me/j/…" value="'+esc(w.group_link||"")+'"></label><button class="secondary" type="submit">Save link</button></form>';
     return h;
   }
