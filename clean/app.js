@@ -6332,7 +6332,7 @@ $("playersBody").innerHTML = shown.map(p =>
       if(open)return m.deadline_at&&new Date(m.deadline_at)<=new Date()?["late","Deadline passed"]:["open","To play"];return ["wait",TN_MATCH[m.status]||"Waiting"];};
     const fxRow=(o,m)=>{
       const lw=o.done&&o.left.score>o.right.score,rw=o.done&&o.right.score>o.left.score,d=fxDot(m);
-      const nm=(sd,side,w,l)=>'<span class="fx-n fx-'+side+(w?' win':l?' lose':'')+(sd.you?' you':'')+'">'+esc(sd.name)+'</span>';
+      const nm=(sd,side,w,l)=>'<span class="fx-n fx-'+side+(w?' win':l?' lose':'')+(sd.you?' fx-you':'')+'">'+esc(sd.name)+'</span>';
       return '<details class="fx-row'+(o.mine?' mine':'')+(o.done?' done':'')+'"><summary class="fx-sum"><i class="fx-dot '+d[0]+'" title="'+esc(d[1])+'"></i><span class="sr-only">'+esc(d[1])+': </span>'
         +nm(o.left,"a",lw,rw)+'<b class="fx-sc">'+(o.done?esc(o.left.score)+'<em>–</em>'+esc(o.right.score):'<span>v</span>')+'</b>'+nm(o.right,"b",rw,lw)
         +(o.mode!=="view"?'<span class="fx-act">'+(o.mode==="admin"?"Enter":"Submit")+'</span>':'')+'</summary>'
@@ -6505,7 +6505,8 @@ $("playersBody").innerHTML = shown.map(p =>
       const meta=sm.length?played+" of "+tot+" played":"No fixtures yet";
       const actions=(state.tnAdmin&&!ended?(isWC?wcStageActions(s):(s.stage_type==="group"&&!sm.length?'<button type="button" class="secondary" data-redraw-groups="'+esc(s.id)+'">Redraw groups</button>':'')+'<button type="button" class="primary" data-generate-stage="'+esc(s.id)+'">Generate next round</button>'+(t.format==="group_knockout"&&s.stage_type==="group"?'<button type="button" class="secondary" data-advance-groups="'+esc(id)+'">Advance group qualifiers</button>':'')):'')
         +'<button type="button" class="secondary" data-stage-standings="'+esc(s.id)+'">Standings</button>';
-      const body=bracketHtml(s,sm)+(renderFixtures(sm)||'<div class="tn-empty">No fixtures yet.</div>');
+      const brk=bracketHtml(s,sm),fxl=renderFixtures(sm);
+      const body=brk+(brk&&fxl?'<details class="cl-fold cl-allres"><summary class="cl-fold-sum"><h3>All results</h3></summary>'+fxl+'</details>':(fxl||'<div class="tn-empty">No fixtures yet.</div>'));
       return '<details class="tn-stage tn-stage-fold" data-stage-fold="'+esc(s.id)+'"'+(stageOpen(s)?' open':'')+'><summary class="tn-stage-sum"><div><h4>'+esc(s.name)+'</h4><span class="small cl-num">'+esc(meta)+'</span></div><span class="tn-fold-ico" aria-hidden="true"></span></summary><div class="tn-stage-head"><div class="tn-stage-actions">'+actions+'</div></div><div id="standings-'+esc(s.id)+'"></div>'+body+'</details>';
     };
     const fixturesHtml='<section class="tn-section"><div class="tn-section-head"><h3>Fixtures</h3></div>'+(stages.length?[...stages].sort((x,y)=>(y.sequence_number||0)-(x.sequence_number||0)).map(stageHtml).join(""):'<div class="tn-empty">No fixtures yet.</div>')+'</section>';

@@ -83,7 +83,7 @@
 .fx-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:14.5px}
 .fx-n.fx-a{text-align:right}
 .fx-n.win{font-weight:800}.fx-n.lose{color:var(--muted)}
-.fx-n.you{color:var(--cl-accent)}
+.fx-n.fx-you{color:var(--cl-accent)}
 .fx-sc{text-align:center;font:800 16px var(--display,inherit)}
 .fx-sc em{font-style:normal;margin:0 3px;color:var(--muted);font-weight:600}
 .fx-sc span{color:var(--muted);font-weight:600;font-size:13px}
@@ -165,3 +165,10 @@ summary.ac-row{cursor:pointer}
 .cl .mv-list li>.au-act{grid-column:2;grid-row:1/span 3;align-self:center;margin:0}
 .cl .mv-list .au-act .secondary{padding:6px 12px;font-size:12.5px}
 .cl .mv-l2{font-size:13.5px}
+
+/* knockout: the bracket leads, the full list folds away */
+.cl-allres{margin-top:14px}
+.cl-allres>.cl-fold-sum h3{font-size:15px}
+/* tournaments page title: no empty banner */
+.cl .tn-masthead{padding:18px 22px;min-height:0}
+.cl .tn-masthead h2{margin:0}
