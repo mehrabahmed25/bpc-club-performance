@@ -154,3 +154,14 @@ summary.ac-row{cursor:pointer}
 
 /* menu: groups read as one quiet list on phones */
 @media (max-width:900px){.cl #nav .navgroup-btn{font-weight:650}}
+
+/* matchday: one panel instead of boxes inside boxes */
+.cl .ac-week{border:0;padding:0;background:transparent;gap:10px}
+/* subs and swaps: one line per move, the Card button at the side */
+.cl .mv-list{gap:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.cl .mv-list li{grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:2px;border:0;border-top:1px solid #eef1f6;border-radius:0;padding:9px 12px}
+.cl .mv-list li:first-child{border-top:0}
+.cl .mv-list li>*{grid-column:1}
+.cl .mv-list li>.au-act{grid-column:2;grid-row:1/span 3;align-self:center;margin:0}
+.cl .mv-list .au-act .secondary{padding:6px 12px;font-size:12.5px}
+.cl .mv-l2{font-size:13.5px}
