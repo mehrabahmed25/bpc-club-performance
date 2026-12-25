@@ -11,8 +11,8 @@
 .cl .sbg{display:none}
 
 /* one accent colour for actions */
-.cl .primary:not(.home-cta .primary){background:var(--cl-accent);box-shadow:none}
-.cl .primary:not(.home-cta .primary):hover{background:#1d4ad0}
+.cl .primary:not(#view-home .primary){background:var(--cl-accent);box-shadow:none}
+.cl .primary:not(#view-home .primary):hover{background:#1d4ad0}
 .cl main p a,.cl .cl-info-body a{color:var(--cl-accent)}
 
 /* numbers line up */
@@ -172,3 +172,15 @@ summary.ac-row{cursor:pointer}
 /* tournaments page title: no empty banner */
 .cl .tn-masthead{padding:18px 22px;min-height:0}
 .cl .tn-masthead h2{margin:0}
+
+/* phone menu: the main five on top, then labelled Matches and More sections */
+@media (max-width:680px){
+  .cl #nav.open{display:grid!important;grid-template-columns:1fr 1fr;gap:4px 8px;align-items:stretch}
+  .cl #nav>.navlink{order:0}
+  .cl #nav>.navgroup{display:block;order:1;grid-column:1/-1;border-top:1px solid #ffffff1a;padding-top:8px;margin-top:4px}
+  .cl #nav>.navgroup:last-child{order:2}
+  .cl #nav .navgroup-btn{display:block;width:100%;text-align:left;font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8ea0c4;padding:2px 10px 4px;pointer-events:none;background:transparent}
+  .cl #nav .navgroup-btn:after{display:none}
+  .cl #nav .navmenu{display:grid!important;grid-template-columns:1fr 1fr;gap:2px 8px;position:static;background:transparent;border:0;box-shadow:none;padding:0;min-width:0}
+  .cl #nav .navmenu .navlink.hidden{display:none}
+}
