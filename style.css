@@ -3863,3 +3863,5 @@ html:not(.th-on) .sky-day #stGrass stop:first-child{stop-color:#169a5e}html:not(
 .mv-lim form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:8px}
 .mv-lim label{display:grid;gap:4px;font-size:.85rem;font-weight:600}
 .mv-lim input{width:90px}
+.mv-list .mv-undo{background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5}
+.mv-list .mv-undo:hover{background:#fecaca}
