@@ -2888,6 +2888,7 @@ $("playersBody").innerHTML = shown.map(p =>
       if(o.blocks&&g.block!==lastBlock){L.push(g.block+": "+mtFmtDay(g.dayRef||g.deadline)+" | Deadline "+mtFmtTime(g.deadline));L.push("");lastBlock=g.block;}
       L.push(mtLine(g.hn,g.an,g.host==="h",g.host==="a",o.live&&g.approved?g.hs:null,o.live&&g.approved?g.as:null));L.push("");
     });
+    if(o.changes&&o.changes.length){o.changes.forEach(x=>L.push(x));L.push("");}
     const done=o.games.filter(g=>g.approved),wh=done.filter(g=>g.hs>g.as).length,wa=done.filter(g=>g.as>g.hs).length;
     L.push("Match Remaining: "+String(o.games.length-done.length).padStart(2,"0"));
     L.push("WINS: "+o.shortH+" "+String(wh).padStart(2,"0")+" | "+o.shortA+" "+String(wa).padStart(2,"0"));
@@ -2940,7 +2941,7 @@ $("playersBody").innerHTML = shown.map(p =>
     catch(e){const ov=document.createElement("div");ov.className="bid-icard-ov";ov.innerHTML='<div class="bid-icard-box"><textarea class="mt-ta" rows="16" readonly>'+esc(text)+'</textarea><div class="au-act"><button type="button" class="secondary" data-bidclose>Close</button></div></div>';document.body.appendChild(ov);ov.addEventListener("click",ev=>{if(ev.target===ov||ev.target.closest("[data-bidclose]"))ov.remove();});ov.querySelector("textarea").select();}
   }
   function mtSectionHtml(kind,canPaste,hasGames){
-    if(!hasGames)return '';
+    if(!hasGames||!canPaste)return '';
     return '<section class="bm-sec mt-sec"><div class="bm-sec-h"><h4>Messenger text</h4><span class="au-act"><button type="button" class="secondary" data-mtcopy="'+kind+'" data-live="0">Copy fixture text</button><button type="button" class="secondary" data-mtcopy="'+kind+'" data-live="1">Copy live text</button></span></div>'
       +'<p class="small">COBEG-style text for the matchday group. “Live” fills in the scores approved so far.</p>'
       +(canPaste?'<details class="mt-paste"'+(mtState&&mtState.kind===kind?' open':'')+'><summary>Paste the final group text to save results</summary><textarea class="mt-ta" rows="8" data-mtin placeholder="Paste the final text from the Messenger group here">'+esc(mtState&&mtState.kind===kind?mtState.text:"")+'</textarea><div class="au-act"><button type="button" class="primary" data-mtread="'+kind+'">Read results</button></div>'+(mtState&&mtState.kind===kind&&mtState.rows?mtPreviewHtml(mtState.rows,mtState.games,kind):'')+'</details>':'')+'</section>';
@@ -2954,14 +2955,14 @@ $("playersBody").innerHTML = shown.map(p =>
   function mtAcademyText(live){
     const w=acB.week,caps=t=>{const r=acB.roster.find(x=>x.team===t&&x.role==="captain");return r?r.name:"";};
     return mtText({title:"BPC MAIN v ACADEMY — "+String(w.title).replace(/^Main v Academy\s*·\s*/i,"")+" · "+w.size+"v"+w.size,teamH:"Main Team",teamA:"Academy",shortH:"MAIN",shortA:"ACADEMY",
-      games:mtAcademyGames(w),blocks:true,live,leaders:(caps("main")||caps("academy"))?"Captain: "+[caps("main"),caps("academy")].filter(Boolean).join(" & "):"",link:location.origin+location.pathname+"#/academy/"+w.id});
+      games:mtAcademyGames(w),changes:mvTextLines("academy"),blocks:true,live,leaders:(caps("main")||caps("academy"))?"Captain: "+[caps("main"),caps("academy")].filter(Boolean).join(" & "):"",link:location.origin+location.pathname+"#/academy/"+w.id});
   }
   function mtBidGames(f){return (f.games||[]).slice().sort((a,b)=>a.slot-b.slot).map(g=>({id:g.id,slot:g.slot,hn:(bidPl(g.hp)||{}).name||"",an:(bidPl(g.ap)||{}).name||"",host:null,hs:g.hs,as:g.as,approved:g.status==="approved",deadline:f.deadline}));}
   function mtBidText(f,live){
     const H=bidTeam(f.home),A=bidTeam(f.away),mg=t=>{const p=(t.players||[]).find(x=>x.is_manager);return p?p.name:"";};
     const short=t=>t.name.split(/\s+/).map(w=>w[0]).join("").toUpperCase().slice(0,4);
     return mtText({title:String(bidC.comp.name).toUpperCase()+" — "+(f.group?"Group "+f.group+" · ":"")+bidRoundName(f),teamH:H.name,teamA:A.name,shortH:short(H),shortA:short(A),
-      games:mtBidGames(f),blocks:false,deadline:f.deadline,live,leaders:"Managers: "+[mg(H),mg(A)].filter(Boolean).join(" & "),link:bidMatchLink(f.id)});
+      games:mtBidGames(f),changes:mvTextLines("bid"),blocks:false,deadline:f.deadline,live,leaders:"Managers: "+[mg(H),mg(A)].filter(Boolean).join(" & "),link:bidMatchLink(f.id)});
   }
   document.addEventListener("click",async e=>{
     const t=e.target;
@@ -2985,6 +2986,231 @@ $("playersBody").innerHTML = shown.map(p =>
       for(const r of todo){const {error}=mtState.kind==="academy"?await client.rpc("academy_submit_score",{p_game:r.g.id,p_main:r.hs,p_academy:r.as}):await client.rpc("bid_submit_game",{p_game:r.g.id,p_home:r.hs,p_away:r.as});if(error)bad++;else ok++;}
       const kind=mtState.kind;mtState=null;toast(ok+" score"+(ok===1?"":"s")+" saved"+(bad?", "+bad+" failed":"")+".");
       if(kind==="academy")await loadAcademy();else await bidLoad();return;}
+  });
+  // ================= Sub / Swap (COBEG rules) =================
+  // Normal until response time (10 min before the deadline), emergency until the deadline.
+  const MV_RESP=10*60000;
+  let mvCache={key:null,data:null,at:0,loading:false},mvForm={key:null,team:null,type:"sub",a:"",b:"",pin:""};
+  function mvGet(kind,parent,repaint){
+    const k=kind+":"+parent;
+    if(mvCache.key===k&&mvCache.data&&!mvCache.loading&&Date.now()-mvCache.at<60000)return mvCache.data;
+    if(!(mvCache.loading&&mvCache.key===k)){
+      const keep=mvCache.key===k?mvCache.data:null;mvCache={key:k,data:keep,at:0,loading:true};
+      client.rpc("get_match_moves",{p_kind:kind,p_parent:parent}).then(({data})=>{
+        if(mvCache.key!==k)return;mvCache={key:k,data:data||{moves:[],limits:{sub:6,swap:6,emerg:2},mine:[]},at:Date.now(),loading:false};
+        const f=document.activeElement;if(f&&f.closest&&f.closest(".mv-sec")&&/INPUT|SELECT|TEXTAREA/.test(f.tagName))return;
+        repaint();
+      });
+    }
+    return mvCache.key===k?mvCache.data:null;
+  }
+  function mvBlockOf(slot,n){const half=n/2,s=slot;return MT_BLOCKS[s<=half?(s<=2?0:1):(s-half<=2?2:3)];}
+  // adapter: one shape for Main v Academy and Bid Cup
+  function mvAd(kind){
+    if(kind==="academy"){
+      const w=acB&&acB.week;if(!w)return null;const n=(w.games||[]).length;
+      return {kind,parent:w.id,live:w.status==="playing",admin:!!acB.is_admin,
+        comp:"Main v Academy",fixture:String(w.title).replace(/^Main v Academy\s*·\s*/i,""),fixLabel:"FIXTURE",
+        teams:[{key:"main",name:"Main Team",color:AC_COL.main},{key:"academy",name:"Academy",color:AC_COL.academy}],
+        games:(w.games||[]).slice().sort((a,b)=>a.slot-b.slot).map(g=>({id:g.id,slot:g.slot,status:g.status,deadline:g.deadline,p:{main:g.mp,academy:g.ap},cat:mvBlockOf(g.slot,n)})),
+        pool:t=>acB.roster.filter(r=>r.team===t).map(r=>({id:r.player_id,name:r.name})),
+        name:id=>acName(id),repaint:()=>acPaint(),reload:()=>loadAcademy(),slug:"main-v-academy"};
+    }
+    const f=bidC&&bidC.fixtures&&bidC.fixtures.find(x=>x.id===bidMatch);if(!f)return null;
+    const H=bidTeam(f.home),A=bidTeam(f.away);
+    return {kind:"bid",parent:f.id,live:f.status==="playing",admin:!!bidC.is_admin,
+      comp:bidC.comp.name,fixture:(f.group?"Group "+f.group+" · ":"")+bidRoundName(f),fixLabel:"MATCHDAY",
+      teams:[{key:H.id,name:H.name,color:H.color},{key:A.id,name:A.name,color:A.color}],
+      games:(f.games||[]).slice().sort((a,b)=>a.slot-b.slot).map(g=>({id:g.id,slot:g.slot,status:g.status,deadline:f.deadline,p:{[H.id]:g.hp,[A.id]:g.ap},cat:"Game "+g.slot})),
+      pool:t=>((bidTeam(t)||{}).players||[]).map(p=>({id:p.id,name:p.name})),
+      name:id=>(bidPl(id)||{}).name||"Player",repaint:()=>auPaint(true),reload:()=>bidLoad(),slug:"bid-cup"};
+  }
+  function mvWindow(deadline,now){
+    if(!deadline)return {t:"normal",lab:"Normal"};
+    const d=new Date(deadline).getTime();now=now||Date.now();
+    if(now<d-MV_RESP)return {t:"normal",lab:"Normal",until:d-MV_RESP};
+    if(now<d)return {t:"emergency",lab:"Emergency",until:d};
+    return {t:"closed",lab:"Closed"};
+  }
+  const mvHM=ms=>new Date(ms).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"});
+  function mvUsed(D,team){const a=(D.moves||[]).filter(m=>m.team===team&&!m.undone);return {sub:a.filter(m=>m.move==="sub").length,swap:a.filter(m=>m.move==="swap").length,emerg:a.filter(m=>m.emergency).length};}
+  function mvSectionHtml(kind){
+    const ad=mvAd(kind);if(!ad)return '';
+    const D=mvGet(kind,ad.parent,ad.repaint);
+    if(!D)return '<section class="bm-sec mv-sec"><div class="bm-sec-h"><h4>Subs &amp; swaps</h4></div><p class="small">Loading…</p></section>';
+    const L=D.limits||{sub:6,swap:6,emerg:2},mine=(D.mine||[]),acts=ad.admin?ad.teams.map(t=>t.key):mine,tName=k=>(ad.teams.find(t=>t.key===k)||{}).name||"";
+    const canAct=ad.live&&acts.length>0,canCard=ad.admin||mine.length>0;
+    let h='<section class="bm-sec mv-sec" data-mvkind="'+kind+'"><div class="bm-sec-h"><h4>Subs &amp; swaps</h4>'+(canCard?'<span class="au-act"><button type="button" class="secondary" data-mvblank="'+kind+'">Blank sub/swap card</button></span>':'')+'</div>';
+    h+='<div class="mv-use">'+ad.teams.map(t=>{const u=mvUsed(D,t.key);return '<div style="--tc:'+esc(t.color)+'"><b>'+esc(t.name)+'</b><span>Subs <i>'+u.sub+'/'+L.sub+'</i></span><span>Swaps <i>'+u.swap+'/'+L.swap+'</i></span><span>Emergency <i>'+u.emerg+'/'+L.emerg+'</i></span></div>';}).join("")+'</div>';
+    if(canAct){
+      if(mvForm.key!==ad.parent||!acts.includes(mvForm.team))mvForm={key:ad.parent,team:acts[0],type:"sub",a:"",b:"",pin:""};
+      const team=mvForm.team,open=ad.games.filter(g=>g.status==="pending"&&(ad.admin||mvWindow(g.deadline).t!=="closed"));
+      const gOpt=(sel,skip)=>'<option value="">Choose game</option>'+open.filter(g=>g.id!==skip).map(g=>{const w=mvWindow(g.deadline);return '<option value="'+esc(g.id)+'"'+(sel===g.id?' selected':'')+'>'+(kind==="academy"?g.slot+'. '+g.cat:'Game '+g.slot)+' · '+esc(ad.name(g.p[team]))+(w.t==="emergency"?' (emergency)':w.t==="closed"?' (closed)':'')+'</option>';}).join("");
+      const playing=new Set(ad.games.map(g=>g.p[team])),bench=ad.pool(team).filter(p=>!playing.has(p.id));
+      let st='';const ga=ad.games.find(g=>g.id===mvForm.a),gb=ad.games.find(g=>g.id===mvForm.b);
+      if(ga&&(mvForm.type==="sub"||gb)){const dl=mvForm.type==="swap"?[ga.deadline,gb.deadline].filter(Boolean).sort()[0]:ga.deadline,w=mvWindow(dl);
+        st=w.t==="normal"?'<span class="pill good">Normal</span> until '+mvHM(w.until)+'. Can be undone within 5 minutes.':w.t==="emergency"?'<span class="pill bad">Emergency</span> until '+mvHM(w.until)+'. Can’t be undone.':'<span class="pill">Closed</span> '+(ad.admin?'Admin override: counts as emergency.':'The deadline has passed.');
+        if(mvForm.type==="swap")st+='<br><b>'+esc(ad.name(ga.p[team]))+'</b> moves to '+esc(gb.cat)+', <b>'+esc(ad.name(gb.p[team]))+'</b> moves to '+esc(ga.cat)+'.';
+        else if(mvForm.pin)st+='<br><b>'+esc(ad.name(mvForm.pin))+'</b> replaces <b>'+esc(ad.name(ga.p[team]))+'</b> in '+esc(ga.cat)+'.';}
+      h+='<form class="mv-form" data-mvform="'+kind+'">'
+        +(acts.length>1?'<div class="bid-views">'+acts.map(k=>'<button type="button" class="'+(k===team?'on':'')+'" data-mvteam="'+esc(k)+'">'+esc(tName(k))+'</button>').join("")+'</div>':'')
+        +'<div class="mv-type" role="radiogroup" aria-label="Move type"><button type="button" class="'+(mvForm.type==="sub"?'on':'')+'" data-mvtype="sub">Sub</button><button type="button" class="'+(mvForm.type==="swap"?'on':'')+'" data-mvtype="swap">Swap</button></div>'
+        +(mvForm.type==="sub"
+          ?'<div class="mv-fields"><label>Player out<select data-mvf="a">'+gOpt(mvForm.a)+'</select></label><label>Player in (bench)<select data-mvf="pin"><option value="">Choose player</option>'+bench.map(p=>'<option value="'+esc(p.id)+'"'+(mvForm.pin===p.id?' selected':'')+'>'+esc(p.name)+'</option>').join("")+'</select></label></div>'+(bench.length?'':'<p class="small">Everyone in '+esc(tName(team))+' is already playing. Use a swap.</p>')
+          :'<div class="mv-fields"><label>Player 1<select data-mvf="a">'+gOpt(mvForm.a,mvForm.b)+'</select></label><label>Player 2<select data-mvf="b">'+gOpt(mvForm.b,mvForm.a)+'</select></label></div>')
+        +(st?'<p class="mv-st">'+st+'</p>':'')
+        +'<button class="primary" type="submit">'+(mvForm.type==="sub"?'Make sub':'Make swap')+'</button></form>';
+    }else if(ad.live)h+='<p class="small">Only the captains'+(kind==="bid"?' and managers':'')+' can make subs and swaps.</p>';
+    const ms=(D.moves||[]).slice().reverse();
+    if(ms.length){
+      const lastActive={};(D.moves||[]).forEach(m=>{if(!m.undone)lastActive[m.team]=m.id;});
+      h+='<ul class="mv-list">'+ms.map(m=>{
+        const ga=ad.games.find(g=>g.id===m.game_a),gb=ad.games.find(g=>g.id===m.game_b);
+        const age=Date.now()-new Date(m.at).getTime(),dl=[ga&&ga.deadline,gb&&gb.deadline].filter(Boolean).sort()[0];
+        const capUndo=mine.includes(m.team)&&!m.emergency&&age<5*60000&&(!dl||Date.now()<new Date(dl).getTime()-MV_RESP);
+        const undo=!m.undone&&lastActive[m.team]===m.id&&(ad.admin||capUndo);
+        const what=m.move==="swap"?esc(ad.name(m.out))+' <span class="mv-ic">⇄</span> '+esc(ad.name(m.in)):'<span class="mv-in">IN</span> '+esc(ad.name(m.in))+' <span class="mv-out">OUT</span> '+esc(ad.name(m.out));
+        const where=m.move==="swap"?(ga?ga.cat:'')+' ⇄ '+(gb?gb.cat:''):(ga?ga.cat:'');
+        return '<li class="'+(m.undone?'undone':'')+'"><div class="mv-l1"><span class="mv-kind '+m.move+'">'+(m.move==="swap"?'Swap':'Sub')+'</span>'+(m.emergency?'<span class="pill bad">Emergency</span>':'')+'<span class="mv-team">'+esc(tName(m.team))+'</span>'+(m.undone?'<span class="pill">Undone</span>':'')+'</div>'
+          +'<div class="mv-l2">'+what+'</div><div class="mv-l3">'+esc(where)+' · '+esc(new Date(m.at).toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit"}))+(m.by_admin?' · by admin':'')+'</div>'
+          +(m.undone?'':'<div class="au-act"><button type="button" class="secondary" data-mvcard="'+esc(m.id)+'">Card</button>'+(undo?'<button type="button" class="ghost" data-mvundo="'+esc(m.id)+'">Undo</button>':'')+'</div>')+'</li>';}).join("")+'</ul>';
+    }else h+='<p class="small">No subs or swaps yet.</p>';
+    h+='<p class="small mv-rule">COBEG rules: normal sub/swap until response time starts (10 min before the deadline), emergency until the deadline. Limits per team: '+L.sub+' subs, '+L.swap+' swaps, '+L.emerg+' emergency. A normal move can be undone within 5 minutes and before response time; an emergency move can’t.</p>';
+    if(ad.admin)h+='<details class="mv-lim"><summary>Admin: limits'+(kind==="bid"?' (whole Bid Cup)':' (this fixture)')+'</summary><form data-mvlim="'+kind+'"><label>Subs<input name="sub" type="number" min="0" max="30" value="'+L.sub+'"></label><label>Swaps<input name="swap" type="number" min="0" max="30" value="'+L.swap+'"></label><label>Emergency<input name="emerg" type="number" min="0" max="30" value="'+L.emerg+'"></label><button class="secondary" type="submit">Save limits</button></form><p class="small">Admins can go over the limits and act after the deadline (counts as emergency), and can undo any latest move.</p></details>';
+    return h+'</section>';
+  }
+  function mvTextLines(kind){
+    const ad=mvAd(kind);if(!ad||!mvCache.data||mvCache.key!==kind+":"+ad.parent)return [];
+    const tn=k=>(ad.teams.find(t=>t.key===k)||{}).name||"";
+    return (mvCache.data.moves||[]).filter(m=>!m.undone).map(m=>(m.move==="swap"?"🔁 SWAP":"🔄 SUB")+(m.emergency?" (EMERGENCY)":"")+" · "+tn(m.team)+": "+(m.move==="swap"?ad.name(m.out)+" ⇄ "+ad.name(m.in):ad.name(m.in)+" IN, "+ad.name(m.out)+" OUT"));
+  }
+  // ---- cards ----
+  function mvBg(c,W,H){
+    c.fillStyle="#eef1f5";c.fillRect(0,0,W,H);
+    let s=7;const r=()=>{s=(s*9301+49297)%233280;return s/233280;};
+    for(let i=0;i<22;i++){const x=r()*W,y=r()*H,d=180+r()*320;c.fillStyle=i%3?"rgba(255,255,255,.75)":"rgba(203,213,225,.38)";c.beginPath();c.moveTo(x,y);c.lineTo(x+d*(r()-.2),y+d*(r()-.5));c.lineTo(x+d*(r()-.6),y+d*r());c.closePath();c.fill();}
+    c.fillStyle="#0f172a";c.beginPath();c.moveTo(0,H);c.lineTo(0,H-70);c.lineTo(110,H);c.fill();c.beginPath();c.moveTo(W,H);c.lineTo(W,H-70);c.lineTo(W-110,H);c.fill();
+  }
+  function mvPoly(c,p){c.beginPath();c.moveTo(p[0][0],p[0][1]);for(let i=1;i<p.length;i++)c.lineTo(p[i][0],p[i][1]);c.closePath();}
+  function mvPanel(c,p,box,img,name,col,label,labCol,edgeX){
+    c.save();mvPoly(c,p);c.clip();
+    if(img){const s=Math.max(box.w/img.width,box.h/img.height),iw=img.width*s,ih=img.height*s;c.drawImage(img,box.x+(box.w-iw)/2,box.y+Math.max(box.h-ih,Math.min(0,box.h*.35-ih*.35)),iw,ih);}
+    else{const g=c.createLinearGradient(box.x,box.y,box.x+box.w,box.y+box.h);g.addColorStop(0,bcShade(col,1.15));g.addColorStop(1,"#0b1224");c.fillStyle=g;c.fillRect(box.x,box.y,box.w,box.h);c.fillStyle="rgba(255,255,255,.12)";c.font="800 230px "+BC_D;c.textAlign="center";c.fillText(initials(name),box.x+box.w/2,box.y+box.h*.52);}
+    const g=c.createLinearGradient(0,box.y+box.h*.5,0,box.y+box.h);g.addColorStop(0,"rgba(5,8,18,0)");g.addColorStop(.6,"rgba(5,8,18,.78)");g.addColorStop(1,"rgba(5,8,18,.95)");c.fillStyle=g;c.fillRect(box.x,box.y+box.h*.5,box.w,box.h*.5);
+    c.restore();
+    c.strokeStyle="#22c55e";c.lineWidth=9;c.beginPath();const e=p.filter(q=>q[0]===edgeX);c.moveTo(e[0][0],e[0][1]);c.lineTo(e[1][0],e[1][1]);c.stroke();
+    const lx=box.x+40,ly=box.y+box.h-138;
+    bcSpace(c,2);c.font="800 22px "+BC_D;c.fillStyle=labCol;c.textAlign="left";c.fillText(label.toUpperCase(),lx,ly);const lw=c.measureText(label.toUpperCase()).width;bcSpace(c,0);
+    c.strokeStyle=labCol;c.lineWidth=3;c.beginPath();c.moveTo(lx+lw+18,ly-8);c.lineTo(box.x+box.w-40,ly-8);c.stroke();
+    c.fillStyle="#fff";const nm=String(name).toUpperCase();let fs=54;do{c.font="300 "+fs+"px "+BC_B;fs-=2;}while(c.measureText(nm).width>box.w-80&&fs>26);c.fillText(nm,lx,ly+68);
+  }
+  function mvArrows(c,x,y,swap){
+    c.save();c.fillStyle="#fff";c.shadowColor="rgba(15,23,42,.25)";c.shadowBlur=18;mvPoly(c,[[x-34,y-70],[x+34,y-70],[x+46,y],[x+34,y+70],[x-34,y+70],[x-46,y]]);c.fill();c.restore();
+    c.strokeStyle="#16a34a";c.fillStyle="#16a34a";c.lineWidth=9;c.lineCap="round";
+    const arr=(y0,dir)=>{c.beginPath();c.moveTo(x-24*dir,y0);c.lineTo(x+20*dir,y0);c.stroke();c.beginPath();c.moveTo(x+30*dir,y0);c.lineTo(x+12*dir,y0-14);c.lineTo(x+12*dir,y0+14);c.closePath();c.fill();};
+    if(swap){arr(y-16,1);arr(y+16,-1);}else arr(y,-1);
+  }
+  function drawMoveCard(ad,m,imgs){
+    const W=1080,H=1080,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");
+    const team=ad.teams.find(t=>t.key===m.team)||ad.teams[0],ga=ad.games.find(g=>g.id===m.game_a),gb=ad.games.find(g=>g.id===m.game_b),swap=m.move==="swap";
+    mvBg(c,W,H);
+    // header
+    c.textAlign="left";c.fillStyle="#0f172a";c.font="900 66px "+BC_D;c.fillText("BPC",60,112);const bw=c.measureText("BPC").width;
+    bcSpace(c,2);c.font="700 13px "+BC_D;c.fillStyle="#334155";c.fillText("BRAHMANBARIA PES CLUB",62,138);bcSpace(c,0);
+    c.fillStyle="#0f172a";c.fillRect(Math.max(60+bw,250)+26,62,3,70);
+    if(bcCrestImg){c.save();c.beginPath();c.arc(W-104,100,50,0,7);c.clip();c.drawImage(bcCrestImg,W-154,50,100,100);c.restore();}
+    else bcShield(c,W-104,100,90,team.color,team.name);
+    c.textAlign="center";c.fillStyle="#111827";const T=swap?"SWAP":"SUBSTITUTION";let fs=104;do{c.font="300 "+fs+"px "+BC_B;fs-=4;}while(c.measureText(T).width>600);c.fillText(T,W/2,222);
+    c.fillStyle="#16a34a";c.fillRect(W/2-150,244,180,9);c.fillStyle="#cbd5e1";c.fillRect(W/2+30,244,120,9);
+    if(m.emergency){c.fillStyle="#dc2626";rrect(c,W/2-84,264,168,34,17);c.fill();bcSpace(c,2);c.fillStyle="#fff";c.font="800 16px "+BC_D;c.fillText("EMERGENCY",W/2,287);bcSpace(c,0);}
+    c.textAlign="left";bcSpace(c,1);c.fillStyle="#64748b";c.font="500 17px "+BC_B;c.fillText(String(ad.comp).toUpperCase(),60,290);bcSpace(c,0);
+    c.fillStyle="#0f172a";bcFit(c,team.name.toUpperCase(),330,26,"800");c.fillText(team.name.toUpperCase(),60,322);
+    c.textAlign="right";bcSpace(c,1);c.fillStyle="#64748b";c.font="500 17px "+BC_B;c.fillText(ad.fixLabel,W-60,290);bcSpace(c,0);
+    c.fillStyle="#0f172a";c.font="500 28px "+BC_B;const fx=String(ad.fixture).toUpperCase();bcFit(c,fx,330,28,"500");c.fillText(fx,W-60,324);
+    // panels
+    const L=[[34,388],[500,338],[492,1008],[34,1028]],R=[[580,368],[1046,398],[1046,1028],[588,1008]];
+    const lp=swap?m.out:m.in,rp=swap?m.in:m.out;
+    const ll=swap?(ga?ga.cat:""):"In"+(ga?" · "+ga.cat:""),rl=swap?(gb?gb.cat:""):"Out";
+    mvPanel(c,L,{x:34,y:338,w:466,h:690},imgs[lp],ad.name(lp),team.color,ll,"#22c55e",34);
+    mvPanel(c,R,{x:580,y:368,w:466,h:660},imgs[rp],ad.name(rp),team.color,rl,swap?"#22c55e":"#f87171",1046);
+    mvArrows(c,540,690,swap);
+    // footer
+    const ft=location.host+"  |  "+new Date(m.at).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"2-digit"});
+    c.textAlign="center";c.fillStyle="#334155";c.font="500 21px "+BC_B;c.fillText(ft,W/2,1062);const fw=c.measureText(ft).width;
+    c.strokeStyle="#94a3b8";c.lineWidth=2;c.beginPath();c.moveTo(W/2-fw/2-150,1055);c.lineTo(W/2-fw/2-24,1055);c.moveTo(W/2+fw/2+24,1055);c.lineTo(W/2+fw/2+150,1055);c.stroke();
+    return cv;
+  }
+  function drawBlankMoveCard(ad,team){
+    const W=1080,H=1080,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");
+    let g=c.createLinearGradient(0,0,W,H);g.addColorStop(0,"#0c3a2c");g.addColorStop(1,"#062019");c.fillStyle=g;c.fillRect(0,0,W,H);
+    let s=11;const r=()=>{s=(s*9301+49297)%233280;return s/233280;};
+    for(let i=0;i<16;i++){const x=r()*W,y=r()*H,d=200+r()*360;c.fillStyle="rgba(255,255,255,"+(.02+r()*.04)+")";c.beginPath();c.moveTo(x,y);c.lineTo(x+d*(r()-.3),y+d*(r()-.5));c.lineTo(x+d*(r()-.7),y+d*r());c.closePath();c.fill();}
+    c.strokeStyle="rgba(74,222,128,.35)";c.lineWidth=3;c.beginPath();c.moveTo(0,250);c.lineTo(W,170);c.stroke();
+    const gold="#c9a54a";
+    c.textAlign="left";c.fillStyle="#fff";c.font="900 78px "+BC_D;c.fillText("BPC",60,118);
+    c.fillStyle="#cbd5e1";c.font="600 18px "+BC_B;c.fillText("Brahmanbaria Pes Club",64,148);
+    c.textAlign="right";c.fillStyle="#fff";c.font="900 54px "+BC_D;c.fillText("SUB & SWAP",W-60,100);c.fillText("CARD",W-60,156);
+    const box=(x,y,w,h,fill,stroke)=>{c.fillStyle=fill;rrect(c,x,y,w,h,10);c.fill();if(stroke){c.strokeStyle=stroke;c.lineWidth=2;c.stroke();}};
+    const chk=(x,y,lab,col)=>{c.strokeStyle=col;c.lineWidth=3;c.strokeRect(x,y-22,26,26);c.fillStyle=col;c.textAlign="left";c.font="700 24px "+BC_B;c.fillText(lab,x+38,y);};
+    c.textAlign="center";bcSpace(c,2);c.fillStyle="#e2e8f0";c.font="800 22px "+BC_D;c.fillText("TYPE",W/2,240);bcSpace(c,0);
+    chk(300,288,"SUB","#fff");chk(560,288,"SWAP","#fff");chk(300,334,"NORMAL","#fff");chk(560,334,"EMERGENCY","#f87171");
+    const field=(y,w,lab,val)=>{const x=(W-w)/2;box(x,y,w,50,"#14532d",gold);c.textAlign="center";bcSpace(c,2);c.fillStyle="#fff";c.font="800 22px "+BC_D;c.fillText(lab,W/2,y+34);bcSpace(c,0);box(x,y+54,w,62,"rgba(0,0,0,.35)","rgba(201,165,74,.5)");if(val){c.fillStyle="rgba(255,255,255,.55)";c.font="600 26px "+BC_B;c.fillText(val,W/2,y+95);}};
+    field(380,440,"MATCHDAY CODE",String(ad.fixture));
+    field(530,760,"CLUB NAME",team?team.name:"");
+    const pbox=(x,lab,sub,col)=>{box(x,700,400,58,col,null);c.textAlign="center";bcSpace(c,1);c.fillStyle="#fff";c.font="800 24px "+BC_D;c.fillText(lab,x+200,738);bcSpace(c,0);box(x,762,400,92,"rgba(0,0,0,.4)",col);c.fillStyle="rgba(255,255,255,.35)";c.font="600 22px "+BC_B;c.fillText(sub,x+200,816);
+      box(x+100,872,200,48,"rgba(0,0,0,.3)","rgba(255,255,255,.25)");c.fillStyle="rgba(255,255,255,.5)";c.font="600 18px "+BC_B;c.fillText(ad.kind==="academy"?"GAME / CATEGORY":"GAME NO.",x+200,902);};
+    pbox(80,"PLAYER IN / 1","PLAYER NAME","#15803d");pbox(600,"PLAYER OUT / 2","PLAYER NAME","#b91c1c");
+    c.fillStyle="#fff";c.beginPath();c.arc(540,808,40,0,7);c.fill();
+    c.strokeStyle="#15803d";c.fillStyle="#15803d";c.lineWidth=7;c.lineCap="round";
+    [[-12,1],[12,-1]].forEach(([dy,dir])=>{c.beginPath();c.moveTo(540-18*dir,808+dy);c.lineTo(540+14*dir,808+dy);c.stroke();c.beginPath();c.moveTo(540+24*dir,808+dy);c.lineTo(540+10*dir,808+dy-11);c.lineTo(540+10*dir,808+dy+11);c.closePath();c.fill();});
+    c.textAlign="center";bcSpace(c,2);c.fillStyle="#fff";c.font="800 22px "+BC_D;c.fillText("BPC  ·  BRAHMANBARIA PES CLUB",W/2,1000);bcSpace(c,0);
+    c.fillStyle="#94a3b8";c.font="500 19px "+BC_B;c.fillText(location.host,W/2,1034);
+    return cv;
+  }
+  async function mvFonts(){try{if(document.fonts&&document.fonts.load){await document.fonts.load("800 40px 'Bricolage Grotesque'");await document.fonts.load("300 40px Inter");await document.fonts.load("600 20px Inter");}}catch(e){}if(!bcCrestImg)bcCrestImg=await loadImg("icons/icon-192.png");}
+  async function mvCardFor(kind,id,btn){
+    const ad=mvAd(kind),m=ad&&mvCache.data&&(mvCache.data.moves||[]).find(x=>x.id===id);if(!m)return;
+    if(btn)btn.disabled=true;
+    try{await mvFonts();try{await ensureAvatars();}catch(e){}
+      const imgs={};await Promise.all([m.in,m.out].map(async pid=>{const u=avUrl({id:pid,name:ad.name(pid)});if(u){const im=await loadImg(u+(u.includes("?")?"&":"?")+"cors=1");if(im)imgs[pid]=im;}}));
+      await presentCard(drawMoveCard(ad,m,imgs),ad.slug+"-"+m.move+"-"+String(ad.name(m.in)).toLowerCase().replace(/[^a-z0-9]+/g,"-")+".png",(m.move==="swap"?"Swap":"Sub")+" card",Object.keys(imgs).length?()=>drawMoveCard(ad,m,{}):null);
+    }finally{if(btn)btn.disabled=false;}
+  }
+  document.addEventListener("click",async e=>{
+    const t=e.target;if(!t.closest)return;const sec=t.closest(".mv-sec");if(!sec)return;
+    const kind=sec.dataset.mvkind,ad=kind&&mvAd(kind);if(!ad)return;
+    const tm=t.closest("[data-mvteam]");if(tm){mvForm={key:ad.parent,team:tm.dataset.mvteam,type:mvForm.type,a:"",b:"",pin:""};ad.repaint();return;}
+    const ty=t.closest("[data-mvtype]");if(ty){mvForm.type=ty.dataset.mvtype;mvForm.a="";mvForm.b="";mvForm.pin="";ad.repaint();return;}
+    const cd=t.closest("[data-mvcard]");if(cd){mvCardFor(kind,cd.dataset.mvcard,cd);return;}
+    const bl=t.closest("[data-mvblank]");if(bl){bl.disabled=true;try{await mvFonts();const D=mvCache.data||{},my=(D.mine||[])[0]||mvForm.team,team=ad.teams.find(x=>x.key===my)||null;await presentCard(drawBlankMoveCard(ad,team),ad.slug+"-sub-swap-card.png","Blank sub & swap card");}finally{bl.disabled=false;}return;}
+    const un=t.closest("[data-mvundo]");if(un){if(!confirm("Undo this move? The players go back to their games."))return;un.disabled=true;
+      const {error}=await client.rpc("match_move_undo",{p_id:un.dataset.mvundo});if(error){toast(error.message);un.disabled=false;return;}
+      toast("Move undone.");mvCache.at=0;await ad.reload();return;}
+  });
+  document.addEventListener("change",e=>{
+    const t=e.target;if(!t.matches||!t.matches("[data-mvf]"))return;const sec=t.closest(".mv-sec"),ad=sec&&mvAd(sec.dataset.mvkind);if(!ad)return;
+    mvForm[t.dataset.mvf]=t.value;t.blur();ad.repaint();
+  });
+  document.addEventListener("submit",async e=>{
+    const f=e.target;
+    if(f.matches("[data-mvform]")){e.preventDefault();const kind=f.dataset.mvform,ad=mvAd(kind);if(!ad)return;
+      const F=mvForm;if(!F.a||(F.type==="sub"?!F.pin:!F.b)){toast(F.type==="sub"?"Pick the player out and the player in.":"Pick both players to swap.");return;}
+      const ga=ad.games.find(g=>g.id===F.a),gb=ad.games.find(g=>g.id===F.b);
+      const dl=F.type==="swap"?[ga.deadline,gb&&gb.deadline].filter(Boolean).sort()[0]:ga.deadline,w=mvWindow(dl);
+      const msg=F.type==="sub"?"Sub "+ad.name(F.pin)+" IN for "+ad.name(ga.p[F.team])+" ("+ga.cat+")?":"Swap "+ad.name(ga.p[F.team])+" ("+ga.cat+") with "+ad.name(gb.p[F.team])+" ("+gb.cat+")?";
+      if(!confirm(msg+(w.t!=="normal"?"\n\nThis is an EMERGENCY move and can’t be undone.":"")))return;
+      const btn=f.querySelector("button[type=submit]");btn.disabled=true;
+      const {data,error}=await client.rpc("match_move",{p_kind:kind,p_parent:ad.parent,p_team:F.team,p_move:F.type,p_game_a:F.a,p_game_b:F.type==="swap"?F.b:null,p_player_in:F.type==="sub"?F.pin:null});
+      if(error){toast(error.message);btn.disabled=false;return;}
+      toast((F.type==="sub"?"Sub":"Swap")+" done"+(data&&data.emergency?" (emergency)":"")+". Opening its card…");
+      mvForm={key:ad.parent,team:F.team,type:F.type,a:"",b:"",pin:""};mvCache.at=0;await ad.reload();
+      // wait for the moves to refresh, then open the card
+      for(let i=0;i<20&&!(mvCache.data&&(mvCache.data.moves||[]).some(m=>m.id===(data&&data.id)));i++){await new Promise(r=>setTimeout(r,250));if(!mvCache.loading&&mvCache.at===0)mvGet(kind,ad.parent,ad.repaint);}
+      if(data&&data.id)mvCardFor(kind,data.id);
+      return;}
+    if(f.matches("[data-mvlim]")){e.preventDefault();const ad=mvAd(f.dataset.mvlim);if(!ad)return;const v=n=>Number(f.elements[n].value);
+      const {error}=await client.rpc("match_move_limits",{p_kind:ad.kind,p_parent:ad.parent,p_sub:v("sub"),p_swap:v("swap"),p_emerg:v("emerg")});
+      if(error){toast(error.message);return;}toast("Limits saved.");mvCache.at=0;ad.repaint();return;}
   });
   // ================= Main v Academy (weekly COBEG-style fixture) =================
   const AC_COL={main:"#1d4ed8",academy:"#13a46b"},AC_NAME={main:"Main Team",academy:"Academy"};
@@ -3035,6 +3261,7 @@ $("playersBody").innerHTML = shown.map(p =>
     h+='</div>';
     if(w.status==="done")h+=acCardsHtml(w);
     else if(w.status==="playing")h+='<div class="au-act"><button type="button" class="secondary" data-accard="fixture">Fixture card</button></div>';
+    if(w.status==="playing"||w.status==="done")h+=mvSectionHtml("academy");
     if(w.status==="playing"||w.status==="done")h+=mtSectionHtml("academy",B.is_admin,(w.games||[]).length>0);
     if(w.status!=="squads")h+=acIcardHtml(w);
     if(w.status==="playing"||w.status==="done")h+=acMomentumSvg(w);
@@ -3738,6 +3965,7 @@ $("playersBody").innerHTML = shown.map(p =>
     else if(mgr&&!f.group_link)h+='<p class="small bm-nogroup">The matchday group link isn’t up yet. An admin will add it here.</p>';
     if(adm)h+='<form class="bm-linkform" data-bidlink="'+esc(f.id)+'"><label>Matchday group link (Messenger invite)<input name="link" type="url" placeholder="https://m.me/j/…" value="'+esc(f.group_link||"")+'"></label><label class="au-chk"><input type="checkbox" name="round"> Use for every fixture in this round</label><button class="secondary" type="submit">Save link</button></form>';
     h+=bidDetailHtml(f).replace('<button type="button" class="secondary" data-bidicard="'+esc(f.id)+'">i-card</button>','');
+    if(done||f.status==="playing")h+=mvSectionHtml("bid");
     if(done||f.status==="playing")h+=mtSectionHtml("bid",adm,(f.games||[]).length>0);
     h+=bidIcardHtml(f);
     if(done||f.status==="playing")h+=bidMomentumSvg(f);

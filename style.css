@@ -3830,3 +3830,36 @@ html:not(.th-on) .sky-day #stGrass stop:first-child{stop-color:#169a5e}html:not(
 .mt-raw{font-family:ui-monospace,Menlo,monospace;font-size:12px;max-width:280px;overflow-wrap:anywhere}
 .mt-prev tr.mt-diff td{background:#fff6e6}.mt-prev tr.mt-nomatch td{background:#fff1f1}.mt-prev tr.mt-same td{opacity:.6}
 .mt-prev select{max-width:230px;font-size:12px}
+
+/* ---- Sub / Swap ---- */
+.mv-use{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin:6px 0 14px}
+.mv-use>div{border:1px solid var(--line,#e2e8f0);border-left:5px solid var(--tc);border-radius:12px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+.mv-use b{width:100%;font-size:.95rem}
+.mv-use span{font-size:.85rem;color:var(--muted,#64748b)}
+.mv-use i{font-style:normal;font-weight:800;color:var(--ink,#0f172a)}
+.mv-form{border:1px solid var(--line,#e2e8f0);border-radius:14px;padding:14px;display:grid;gap:12px;background:var(--soft,#f8fafc);margin-bottom:14px}
+.mv-type{display:inline-flex;border:1px solid var(--line,#cbd5e1);border-radius:999px;overflow:hidden;width:max-content}
+.mv-type button{border:0;background:transparent;padding:8px 22px;font-weight:700;cursor:pointer;color:var(--ink,#0f172a)}
+.mv-type button.on{background:#16a34a;color:#fff}
+.mv-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+.mv-fields label{display:grid;gap:4px;font-size:.85rem;font-weight:600}
+.mv-st{margin:0;font-size:.9rem;line-height:1.5}
+.mv-form .primary{justify-self:start}
+.mv-list{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
+.mv-list li{border:1px solid var(--line,#e2e8f0);border-radius:12px;padding:10px 12px;display:grid;gap:4px}
+.mv-list li.undone{opacity:.55}
+.mv-list li.undone .mv-l2{text-decoration:line-through}
+.mv-l1{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.mv-kind{font-size:.72rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;padding:3px 9px;border-radius:6px;color:#fff;background:#2563eb}
+.mv-kind.swap{background:#16a34a}
+.mv-team{font-size:.85rem;color:var(--muted,#64748b);font-weight:600}
+.mv-l2{font-weight:700}
+.mv-l3{font-size:.8rem;color:var(--muted,#64748b)}
+.mv-ic{color:#16a34a}
+.mv-in,.mv-out{font-size:.7rem;font-weight:800;padding:2px 6px;border-radius:5px;color:#fff;background:#16a34a;vertical-align:1px}
+.mv-out{background:#dc2626}
+.mv-list .au-act{margin-top:4px}
+.mv-rule{margin-top:6px}
+.mv-lim form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:8px}
+.mv-lim label{display:grid;gap:4px;font-size:.85rem;font-weight:600}
+.mv-lim input{width:90px}
