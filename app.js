@@ -3268,9 +3268,8 @@ $("playersBody").innerHTML = shown.map(p =>
     else{g=c.createLinearGradient(BX,BY,BX+BW,BY+BH);g.addColorStop(0,P.mid);g.addColorStop(1,P.deep);c.fillStyle=g;c.fillRect(BX,BY,BW,BH);c.fillStyle="rgba(255,255,255,.9)";c.textAlign="center";c.font="italic 900 190px "+RC_F;c.fillText(initials(m.name),BX+BW/2,BY+BH/2+66);}
     g=c.createLinearGradient(0,BY+BH-150,0,BY+BH);g.addColorStop(0,"rgba(3,10,42,0)");g.addColorStop(1,"rgba(3,10,42,.92)");c.fillStyle=g;c.fillRect(BX,BY+BH-150,BW,150);
     c.textAlign="center";bcSpace(c,4);c.fillStyle="#fff";c.font="700 26px "+BC_B;
-    const chest=mgr?("PURSE "+(m.purse!=null?m.purse:a.purse)):("TIER "+m.tier+"  ·  BASE "+auPrice(a,m));c.fillText(chest,BX+BW/2,BY+BH-30);bcSpace(c,0);
+    if(mgr)c.fillText("PURSE "+(m.purse!=null?m.purse:a.purse),BX+BW/2,BY+BH-30);bcSpace(c,0);
     c.restore();
-    if(!mgr&&m.tier){c.fillStyle=Y;rrect(c,BX+BW-74,BY-22,96,96,18);c.fill();c.fillStyle="#050505";c.textAlign="center";c.font="italic 900 76px "+RC_F;c.fillText(m.tier,BX+BW-26,BY+52);}
     // manager logo + team name
     if(mgr){const col=m.team_color||"#1d4ed8",tn=auTeam(m).toUpperCase();
       cvCrest(c,184,262,210,col,auTeam(m),m.team_logo);
