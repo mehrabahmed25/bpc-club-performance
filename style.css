@@ -4196,3 +4196,5 @@ summary.ac-row{cursor:pointer}
 @media(max-width:520px){.va-opts{grid-template-columns:1fr}}
 .au-rcbtn{margin-left:8px;border:1px solid #c9d3e6;background:#fff;color:var(--ink);border-radius:8px;padding:5px 10px;font-weight:750;font-size:12.5px}
 .au-rcbtn:hover{background:#eef3ff}
+.au-logo{object-fit:contain;border-radius:10px;flex:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
+.au-hint2{display:block;margin-top:4px;font-weight:500;color:var(--muted);font-size:12px}
