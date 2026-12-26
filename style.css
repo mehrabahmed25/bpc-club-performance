@@ -3930,6 +3930,12 @@ html:not(.th-on) .sky-day #stGrass stop:first-child{stop-color:#169a5e}html:not(
 .cl-admin>summary .tn-count{margin-left:auto;background:#fde7c4;color:#8a4b00}
 .cl-admin-body{padding:0 14px 14px}
 .cl-admin-body .tn-admin-bar{margin:0 0 12px;display:flex;flex-wrap:wrap;gap:8px}
+/* admin buttons were styled for the dark header; on the light admin box they need dark text */
+.cl-admin-body .tn-admin-bar .secondary{background:#e8edf7;color:var(--ink);border:1px solid #d3dbea;box-shadow:none}
+.cl-admin-body .tn-admin-bar .secondary:hover{background:#dce4f3}
+.cl-admin-body .tn-admin-bar .danger{background:#fdeeee;color:#a13a3a;border-color:#f3c9c9}
+.cl-admin-body .tn-admin-bar .danger:hover{background:#fbe0e0}
+.cl-admin-body .tn-admin-bar .primary{background:var(--cl-accent);color:#fff}
 .cl-admin-body .tn-section:first-child{margin-top:0}
 .cl-admin-mini{margin:10px 0;font-size:13px}
 .cl-admin-mini>summary{cursor:pointer;color:var(--muted);font-weight:650}
