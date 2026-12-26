@@ -2728,7 +2728,7 @@ $("playersBody").innerHTML = shown.map(p =>
     if(joined){const tm=me.role==="manager"?auMem(me.member_id):null;
       return '<div class="panel au-join"><div class="au-joined">'+(tm?auCrest(tm,48):'')+'<p><b>You joined as '+(me.role==="manager"?'manager of '+esc(auTeam(tm)):'a player')+'.</b> '+(me.status==="pending"?'Waiting for admin approval.':me.role==="manager"?'You are an approved manager.':'You are in the player pool.')+'</p></div>'
         +(tm&&a.status==="open"?'<form class="au-teamform" data-teamform="'+esc(tm.id)+'"><label>Team name<input name="team" maxlength="30" value="'+esc(tm.team_name||"")+'" required></label><label>Colour<input name="color" type="color" value="'+esc(tm.team_color||"#1d4ed8")+'"></label><button class="secondary" type="submit">Save team</button></form>':'')
-        +'<button type="button" class="ghost" data-aleave="1">Leave this auction</button></div>';}
+        +(a.status==="open"?'<button type="button" class="secondary" data-aleave="1">Leave this auction</button>':'')+'</div>';}
     if(!state.session)return '<div class="panel au-join"><p>Sign in with your BPC account to join.</p></div>';
     if(!a.reg_open)return '<div class="panel au-join"><p>Sign-ups are closed.</p></div>';
     return '<div class="au-joincards">'
