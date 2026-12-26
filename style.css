@@ -4194,3 +4194,5 @@ summary.ac-row{cursor:pointer}
 .va-p b{margin-right:4px}
 .va-p em{font-style:normal;font-size:11px;font-weight:800;padding:2px 7px;border-radius:999px;background:#eef2f9;color:#475569}
 @media(max-width:520px){.va-opts{grid-template-columns:1fr}}
+.au-rcbtn{margin-left:8px;border:1px solid #c9d3e6;background:#fff;color:var(--ink);border-radius:8px;padding:5px 10px;font-weight:750;font-size:12.5px}
+.au-rcbtn:hover{background:#eef3ff}

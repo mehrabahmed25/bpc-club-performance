@@ -2756,7 +2756,7 @@ $("playersBody").innerHTML = shown.map(p =>
       const sq=auSquad(m.id),pct=Math.min(100,Math.round(sq.length/Math.max(1,a.max_squad)*100)),you=B.me&&B.me.member_id===m.id,spent=sq.reduce((x,k)=>x+k.price,0);
       return '<div class="au-mgr'+(you?' you':'')+'" style="--tc:'+esc(m.team_color||"#1d4ed8")+'"><div class="au-mh">'+auCrest(m,42)+'<div class="au-mt"><b>'+esc(auTeam(m))+(you?' <em>You</em>':'')+'</b><small>Manager: '+esc(m.name)+'</small></div><span class="au-purse" title="Purse left">'+m.purse+'</span></div>'
         +'<div class="au-bar"><i style="width:'+pct+'%"></i></div><small>'+sq.length+' of '+a.max_squad+' players'+(sq.length<a.min_squad?' · needs '+(a.min_squad-sq.length)+' more':'')+' · spent '+spent+'</small>'
-        +'<div class="au-pl">'+(sq.length?sq.slice().sort((x,y)=>((auMem(x.member_id)||{}).tier||"").localeCompare((auMem(y.member_id)||{}).tier||"")||y.price-x.price).map(k=>{const p=auMem(k.member_id);return p?'<span>'+auChip(p.tier)+esc(p.name)+' <em>'+k.price+(k.retained?' R':'')+'</em>'+(B.is_admin&&a.status==="open"&&k.retained?'<button type="button" class="au-x" data-unretain="'+esc(p.id)+'" aria-label="Remove retention">×</button>':'')+'</span>':'';}).join(""):'<small>No players yet.</small>')+'</div>'+(a.status!=="open"?'<div class="au-act"><button type="button" class="secondary" data-aucard="team" data-m="'+esc(m.id)+'">Team card</button></div>':'')+'</div>';
+        +'<div class="au-pl">'+(sq.length?sq.slice().sort((x,y)=>((auMem(x.member_id)||{}).tier||"").localeCompare((auMem(y.member_id)||{}).tier||"")||y.price-x.price).map(k=>{const p=auMem(k.member_id);return p?'<span>'+auChip(p.tier)+esc(p.name)+' <em>'+k.price+(k.retained?' R':'')+'</em>'+(B.is_admin&&a.status==="open"&&k.retained?'<button type="button" class="au-x" data-unretain="'+esc(p.id)+'" aria-label="Remove retention">×</button>':'')+'</span>':'';}).join(""):'<small>No players yet.</small>')+'</div>'+((a.status!=="open"||B.is_admin||(B.me&&B.me.member_id===m.id))?'<div class="au-act">'+(a.status!=="open"?'<button type="button" class="secondary" data-aucard="team" data-m="'+esc(m.id)+'">Team card</button>':'')+((B.is_admin||(B.me&&B.me.member_id===m.id))?'<button type="button" class="secondary" data-aregcard="'+esc(m.id)+'">Manager card</button>':'')+'</div>':'')+'</div>';
     }).join("")+'</div>';
   }
   function auInfoBits(m){
@@ -2785,7 +2785,7 @@ $("playersBody").innerHTML = shown.map(p =>
         right=auChip(m.tier)+'<small>'+(k?(k.retained?'Retained':'Sold')+' · '+esc(auTeam(owner))+' · '+k.price:m.lot_state==="current"?'On the block':m.lot_state==="unsold"?'Unsold':'Base '+auPrice(a,m)+(m.base_override!=null?' (reduced)':''))+'</small>';
       }
       if(adm)right+='<button type="button" class="au-mini" data-ainfo="'+esc(m.player_id)+'" data-uid="'+esc(m.uid||"")+'" data-dev="'+esc(m.device||"")+'" data-nm="'+esc(m.name)+'">Edit info</button>';
-      return '<div class="au-prow'+(k?' sold':'')+'">'+avBig(m.name,m.player_id,"au-av sm")+'<div class="au-pmain"><b>'+esc(m.name)+'</b>'+auInfoBits(m)+'</div><span class="au-pr">'+right+'</span></div>';
+      return '<div class="au-prow'+(k?' sold':'')+'">'+avBig(m.name,m.player_id,"au-av sm")+'<div class="au-pmain"><b>'+esc(m.name)+'</b>'+auInfoBits(m)+'</div><span class="au-pr">'+right+'</span>'+((auB.is_admin||(auB.me&&auB.me.member_id===m.id))?'<button type="button" class="au-rcbtn" data-aregcard="'+esc(m.id)+'" title="Registration card" aria-label="Registration card for '+esc(m.name)+'">Card</button>':'')+'</div>';
     }).join("")+'</div>':'<div class="panel soft"><p>'+(q?'No player matches that search.':'No players have joined yet.')+'</p></div>');
   }
   const AU_DEVICES=["iPhone 18 Pro Max","iPhone 17 Pro Max","iPhone 16 Pro Max","iPhone 15 Pro Max","iPhone 14 Pro Max","iPhone 13","iPad Pro","iPad Air","iPad","Samsung Galaxy S25 Ultra","Samsung Galaxy S24 Ultra","Android phone","Android tablet","PC","PlayStation 5","PlayStation 4"];
@@ -2796,7 +2796,7 @@ $("playersBody").innerHTML = shown.map(p =>
     if(joined){const tm=me.role==="manager"?auMem(me.member_id):null;
       return '<div class="panel au-join"><div class="au-joined">'+(tm?auCrest(tm,48):'')+'<p><b>You joined as '+(me.role==="manager"?'manager of '+esc(auTeam(tm)):'a player')+'.</b> '+(me.status==="pending"?'Waiting for admin approval.':me.role==="manager"?'You are an approved manager.':'You are in the player pool.')+'</p></div>'
         +(tm&&a.status==="open"?'<form class="au-teamform" data-teamform="'+esc(tm.id)+'"><label>Team name<input name="team" maxlength="30" value="'+esc(tm.team_name||"")+'" required></label><label>Colour<input name="color" type="color" value="'+esc(tm.team_color||"#1d4ed8")+'"></label><button class="secondary" type="submit">Save team</button></form>':'')
-        +(a.status==="open"?'<button type="button" class="secondary" data-aleave="1">Leave this auction</button>':'')+'</div>';}
+        +'<div class="au-act"><button type="button" class="primary" data-aregcard="'+esc(me.member_id)+'">My registration card</button>'+(a.status==="open"?'<button type="button" class="secondary" data-aleave="1">Leave this auction</button>':'')+'</div></div>';}
     if(!state.session)return '<div class="panel au-join"><p>Sign in with your BPC account to join.</p></div>';
     if(!a.reg_open)return '<div class="panel au-join"><p>Sign-ups are closed.</p></div>';
     return '<div class="au-joincards">'
@@ -2852,7 +2852,7 @@ $("playersBody").innerHTML = shown.map(p =>
       +'<label class="au-switch"><input type="checkbox" data-aguard'+(a.purse_guard?' checked':'')+'><span class="sw"></span><span class="tx"><b>Purse guard '+(a.purse_guard?'on':'off')+'</b><small>When on, managers must keep enough purse to fill their minimum squad at base price. Switch it off if the managers agree.</small></span></label>'
       +'<div class="au-row"><b>Unsold round price cut</b><span class="au-inl"><input type="number" min="0" max="90" value="'+a.unsold_cut_pct+'" data-acut aria-label="Price cut percent"> % off the base price</span></div></div></div>';
     P.live=h;h='';
-    h+='<form id="auDates" class="panel au-form"><h3>Dates and info lock</h3><div class="au-grid"><label>Auction day (countdown)<input type="datetime-local" name="starts_at" value="'+loc(a.starts_at)+'"></label><label>Bid matches start (info locks)<input type="datetime-local" name="info_lock_at" value="'+loc(a.info_lock_at)+'"></label></div><div class="au-act"><button class="primary" type="submit">Save dates</button></div>'
+    h+='<form id="auDates" class="panel au-form"><h3>Dates and info lock</h3><div class="au-grid"><label>Auction day (countdown)<input type="datetime-local" name="starts_at" value="'+loc(a.starts_at)+'"></label><label>Bid matches start (info locks)<input type="datetime-local" name="info_lock_at" value="'+loc(a.info_lock_at)+'"></label><label>Season number (on cards)<input type="number" name="season" min="1" max="99" value="'+(a.season||"")+'"></label></div><div class="au-act"><button class="primary" type="submit">Save dates</button></div>'
       +''
       +'<div class="au-act au-win"><span class="au-inl">Open edit window for <input type="number" id="auWinH" min="1" max="336" value="24" aria-label="Hours"> hours</span><button type="button" class="secondary" data-awin="open">Open window now</button>'+(a.info_window_until&&new Date(a.info_window_until)>new Date()?'<button type="button" class="ghost" data-awin="close">Close window</button>':'')+'</div></form>';
     P.dates=h;h='';
@@ -3189,6 +3189,94 @@ $("playersBody").innerHTML = shown.map(p =>
     const pf=t.closest("[data-aupf]");if(pf){const k=pf.dataset.aupf,v=pf.dataset.v;if(k==="st")auPf.st=v;else auPf.tier=auPf.tier===v?"":v;const box=$("auPoolBox");if(box)box.innerHTML=auPoolHtml($("auSearch")?$("auSearch").value:"");return;}
     const ja=t.closest("[data-bidamt]");if(ja){const ok=await auCall("auction_bid",{p_id:auId,p_amount:Number(ja.dataset.bidamt)});if(ok&&navigator.vibrate)try{navigator.vibrate(30);}catch(x){}return;}
   });
+  // ================= Bid Cup registration cards (manager = purple, player = blue) =================
+  const RC_F="'Barlow Condensed', 'Bricolage Grotesque', sans-serif";
+  async function rcFonts(){
+    if(!document.getElementById("rcFontCss")){const l=document.createElement("link");l.id="rcFontCss";l.rel="stylesheet";l.href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@1,700;1,800;1,900&display=swap";document.head.appendChild(l);}
+    try{await Promise.race([Promise.all(["italic 900 80px 'Barlow Condensed'","italic 800 40px 'Barlow Condensed'"].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,2500))]);}catch(e){}
+    await mvFonts();
+  }
+  function rcFit(c,txt,maxW,size,weight,fam){let s=size;do{c.font=(weight||"italic 900")+" "+s+"px "+(fam||RC_F);s-=2;}while(c.measureText(txt).width>maxW&&s>14);return s+2;}
+  function rcSlant(c,x,y,w,h,sk){c.beginPath();c.moveTo(x+sk,y);c.lineTo(x+w,y);c.lineTo(x+w-sk,y+h);c.lineTo(x,y+h);c.closePath();}
+  function drawRegCard(m,img){
+    const a=auB.auction,mgr=m.role==="manager",W=1080,H=1350,cv=document.createElement("canvas");cv.width=W;cv.height=H;const c=cv.getContext("2d");
+    const P=mgr?{hi:"#b45cff",mid:"#7a10e0",lo:"#2a0866",deep:"#14043a",band:"#7a10e0",line:"rgba(200,150,255,.55)"}:{hi:"#5aa2ff",mid:"#0a43f0",lo:"#06217a",deep:"#030f3d",band:"#0a3df0",line:"rgba(140,190,255,.55)"};
+    const Y="#f5f500",INK="#030a2a",season=a.season;
+    let s=31;const rnd=()=>{s=(s*9301+49297)%233280;return s/233280;};
+    c.fillStyle=INK;c.fillRect(0,0,W,H);
+    // ---- hero ----
+    const HT=94,HB=860;
+    c.save();c.beginPath();c.rect(0,HT,W,HB-HT);c.clip();
+    let g=c.createRadialGradient(560,470,40,560,430,760);g.addColorStop(0,P.hi);g.addColorStop(.35,P.mid);g.addColorStop(.75,P.lo);g.addColorStop(1,P.deep);c.fillStyle=g;c.fillRect(0,HT,W,HB-HT);
+    // diagonal light bands
+    c.globalAlpha=.22;c.fillStyle="#ffffff";[[150,90],[300,40],[380,26]].forEach(([x,w])=>{c.beginPath();c.moveTo(x,HT);c.lineTo(x+w,HT);c.lineTo(x+w-520,HT+520);c.lineTo(x-520,HT+520);c.closePath();c.fill();});c.globalAlpha=1;
+    // halftone dots
+    const dots=(x0,y0,cols,rows,fade)=>{for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){const k=fade(i,j);if(k<=0)continue;c.fillStyle="rgba(255,255,255,"+(.5*k)+")";c.beginPath();c.arc(x0+i*14,y0+j*14,2.6*k+.4,0,7);c.fill();}};
+    dots(6,HT+8,16,18,(i,j)=>1-(i+j)/24);dots(W-230,HB-140,17,10,(i,j)=>(i+j)/26);
+    // season number outline
+    if(season){c.save();c.font="italic 900 560px "+RC_F;c.textAlign="right";c.lineWidth=4;c.strokeStyle="rgba(255,255,255,.32)";c.strokeText(String(season),1010,600);c.restore();}
+    // stadium: dark stands under a lit arc
+    const arcY=x=>380+165*Math.sin(Math.PI*x/W);
+    c.beginPath();c.moveTo(0,arcY(0));for(let x=0;x<=W;x+=20)c.lineTo(x,arcY(x));c.lineTo(W,HB);c.lineTo(0,HB);c.closePath();
+    g=c.createLinearGradient(0,380,0,HB);g.addColorStop(0,P.lo);g.addColorStop(1,P.deep);c.fillStyle=g;c.fill();
+    for(let i=0;i<2600;i++){const x=rnd()*W,y=arcY(x)+20+rnd()*(HB-arcY(x));c.fillStyle="rgba(255,255,255,"+(rnd()*.35)+")";c.fillRect(x,y,2,2);}
+    c.strokeStyle=P.line;c.lineWidth=2;for(let k=1;k<=4;k++){c.beginPath();for(let x=0;x<=W;x+=20){const y=arcY(x)+60*k+k*k*6;x?c.lineTo(x,y):c.moveTo(x,y);}c.globalAlpha=.55-k*.1;c.stroke();}c.globalAlpha=1;
+    c.save();c.shadowColor="#fff";c.shadowBlur=18;c.strokeStyle="rgba(255,255,255,.85)";c.lineWidth=5;c.beginPath();for(let x=0;x<=W;x+=10){const y=arcY(x);x?c.lineTo(x,y):c.moveTo(x,y);}c.stroke();c.restore();
+    c.fillStyle="#fff";for(let x=8;x<W;x+=14){c.fillRect(x,arcY(x)+12,7,5);c.globalAlpha=.6;c.fillRect(x+3,arcY(x)+24,6,4);c.globalAlpha=1;}
+    // yellow slashes
+    c.fillStyle=Y;c.beginPath();c.moveTo(0,300);c.lineTo(84,214);c.lineTo(0,336);c.closePath();c.fill();c.beginPath();c.moveTo(W,640);c.lineTo(990,740);c.lineTo(W,676);c.closePath();c.fill();
+    // ---- person: shoulders + round photo ----
+    const px=mgr?645:540,py=350,pr=168;
+    c.save();c.beginPath();c.moveTo(px-300,HB);c.bezierCurveTo(px-300,620,px-250,575,px-105,522);c.quadraticCurveTo(px,560,px+105,522);c.bezierCurveTo(px+250,575,px+300,620,px+300,HB);c.closePath();
+    g=c.createLinearGradient(0,520,0,HB);g.addColorStop(0,"rgba(10,16,48,.55)");g.addColorStop(1,"rgba(4,8,30,.92)");c.fillStyle=g;c.fill();c.strokeStyle="rgba(255,255,255,.55)";c.lineWidth=3;c.stroke();c.restore();
+    c.save();c.shadowColor=P.hi;c.shadowBlur=40;c.beginPath();c.arc(px,py,pr+8,0,7);c.fillStyle="rgba(255,255,255,.9)";c.fill();c.restore();
+    c.save();c.beginPath();c.arc(px,py,pr,0,7);c.clip();
+    if(img){const k=Math.max(2*pr/img.width,2*pr/img.height),iw=img.width*k,ih=img.height*k;c.drawImage(img,px-iw/2,py-pr-Math.max(0,(ih-2*pr)*.25),iw,ih);}
+    else{g=c.createLinearGradient(px-pr,py-pr,px+pr,py+pr);g.addColorStop(0,P.mid);g.addColorStop(1,P.deep);c.fillStyle=g;c.fillRect(px-pr,py-pr,2*pr,2*pr);c.fillStyle="#fff";c.textAlign="center";c.font="italic 900 150px "+RC_F;c.fillText(initials(m.name),px,py+52);}
+    c.restore();
+    // chest info
+    c.textAlign="center";bcSpace(c,4);c.fillStyle="rgba(255,255,255,.92)";c.font="700 24px "+BC_B;
+    const chest=mgr?("PURSE "+(m.purse!=null?m.purse:a.purse)):("TIER "+m.tier+"  ·  BASE "+auPrice(a,m));c.fillText(chest,px,690);bcSpace(c,0);
+    if(!mgr){c.fillStyle=Y;c.font="italic 900 92px "+RC_F;c.fillText(m.tier||"",px,790);}
+    // manager crest + team name
+    if(mgr){const col=m.team_color||"#1d4ed8",tn=auTeam(m).toUpperCase();
+      c.save();c.shadowColor="rgba(0,0,0,.45)";c.shadowBlur=20;bcShield(c,184,262,200,col,auTeam(m));c.restore();
+      c.fillStyle=INK;rcSlant(c,4,388,360,58,22);c.fill();c.fillStyle="#fff";c.textAlign="left";rcFit(c,tn,300,54);c.fillText(tn,46,436);}
+    c.restore();
+    // role tag
+    c.fillStyle=Y;rcSlant(c,-30,774,416,86,34);c.fill();c.fillStyle="#050505";c.textAlign="left";rcFit(c,mgr?"MANAGER":"PLAYER",mgr?318:300,84);c.fillText(mgr?"MANAGER":"PLAYER",mgr?26:40,846);
+    // ---- header ----
+    c.fillStyle="#020826";c.fillRect(0,0,W,HT);
+    c.fillStyle=Y;c.font="italic 900 64px "+RC_F;c.textAlign="left";c.fillText("///",34,72);
+    c.fillStyle="#fff";c.font="italic 900 82px "+RC_F;c.fillText("BPC",128,76);const bw=c.measureText("BPC").width;
+    c.strokeStyle="#b8c4ff";c.lineWidth=4;c.beginPath();c.moveTo(128+bw+50,20);c.lineTo(128+bw+34,74);c.stroke();
+    const title=String(a.name||"Bid Cup").replace(/^\s*BPC\s*/i,"").replace(/\(.*?\)/g,"").trim().toUpperCase()||"BID CUP",tx=128+bw+66,tagW=season?286:0;
+    c.fillStyle="#fff";rcFit(c,title,W-tx-tagW-40,70,"italic 800");c.fillText(title,tx,74);
+    if(season){c.fillStyle=Y;rcSlant(c,W-tagW-20,15,tagW,62,30);c.fill();c.fillStyle="#050505";c.textAlign="center";rcFit(c,"SEASON "+season,tagW-70,54);c.fillText("SEASON "+season,W-20-tagW/2,66);}
+    // ---- info ----
+    c.textAlign="left";bcSpace(c,7);c.fillStyle=Y;c.font="700 34px "+BC_B;c.fillText(mgr?"MANAGER NAME":"PLAYER NAME",54,920);bcSpace(c,0);
+    const nm=String(m.name||"").toUpperCase();c.fillStyle="#fff";rcFit(c,nm,960,132,"italic 900");c.fillText(nm,60,1046);
+    c.fillStyle="rgba(200,210,255,.6)";c.fillRect(52,1082,976,2);c.fillRect(578,1106,2,138);
+    bcSpace(c,7);c.fillStyle=Y;c.font="700 34px "+BC_B;c.fillText(mgr?"MANAGER UID":"PLAYER UID",54,1136);c.fillText("DEVICE",641,1136);bcSpace(c,0);
+    const uid=m.uid||"",dev=m.device||"";c.fillStyle="#fff";
+    if(uid){rcFit(c,uid,500,52,"italic 800");c.fillText(uid,54,1206);}else c.fillRect(54,1192,52,9);
+    if(dev){rcFit(c,dev,390,52,"italic 800");c.fillText(dev,641,1206);}else c.fillRect(641,1190,55,5);
+    // footer
+    c.fillStyle=P.band;c.fillRect(0,1276,W,H-1276);
+    c.fillStyle="#fff";c.font="italic 900 46px "+RC_F;c.textAlign="center";c.fillText("///",200,1330);c.fillText("///",876,1330);
+    bcSpace(c,12);c.font="700 34px "+BC_B;c.fillText("REGISTRATION",W/2+6,1326);bcSpace(c,0);
+    return cv;
+  }
+  async function auRegCard(memberId,btn){
+    const m=auMem(memberId);if(!m)return;
+    if(btn)btn.disabled=true;
+    try{await rcFonts();try{await ensureAvatars();}catch(e){}
+      let mm=m;if(auB.me&&auB.me.member_id===m.id&&auB.my_info)mm=Object.assign({},m,{uid:m.uid||auB.my_info.uid,device:m.device||auB.my_info.device});
+      const u=avUrl({id:m.player_id,name:m.name});let img=null;if(u)img=await loadImg(u+(u.includes("?")?"&":"?")+"cors=1");
+      await presentCard(drawRegCard(mm,img),"bpc-"+(m.role==="manager"?"manager":"player")+"-card-"+String(m.name).toLowerCase().replace(/[^a-z0-9]+/g,"-")+".png",(m.role==="manager"?"Manager":"Player")+" registration card");
+    }finally{if(btn)btn.disabled=false;}
+  }
+  document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-aregcard]");if(b)auRegCard(b.dataset.aregcard,b);});
   // ================= Messenger (COBEG-style) fixture text: copy out, paste results back =================
   const MT_BLOCKS=["Star","Midnight","Non-Star","Late Night"];
   function mtFmtDay(d){return d?new Date(d).toLocaleDateString([], {month:"short",day:"numeric"}):"";}
@@ -4529,12 +4617,12 @@ $("playersBody").innerHTML = shown.map(p =>
     if(f.dataset&&f.dataset.ajoinform){e.preventDefault();const fd=new FormData(f);
       const role=f.dataset.ajoinform;
       const ok=await auCall("auction_register",{p_id:auId,p_role:role,p_uid:fd.get("uid"),p_device:fd.get("device"),p_team:role==="manager"?fd.get("team"):null,p_color:role==="manager"?fd.get("color"):null},role==="manager"?"Applied as manager. Waiting for approval.":"You joined the player pool.");
-      if(ok)auLog=null;return;}
+      if(ok){auLog=null;if(auB&&auB.me&&auB.me.member_id)setTimeout(()=>auRegCard(auB.me.member_id),400);}return;}
     if(f.dataset&&f.dataset.teamform){e.preventDefault();const fd=new FormData(f);await auCall("auction_set_team",{p_member:f.dataset.teamform,p_team:fd.get("team"),p_color:fd.get("color")},"Team saved.");return;}
     if(f.id==="auTestAdd"){e.preventDefault();const fd=new FormData(f);if(!fd.get("pl")){toast("Choose a player.");return;}await auCall("auction_test_add",{p_id:auId,p_player:fd.get("pl"),p_role:fd.get("role"),p_team:fd.get("team")||null,p_color:fd.get("color")},"Added.");return;}
     if(f.id==="auInfoForm"){e.preventDefault();const fd=new FormData(f);const ok=await auCall("game_info_save",{p_uid:fd.get("uid"),p_device:fd.get("device")},"Your game info is saved.");if(ok)auLog=null;return;}
     if(f.id==="auReqForm"){e.preventDefault();const fd=new FormData(f);if(!fd.get("uid")&&!fd.get("device")){toast("Enter a new UID or device.");return;}await auCall("game_info_request",{p_auction:auId,p_uid:fd.get("uid")||null,p_device:fd.get("device")||null,p_reason:fd.get("reason")},"Request sent to the admins.");return;}
-    if(f.id==="auDates"){e.preventDefault();const fd=new FormData(f),iso=v=>v?new Date(v).toISOString():"";await auCall("auction_set",{p_id:auId,p_patch:{starts_at:iso(fd.get("starts_at")),info_lock_at:iso(fd.get("info_lock_at"))}},"Dates saved.");return;}
+    if(f.id==="auDates"){e.preventDefault();const fd=new FormData(f),iso=v=>v?new Date(v).toISOString():"";await auCall("auction_set",{p_id:auId,p_patch:{starts_at:iso(fd.get("starts_at")),info_lock_at:iso(fd.get("info_lock_at")),season:fd.get("season")||""}},"Saved.");return;}
     if(e.target.id!=="auRules")return;
     e.preventDefault();
     const fd=new FormData(e.target),p={};fd.forEach((v,k)=>{p[k]=Number(v);});
