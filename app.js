@@ -2,7 +2,9 @@
   const cfg = window.BPC_CONFIG || {};
   const configReady = cfg.SUPABASE_URL && cfg.SUPABASE_ANON_KEY &&
     !cfg.SUPABASE_URL.includes("PASTE_") && !cfg.SUPABASE_ANON_KEY.includes("PASTE_");
-  const client = configReady ? window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY) : null;
+  // "View as" visitor mode: this tab loads the site with no session (the real sign-in stays saved)
+  const VA_VISITOR=(()=>{try{return sessionStorage.getItem("bpc-view-visitor")==="1";}catch(e){return false;}})();
+  const client = configReady ? (VA_VISITOR?window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY,{auth:{storageKey:"bpc-visitor-auth",persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}}):window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_ANON_KEY)) : null;
   // BPC Trio fixture details are cached for 45 s; any tournament action (submit, confirm, admin…) clears the cache
   let trioFx=null,tnRoundNames={};
   if(client){const rpc0=client.rpc.bind(client);const READS=/^tournament_(trio_fixtures?|trio_top_performers|rosters|standings_for_stage|my_matches)$/;client.rpc=(fn,args,o)=>{if(/^tournament_/.test(fn)&&!READS.test(fn))trioFx=null;return rpc0(fn,args,o);};}
@@ -88,7 +90,7 @@
   $("historyMonth").value = monthNow;
   $("matchDate").value = bdToday();
 
-  function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),3200);}
+  function toast(msg){if(/read-only transaction|Preview only/i.test(String(msg)))msg="Preview only: nothing is saved while you’re viewing as someone else.";const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),3200);}
   function status(id,msg,type=""){const el=$(id);if(!el)return;el.textContent=msg;el.className="status "+type;}
   // Clean layout: standing rules sit behind one small "Rules" control instead of open text.
   function infoTip(html,label){return '<details class="cl-info"><summary>'+(label||"Rules")+'</summary><div class="cl-info-body">'+html+'</div></details>';}
@@ -332,11 +334,75 @@
   }
   ["opponentType","cobegOpponent","otherOpponent","matchDate"].forEach(id=>{const el=$(id);if(el)el.addEventListener("change",refreshSubmitLimits);});
 
+  // ================= View as (site owner only): see the site as a visitor, a regular member or a chosen person =================
+  function myUid(){return state.viewAs?state.viewAs.target:(state.session&&state.session.user.id);}
+  const VA_ERR={message:"Preview only: nothing is saved while you’re viewing as someone else."};
+  if(client)try{
+    const st=client.storage.from.bind(client.storage);
+    client.storage.from=b=>{const o=st(b);if(!(state.viewAs||VA_VISITOR))return o;return new Proxy(o,{get(t,k){if(["upload","update","remove","move","copy"].includes(k))return async()=>({data:null,error:VA_ERR});const v=t[k];return typeof v==="function"?v.bind(t):v;}});};
+    const uu=client.auth.updateUser.bind(client.auth);client.auth.updateUser=async(...a)=>(state.viewAs?{data:null,error:VA_ERR}:uu(...a));
+    const fi=client.functions.invoke.bind(client.functions);client.functions.invoke=async(...a)=>((state.viewAs||VA_VISITOR)?{data:null,error:VA_ERR}:fi(...a));
+  }catch(e){console.warn("view-as guards",e);}
+  let vaTimer=null,vaPeople=null;
+  function vaRender(){
+    let bar=$("vaBar");
+    const on=VA_VISITOR||state.viewAs;
+    if(on){
+      const v=state.viewAs,label=VA_VISITOR?"a visitor (signed out)":v.mode==="member"?esc(v.name||"a member")+" · a regular member":esc(v.name||"this person");
+      const until=v&&v.expires_at?' · ends '+new Date(v.expires_at).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"}):'';
+      if(!bar){bar=document.createElement("div");bar.id="vaBar";bar.className="va-bar";bar.setAttribute("role","status");document.body.prepend(bar);document.body.classList.add("va-on");}
+      bar.innerHTML='<span class="va-eye" aria-hidden="true">👁</span><span class="va-t"><b>Viewing as '+label+'</b><small>Read-only preview'+until+'. Nothing you press is saved.</small></span><button type="button" id="vaSwitch" class="va-b">Switch</button><button type="button" id="vaExit" class="va-b va-x">Exit</button>';
+      requestAnimationFrame(()=>document.documentElement.style.setProperty("--va-h",bar.offsetHeight+"px"));
+      clearTimeout(vaTimer);if(v&&v.expires_at)vaTimer=setTimeout(()=>location.reload(),Math.max(5000,new Date(v.expires_at)-Date.now()+3000));
+    }else if(bar){bar.remove();document.body.classList.remove("va-on");}
+    let btn=$("vaBtn");
+    if(state.vaOwner&&!on){if(!btn&&$("bellBtn")){btn=document.createElement("button");btn.id="vaBtn";btn.type="button";btn.className="va-open";btn.title="View the site as someone else";btn.setAttribute("aria-label","View as");btn.innerHTML='<span aria-hidden="true">👁</span><b>View as</b>';$("bellBtn").before(btn);}}
+    else if(btn)btn.remove();
+    if(state.vaOwner&&!on){try{if(sessionStorage.getItem("bpc-va-reopen")){sessionStorage.removeItem("bpc-va-reopen");setTimeout(vaOpen,300);}}catch(e){}}
+  }
+  async function vaOpen(){
+    let ov=$("vaModal");if(ov)ov.remove();
+    ov=document.createElement("div");ov.id="vaModal";ov.className="va-ov";
+    ov.innerHTML='<div class="va-box" role="dialog" aria-modal="true" aria-labelledby="vaTitle"><h3 id="vaTitle">View the site as…</h3><p class="small">A read-only preview of the whole site. Nothing is saved, and nobody can tell you’re looking. It ends by itself after 1 hour.</p>'
+      +'<div class="va-opts"><button type="button" class="va-opt" data-va="visitor"><span>🌐</span><b>Visitor</b><small>Someone who isn’t signed in</small></button><button type="button" class="va-opt" data-va="member"><span>🙂</span><b>Regular member</b><small>A signed-in player with no special role</small></button></div>'
+      +'<label class="va-search">A specific person<input type="search" id="vaQ" placeholder="Search a name" autocomplete="off"></label><div id="vaList" class="va-list"><p class="small">Loading…</p></div>'
+      +'<div class="au-act"><button type="button" class="secondary" data-vaclose>Close</button></div></div>';
+    document.body.appendChild(ov);
+    ov.addEventListener("click",e=>{if(e.target===ov||e.target.closest("[data-vaclose]"))ov.remove();});
+    setTimeout(()=>{const q=$("vaQ");if(q)q.focus();},50);
+    if(!vaPeople){const {data,error}=await client.rpc("view_as_people");if(error){$("vaList").innerHTML='<p class="status error">'+esc(error.message)+'</p>';return;}vaPeople=data||[];}
+    vaList("");
+  }
+  function vaList(q){
+    const box=$("vaList");if(!box||!vaPeople)return;q=(q||"").toLowerCase();
+    const L=vaPeople.filter(p=>!q||p.name.toLowerCase().includes(q)).slice(0,60);
+    box.innerHTML=L.length?L.map(p=>'<button type="button" class="va-p" data-vap="'+esc(p.id)+'"><b>'+esc(p.name)+'</b>'+(p.tags||[]).map(t=>'<em>'+esc(t)+'</em>').join("")+'</button>').join(""):'<p class="small">No one matches.</p>';
+  }
+  async function vaStart(mode,player){
+    if(mode==="visitor"){if(state.viewAs)await client.rpc("view_as_stop");try{sessionStorage.setItem("bpc-view-visitor","1");}catch(e){}location.reload();return;}
+    const {data,error}=await client.rpc("view_as_start",{p_mode:mode,p_player:player||null});
+    if(error){toast(error.message);return;}
+    toast("Opening the site as "+(data&&data.name||"them")+"…");setTimeout(()=>location.reload(),300);
+  }
+  async function vaExit(){
+    if(VA_VISITOR){try{sessionStorage.removeItem("bpc-view-visitor");}catch(e){}location.reload();return;}
+    await client.rpc("view_as_stop");location.reload();
+  }
+  document.addEventListener("click",e=>{
+    const t=e.target;if(!t.closest)return;
+    if(t.closest("#vaBtn")){vaOpen();return;}
+    if(t.closest("#vaExit")){vaExit();return;}
+    if(t.closest("#vaSwitch")){if(VA_VISITOR){try{sessionStorage.removeItem("bpc-view-visitor");sessionStorage.setItem("bpc-va-reopen","1");}catch(x){}location.reload();return;}vaOpen();return;}
+    const o=t.closest("[data-va]");if(o){vaStart(o.dataset.va);return;}
+    const p=t.closest("[data-vap]");if(p){vaStart("person",p.dataset.vap);return;}
+  });
+  document.addEventListener("input",e=>{if(e.target.id==="vaQ")vaList(e.target.value);});
+  vaRender();
   // ================= Notification bell =================
   const bell={items:[],timer:null,open:false};
   const BELL_KEY="bpc-bell-seen";
   function bellSeen(){try{return new Set(JSON.parse(localStorage.getItem(BELL_KEY)||"[]"));}catch(e){return new Set();}}
-  function bellMarkSeen(ids){try{const s=bellSeen();ids.forEach(i=>s.add(i));localStorage.setItem(BELL_KEY,JSON.stringify([...s].slice(-300)));}catch(e){}}
+  function bellMarkSeen(ids){if(state.viewAs||VA_VISITOR)return;try{const s=bellSeen();ids.forEach(i=>s.add(i));localStorage.setItem(BELL_KEY,JSON.stringify([...s].slice(-300)));}catch(e){}}
   function bellAgo(t){if(!t)return "";const d=(Date.now()-new Date(t))/60000;if(d<0){const h=Math.round(-d/60);return h<1?"within the hour":"in "+(h<48?h+"h":Math.round(h/24)+"d");}if(d<1)return "just now";if(d<60)return Math.round(d)+"m ago";if(d<1440)return Math.round(d/60)+"h ago";return Math.round(d/1440)+"d ago";}
   async function loadBell(){
     const btn=$("bellBtn");if(!btn||!client)return;
@@ -931,7 +997,9 @@
   async function signOut(){await client.auth.signOut();state.session=null;state.profile=null;state.player=null;state.isAdmin=false;state.tnAdmin=false;state.isTnManager=false;setAuthUI();toast("Signed out.");showView("home");}
   async function loadIdentity(){
     if(!client||!state.session)return;
-    const uid=state.session.user.id;
+    try{const {data}=await client.rpc("view_as_status");state.vaOwner=!!(data&&data.owner);state.viewAs=data&&data.active?data:null;}catch(e){state.vaOwner=false;state.viewAs=null;}
+    vaRender();
+    const uid=myUid();
     const [pr,pl]=await Promise.all([
       client.from("profiles").select("*").eq("id",uid).maybeSingle(),
       client.from("players").select("*").eq("user_id",uid).maybeSingle()
@@ -6949,7 +7017,7 @@ $("playersBody").innerHTML = shown.map(p =>
         const result=await client.rpc("tournament_register_individual",{p_tournament_id:id});error=result.error;
       }
       if(error){status("tournamentStatus",error.message,"error");return;}
-      const joined=await client.from("tournament_participants").select("status").eq("tournament_id",id).eq("user_id",state.session.user.id).not("status","in","(withdrawn,rejected)").maybeSingle();
+      const joined=await client.from("tournament_participants").select("status").eq("tournament_id",id).eq("user_id",myUid()).not("status","in","(withdrawn,rejected)").maybeSingle();
       toast(joined.data?.status==="confirmed"?"You are in. Good luck!":joined.data?.status==="waitlisted"?"The tournament is full, so you are on the waitlist.":"Sign-up sent. An admin will confirm it.");await openTournament(id);await loadTournaments();
     });
     if(opts&&opts.keep)window.scrollTo({top:keepY});else window.scrollTo({top:0,behavior:"smooth"});
@@ -6994,7 +7062,7 @@ $("playersBody").innerHTML = shown.map(p =>
   async function refreshFundsAccess(){
     state.canAccessFunds=!!state.isAdmin;
     if(client&&state.session&&!state.isAdmin){
-      const {data,error}=await client.from("bpc_funds_access").select("user_id").eq("user_id",state.session.user.id).maybeSingle();
+      const {data,error}=await client.from("bpc_funds_access").select("user_id").eq("user_id",myUid()).maybeSingle();
       state.canAccessFunds=!error&&!!data;
     }
     const nav=$("fundsNav");if(nav)nav.classList.toggle("hidden",!state.canAccessFunds);
