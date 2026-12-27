@@ -4205,3 +4205,7 @@ summary.ac-row{cursor:pointer}
 .au-mform{display:grid;grid-template-columns:2fr 2fr 1fr auto;gap:10px;align-items:end}
 @media(max-width:760px){.au-mform{grid-template-columns:1fr}}
 .au-msold{max-height:320px;overflow:auto;margin:8px 0;border:1px solid var(--line);border-radius:12px;padding:4px 12px;background:#fff}
+.poster-image.poster-link{cursor:pointer}
+.poster-cta{display:flex;justify-content:center;margin-top:12px}
+.poster-cta:empty{display:none}
+.poster-cta .primary{min-width:240px;text-align:center;text-decoration:none}

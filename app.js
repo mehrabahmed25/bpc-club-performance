@@ -686,6 +686,13 @@
     $("posterImage").src=client.storage.from("bpc-posters").getPublicUrl(p.image_path).data.publicUrl;
     $("posterImage").alt=p.title||"Club announcement";
     $("posterCaption").textContent=posterSlides.length>1?(posterIndex+1)+" of "+posterSlides.length:"";
+    // optional link: "#/auction/<id>" opens that Bid Cup's sign-up page, a web address opens in a new tab
+    const lk=p.link_url||"",am=lk.match(/^#\/auction\/([0-9a-f-]{36})$/i),img=$("posterImage");
+    img.removeAttribute("data-auction");img.classList.toggle("poster-link",!!lk);img.onclick=null;img.removeAttribute("role");img.removeAttribute("tabindex");
+    let cta=$("posterCta");if(!cta){cta=document.createElement("div");cta.id="posterCta";cta.className="poster-cta";img.after(cta);}
+    if(am){img.dataset.auction=am[1];img.setAttribute("role","link");img.tabIndex=0;cta.innerHTML='<button type="button" class="primary" data-auction="'+esc(am[1])+'">Sign up for the Bid Cup</button>';}
+    else if(/^https?:\/\//.test(lk)){img.setAttribute("role","link");img.tabIndex=0;img.onclick=()=>window.open(lk,"_blank","noopener");cta.innerHTML='<a class="primary" href="'+esc(lk)+'" target="_blank" rel="noopener">Open</a>';}
+    else cta.innerHTML="";
     const controls=$("posterControls");
     controls.classList.toggle("hidden",posterSlides.length<2);
     const indicators=$("posterIndicators");
@@ -700,7 +707,7 @@
   async function loadPublicPoster(){
     if(!client)return;
     const section=$("uclPosterSection");
-    const {data,error}=await client.from("site_posters").select("id,title,image_path,published_at,expires_at").eq("is_active",true).neq("title","BPC Home Banner").lte("published_at",new Date().toISOString()).gt("expires_at",new Date().toISOString()).order("published_at",{ascending:false}).limit(30);
+    const {data,error}=await client.from("site_posters").select("id,title,image_path,published_at,expires_at,link_url").eq("is_active",true).neq("title","BPC Home Banner").lte("published_at",new Date().toISOString()).gt("expires_at",new Date().toISOString()).order("published_at",{ascending:false}).limit(30);
     if(error||!data||!data.length){
       posterSlides=[];if(posterTimer){clearInterval(posterTimer);posterTimer=null;}
       section.classList.add("hidden");return;
