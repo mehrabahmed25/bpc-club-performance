@@ -4198,3 +4198,10 @@ summary.ac-row{cursor:pointer}
 .au-rcbtn:hover{background:#eef3ff}
 .au-logo{object-fit:contain;border-radius:10px;flex:none;filter:drop-shadow(0 2px 4px rgba(0,0,0,.25))}
 .au-hint2{display:block;margin-top:4px;font-weight:500;color:var(--muted);font-size:12px}
+.au-offline{border-left:5px solid #d97706;background:#fff8ec}
+.au-offline p{margin:4px 0 0}
+.au-mode{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.au-mode p{margin:3px 0 0}
+.au-mform{display:grid;grid-template-columns:2fr 2fr 1fr auto;gap:10px;align-items:end}
+@media(max-width:760px){.au-mform{grid-template-columns:1fr}}
+.au-msold{max-height:320px;overflow:auto;margin:8px 0;border:1px solid var(--line);border-radius:12px;padding:4px 12px;background:#fff}

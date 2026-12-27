@@ -2876,6 +2876,7 @@ $("playersBody").innerHTML = shown.map(p =>
     if(auTab==="rules")return auRulesTabHtml();
     if(auTab==="admin"&&adm)return auControlHtml();
     let h=auRules(a);
+    if(open&&a.manual){h+='<div class="panel au-offline"><b>The auction is held offline this season.</b><p class="small">Managers bid outside the site. Admins add each sale here, so teams and prices show up as the auction goes.</p></div>';if(adm)h+=auManualHtml();}
     if(open){
       if(!B.me||B.me.status==="removed")h+='<div class="au-act"><button type="button" class="primary" data-autab="home">Join from the Home tab</button></div>';
       const mg=B.members.filter(m=>m.role==="manager");
@@ -2975,7 +2976,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const fin=c&&c.status==="finished"?bidC.ties.find(t=>t.label==="Final"):null,champ=fin&&bidTeam(fin.winner);
     const mg=auB.members.filter(m=>m.role==="manager"&&m.status==="approved").length,pl=auB.members.filter(m=>m.role==="player"&&m.status==="approved").length;
     const S=[["Sign-ups",a.status==="open"?(a.reg_open?"Open":"Closed")+" · "+mg+" teams, "+pl+" players":mg+" teams"],
-      ["Auction",a.starts_at?new Date(a.starts_at).toLocaleDateString([], {day:"numeric",month:"short"}):"Date TBA"],
+      ["Auction",a.manual&&a.status==="open"?"Offline"+(a.starts_at?" · "+new Date(a.starts_at).toLocaleDateString([], {day:"numeric",month:"short"}):""):a.starts_at?new Date(a.starts_at).toLocaleDateString([], {day:"numeric",month:"short"}):"Date TBA"],
       ["Squads ready",a.status==="finished"?auB.picks.length+" players sold":""],
       ["Group stage",first("group")],["Knockouts",first("ko")],["Final",champ?"🏆 "+champ.name:""]];
     return '<ol class="au-track" aria-label="Bid Cup stages">'+S.map((s,i)=>'<li class="'+(i<idx?'done':i===idx?'now':'')+'"'+(i===idx?' aria-current="step"':'')+'><i aria-hidden="true">'+(i<idx?'✓':i+1)+'</i><b>'+s[0]+'</b>'+(s[1]?'<small>'+esc(s[1])+'</small>':'')+'</li>').join("")+'</ol>';
@@ -2992,6 +2993,7 @@ $("playersBody").innerHTML = shown.map(p =>
     if(a.status==="open"){
       if(!me||me.status==="removed"){out.push(a.reg_open?{tone:"go",t:"Join the Bid Cup",b:"Pick player or manager below. Managers build a team with a "+a.purse+" purse and play too. Players get bought in the auction.",btn:go("Join now","data-aujump=\"auJoin\"")}:{tone:"info",t:"Sign-ups are closed",b:a.starts_at?"Auction day: "+auWhen(a.starts_at)+".":"The admins will post the auction day."});}
       else if(me.status==="pending")out.push({tone:"wait",t:"Waiting for approval",b:"An admin will check your manager request soon."});
+      else if(mm&&mm.role==="player"&&B.picks.find(x=>x.member_id===mm.id)){const k=B.picks.find(x=>x.member_id===mm.id);out.push({tone:"good",t:"You were bought by "+auTeam(auMem(k.manager_id)),b:(k.retained?"Retained":"Price "+k.price)+". You play for them in the tournament."});}
       else{const mi=B.my_info||{};
         if(!mi.uid||!mi.device)out.push({tone:"warn",t:"Add your game UID and device",b:"They show on i-cards so opponents can find you.",btn:go("Add now","data-aujump=\"auProfile\"")});
         out.push({tone:"go",t:me.role==="manager"?"Your team "+auTeam(mm)+" is in":"You’re in the player pool",b:(me.role==="manager"?"Purse "+mm.purse+". ":"Tier "+(mm?mm.tier:"")+", base price "+auPrice(a,mm)+". ")+(a.starts_at?"Auction day: "+auWhen(a.starts_at)+".":"Auction day coming soon."),btn:go("Read the rules","data-autab=\"rules\"")});}
@@ -3066,6 +3068,7 @@ $("playersBody").innerHTML = shown.map(p =>
       ["⚔️",L?"ফিক্সচার কীভাবে জেতা যায়":"How a fixture is won",L?["প্রতিটি ফিক্সচার দল বনাম দল, "+n(M)+"টি ওয়ান-অন-ওয়ান ম্যাচে। ম্যানেজাররা ক্রম অনুযায়ী লাইনআপ দেয়; ১ নম্বর খেলে ১ নম্বরের সাথে।","দুই লাইনআপ জমা না হওয়া পর্যন্ত গোপন থাকে। যে দল বেশি ম্যাচ জেতে, ফিক্সচার তাদের। গোল গণনা হয় না, ড্র ম্যাচ কারো নয়। জয় ৩ পয়েন্ট, ড্র ১।","গ্রুপে হোম-অ্যাওয়ে খেলা হয়। প্রতি গ্রুপের সেরা "+n(Q)+" দল নকআউটে যায় (দুই লেগ, ফাইনাল এক লেগ)। সমান হলে ডিসাইডার: প্রত্যেক ম্যানেজার একজন খেলোয়াড় বাছাই করে; ড্র হলে আবার খেলা হয়।"]:["Every fixture is Team v Team over "+M+" one-on-one matches. Managers send a lineup in order: 1st plays 1st, and so on.","Lineups stay hidden until both are in. The team with more match wins takes the fixture. Goals don’t count and a drawn match counts for nobody. Win 3 points, draw 1.","Groups play home and away. The top "+Q+" in each group reach the knockouts (two legs, one-leg final). Level? A decider: each manager picks one player, and a drawn decider is replayed."]],
       ["🔄",L?"সাব ও সোয়াপ":"Subs and swaps",L?["ম্যাচ পেজ থেকে ম্যানেজাররা বেঞ্চের খেলোয়াড় সাব করতে বা নিজেদের দুই খেলোয়াড় সোয়াপ করতে পারে।","নরমাল: ডেডলাইনের ১০ মিনিট আগে (রেসপন্স টাইম) পর্যন্ত। ইমার্জেন্সি: শেষ ১০ মিনিটে।","প্রতি দলে "+n(S)+" সাব, "+n(W)+" সোয়াপ, এর মধ্যে "+n(E)+"টি ইমার্জেন্সি। নরমাল মুভ ৫ মিনিটের মধ্যে বাতিল করা যায়, ইমার্জেন্সি যায় না।"]:["On the match page, managers can sub in a bench player or swap two of their players.","Normal: until 10 minutes before the deadline (response time). Emergency: in the last 10 minutes.","Each team gets "+S+" subs and "+W+" swaps, up to "+E+" of them emergency. A normal move can be undone within 5 minutes; an emergency one can’t."]],
       ["⏰",L?"ডেডলাইন ও তথ্য":"Deadlines and your info",L?["প্রতিটি ফিক্সচারের ডেডলাইন ম্যাচ পেজে ও নোটিফিকেশন বেলে দেখা যায়। ম্যাচ পেজ থেকে স্কোর পাঠান; অ্যাডমিন অনুমোদন দেন।","ম্যাচ শুরু হলে গেম UID ও ডিভাইস লক হয়ে যায়। গ্রুপ পর্বের পর অল্প সময়ের জন্য খোলে।","লক থাকা অবস্থায় বদলাতে চাইলে Home ট্যাবের My profile থেকে অনুরোধ পাঠান।"]:["Every fixture has a deadline on its match page and in your bell. Send scores on the match page; the admins approve them.","Your game UID and device lock when matches start. They open again for a short window after the group stage.","Need a change while locked? Send a request from My profile on the Home tab."]]];
+    if(a.manual)R[0]=["🔨",L?"নিলাম (অফলাইন)":"The auction (offline)",L?["এই সিজনে নিলাম হবে অফলাইনে। ম্যানেজাররা সাইটের বাইরে বিড করবে।","প্রতিটি বিক্রি দামসহ অ্যাডমিন এখানে যোগ করবেন, তাই দল ও দাম এখানেই দেখা যাবে।","পার্স ও স্কোয়াড সীমা আগের মতোই।"]:["This season the auction is held offline. Managers bid outside the site.","Admins add every sale here with its price, so teams and prices show up on this page.","Purse and squad limits still apply."]];
     const FAQ=L?[["দুই দল সমান ম্যাচ জিতলে?","গ্রুপে ড্র, দুই দল ১ পয়েন্ট করে। নকআউটে দুই লেগ মিলিয়ে হিসাব; তারপরও সমান হলে ডিসাইডার।"],["আমি বিড করতে পারছি না কেন?","বিড বাটনের নিচে কারণ লেখা থাকে: স্কোয়াড পূর্ণ, পার্স গার্ড, আপনিই সর্বোচ্চ বিডার, অথবা নিলাম বিরতিতে।"],["ম্যানেজার কি খেলে?","হ্যাঁ। ম্যানেজার নিজের দলের হয়ে খেলে।"],["ডেডলাইন মিস করলে?","অ্যাডমিন ফলাফল ঠিক করেন। খেলতে না পারলে আগেই ম্যানেজারকে জানান, যাতে সময়মতো সাব করা যায়।"],["UID বদলানো যাবে?","ম্যাচ শুরুর আগে My profile থেকে যাবে। পরে শুধু এডিট উইন্ডোতে বা অনুরোধ পাঠিয়ে।"]]
       :[["What if both teams win the same number of matches?","In the groups it’s a draw, 1 point each. In the knockouts both legs are added up; still level means a decider."],["Why can’t I bid?","The reason shows under the bid button: squad full, purse guard, you’re already the highest bidder, or the auction is paused."],["Does the manager play?","Yes. Managers play for their own team."],["What if I miss my deadline?","The admins decide the result. If you can’t play, tell your manager early so they can sub you in time."],["Can I change my UID?","Yes, from My profile before matches start. After that only in the edit window or by sending a request."]];
     const G=L?[["পার্স","নিলামে খরচ করার মোট টাকা"],["বেস প্রাইস","একজন খেলোয়াড়ের শুরুর দাম"],["ব্লক","যে খেলোয়াড়ের জন্য এখন বিড চলছে"],["আনসোল্ড রাউন্ড","কম দামে না-বিক্রি খেলোয়াড়দের আবার তোলা"],["ড্রাফট","বাকি খেলোয়াড়দের দলে ভাগ করা"],["ফিক্সচার","দল বনাম দল, অনেকগুলো ম্যাচ নিয়ে"],["ম্যাচ","একজন বনাম একজন একটি খেলা"],["ডিসাইডার","সমতা ভাঙার একটি ম্যাচ"],["রেসপন্স টাইম","ডেডলাইনের আগের শেষ ১০ মিনিট"]]
@@ -3086,7 +3089,9 @@ $("playersBody").innerHTML = shown.map(p =>
     const S=[
       {t:"Sign-ups",d:"Members join as players or managers. Approve managers, set tiers and retentions in the Players list.",done:a.status!=="open",cur:a.status==="open",
         b:'<p class="small">'+mg.filter(m=>m.status==="approved").length+' of '+a.manager_slots+' managers approved · '+mg.filter(m=>m.status==="pending").length+' waiting · '+pl.length+' players.</p><div class="au-act"><button type="button" class="secondary" data-autab="auction">Approve managers</button><button type="button" class="secondary" data-ausubgo="players">Players and tiers</button><button type="button" class="secondary" data-areg="'+(a.reg_open?"close":"open")+'">'+(a.reg_open?"Close sign-ups":"Reopen sign-ups")+'</button></div>'+(a.is_test&&a.status==="open"?auTestAddHtml():'')},
-      {t:"Rules and start",d:"Set the purse, prices and timer, then go live. Rules lock once it starts.",done:a.status!=="open",cur:a.status==="open",b:(a.status==="open"?P.rules+P.start:'')},
+      (a.manual?{t:"Rules",d:"Purse, squad size and base prices. Live bidding on the site is off: the auction is held offline.",done:a.status!=="open",cur:a.status==="open",b:(a.status==="open"?P.rules+auModeHtml():'')}
+        :{t:"Rules and start",d:"Set the purse, prices and timer, then go live. Rules lock once it starts.",done:a.status!=="open",cur:a.status==="open",b:(a.status==="open"?P.rules+auModeHtml()+P.start:'')}),
+      a.manual?{t:"Record the offline auction",d:"Add each sale with its price as it happens. Finish when every team is done.",done:a.status==="finished",cur:a.status==="open",b:(a.status==="open"?auManualHtml():'')}:
       {t:"Run the auction",d:"Next player, pause, unsold round, draft, undo and finish are on the Auction screen.",done:a.status==="finished",cur:a.status==="live",b:P.live+(a.status==="live"?'<div class="au-act"><button type="button" class="primary" data-autab="auction">Open the auction screen</button></div>':'')},
       {t:"Create the tournament",d:"Each approved manager becomes a team with the players they bought.",done:!!c,cur:a.status==="finished"&&!c,b:(a.status==="finished"&&!c?'<div class="au-act"><button type="button" class="primary" data-bid="create">Create tournament</button></div>':'')},
       {t:"Format and groups",d:"Matches per fixture, groups, teams through. Draw the groups and start.",done:!!c&&c.status!=="setup",cur:!!c&&c.status==="setup",b:(c&&c.status==="setup"?bidSetupHtml():'')},
@@ -3099,6 +3104,35 @@ $("playersBody").innerHTML = shown.map(p =>
     h+='<h3 class="au-sub">Any time</h3>'+P.dates+P.archive;
     return h;
   }
+  // ---- offline (manual) auction ----
+  function auModeHtml(){
+    const a=auB.auction;
+    return '<div class="panel au-mode"><div><b>'+(a.manual?'Offline auction is on':'Live auction on the site')+'</b><p class="small">'+(a.manual?'Live bidding is turned off. You record each sale and its price here.':'Managers bid live on the site on auction day.')+'</p></div><button type="button" class="secondary" data-amtoggle="'+(a.manual?'0':'1')+'">'+(a.manual?'Switch to live bidding':'Hold the auction offline')+'</button></div>';
+  }
+  function auManualHtml(){
+    const B=auB,a=B.auction,picked=new Set(B.picks.map(k=>k.member_id));
+    const mg=B.members.filter(m=>m.role==="manager"&&m.status==="approved");
+    const pool=B.members.filter(m=>m.role==="player"&&m.status==="approved"&&!picked.has(m.id)).sort((x,y)=>(x.tier||"").localeCompare(y.tier||"")||x.name.localeCompare(y.name));
+    const sold=B.picks.filter(k=>!k.retained).slice().reverse();
+    let h='<div class="panel au-form au-manual"><h3>Record a sale</h3>';
+    if(!mg.length)h+='<p class="small">Approve at least one manager first.</p>';
+    else if(!pool.length)h+='<p class="small">Every approved player has a team.</p>';
+    else h+='<form id="auManual" class="au-mform"><label>Player<select name="player" required><option value="">Choose player</option>'+pool.map(m=>'<option value="'+esc(m.id)+'" data-base="'+auPrice(a,m)+'">'+esc(m.name)+' · Tier '+esc(m.tier||"")+' · base '+auPrice(a,m)+'</option>').join("")+'</select></label>'
+      +'<label>Bought by<select name="manager" required><option value="">Choose team</option>'+mg.map(m=>{const sq=auSquad(m.id).length;return '<option value="'+esc(m.id)+'"'+(sq>=a.max_squad?' disabled':'')+'>'+esc(auTeam(m))+' · purse '+m.purse+' · '+Math.max(0,a.max_squad-sq)+' spots</option>';}).join("")+'</select></label>'
+      +'<label>Price<input name="price" type="number" min="0" step="1" required inputmode="numeric"></label><button class="primary" type="submit">Record sale</button></form>';
+    h+='<p class="small">'+B.picks.length+' players have teams · '+pool.length+' still to sell.</p>';
+    if(sold.length)h+='<div class="au-msold">'+sold.map(k=>{const p=auMem(k.member_id),t=auMem(k.manager_id);return '<div class="au-q">'+(t?auCrest(t,22):'')+'<b>'+esc(p?p.name:"")+'</b><small>to '+esc(auTeam(t))+'</small><em>'+k.price+'</em><button type="button" class="au-rcbtn" data-amundo="'+esc(k.member_id)+'">Undo</button></div>';}).join("")+'</div>';
+    h+='<div class="au-act"><button type="button" class="primary" data-amfinish="1">Finish the auction</button></div><p class="small">Players not sold become unsold. After that, create the tournament from the Control room.</p></div>';
+    return h;
+  }
+  document.addEventListener("change",e=>{const t=e.target;if(t.name==="player"&&t.closest("#auManual")){const o=t.selectedOptions[0],pr=t.form.elements.price;if(o&&o.dataset.base&&pr)pr.value=o.dataset.base;}});
+  document.addEventListener("submit",async e=>{const f=e.target;if(f.id!=="auManual")return;e.preventDefault();const fd=new FormData(f);
+    await auCall("auction_manual_sale",{p_player:fd.get("player"),p_manager:fd.get("manager"),p_price:Number(fd.get("price"))},"Sale recorded.");});
+  document.addEventListener("click",async e=>{const t=e.target;if(!t.closest)return;
+    const u=t.closest("[data-amundo]");if(u){if(!confirm("Undo this sale? The price goes back to the team’s purse."))return;await auCall("auction_manual_unsell",{p_player:u.dataset.amundo},"Sale undone.");return;}
+    const f=t.closest("[data-amfinish]");if(f){if(!confirm("Finish the auction? Players not sold become unsold and teams are locked."))return;await auCall("auction_manual_finish",{p_id:auId},"Auction finished.");return;}
+    const m=t.closest("[data-amtoggle]");if(m){await auCall("auction_set_manual",{p_id:auId,p_manual:m.dataset.amtoggle==="1"},m.dataset.amtoggle==="1"?"The auction will be held offline.":"Live bidding is back on.");return;}
+  });
   // ---- Share cards ----
   function auCardCanvas(W,H){const cv=document.createElement("canvas");cv.width=W;cv.height=H;return [cv,cv.getContext("2d")];}
   function drawTeamCard(m){
