@@ -4209,3 +4209,4 @@ summary.ac-row{cursor:pointer}
 .poster-cta{display:flex;justify-content:center;margin-top:12px}
 .poster-cta:empty{display:none}
 .poster-cta .primary{min-width:240px;text-align:center;text-decoration:none}
+.au-leavewait{align-self:center;font-weight:700;color:#b45309;font-size:14px}

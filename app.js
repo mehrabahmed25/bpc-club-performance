@@ -2739,7 +2739,7 @@ $("playersBody").innerHTML = shown.map(p =>
     if($("auHead").dataset.sig!==hsig){$("auHead").dataset.sig=hsig;$("auHead").innerHTML=auHeadHtml();}
     auPaintStage();
     if(a.status==="finished"&&!bidC)bidLoad(true);
-    const nAdm=(B.requests||[]).length+B.members.filter(m=>m.role==="manager"&&m.status==="pending").length;
+    const nAdm=(B.requests||[]).length+(B.leave_requests||[]).length+B.members.filter(m=>m.role==="manager"&&m.status==="pending").length;
     const tabs=[["home","Home"],["auction",a.status==="open"?"Sign-ups":"Auction"]].concat(a.status==="finished"?[["tour","Tournament"]]:[]).concat([["teams","Teams & Players"],["rules","Rules"]]).concat(B.is_admin?[["admin","Control room"+(nAdm?" ("+nAdm+")":"")]]:[]);
     if(!auTabPicked){auTab=a.status==="live"?"auction":bidMatch?"tour":"home";auTabPicked=true;}
     if(!tabs.some(t=>t[0]===auTab))auTab="home";
@@ -2806,7 +2806,7 @@ $("playersBody").innerHTML = shown.map(p =>
     if(joined){const tm=me.role==="manager"?auMem(me.member_id):null;
       return '<div class="panel au-join"><div class="au-joined">'+(tm?auCrest(tm,48):'')+'<p><b>You joined as '+(me.role==="manager"?'manager of '+esc(auTeam(tm)):'a player')+'.</b> '+(me.status==="pending"?'Waiting for admin approval.':me.role==="manager"?'You are an approved manager.':'You are in the player pool.')+'</p></div>'
         +(tm&&a.status==="open"?'<form class="au-teamform" data-teamform="'+esc(tm.id)+'"><label>Team name<input name="team" maxlength="30" value="'+esc(tm.team_name||"")+'" required></label><label>'+(tm.team_logo?'Change logo':'Team logo')+'<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label><button class="secondary" type="submit">Save team</button></form>':'')
-        +'<div class="au-act">'+(a.status==="open"?'<button type="button" class="secondary" data-aleave="1">Leave this auction</button>':'')+'</div></div>';}
+        +'<div class="au-act">'+(a.status==="open"?(me.leave_pending?'<span class="au-leavewait">Withdraw request sent. Waiting for an admin.</span><button type="button" class="secondary" data-aleavecancel="1">Cancel request</button>':'<button type="button" class="secondary" data-aleave="1">Request to withdraw</button>'):'')+'</div></div>';}
     if(!state.session)return '<div class="panel au-join"><p>Sign in with your BPC account to join.</p></div>';
     if(!a.reg_open)return '<div class="panel au-join"><p>Sign-ups are closed.</p></div>';
     return '<div class="au-joincards">'
@@ -2857,6 +2857,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const B=auB,a=B.auction,open=a.status==="open",loc=v=>v?new Date(new Date(v).getTime()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,16):"";
     const P={reqs:"",live:"",dates:"",rules:"",start:"",archive:""};let h='';
     if(B.requests&&B.requests.length)h+='<div class="panel au-reqs"><h3>Info change requests</h3>'+B.requests.map(r=>'<div class="au-req"><b>'+esc(r.name)+'</b><span>'+(r.new_uid?'UID <s>'+esc(r.old_uid||"—")+'</s> → <b>'+esc(r.new_uid)+'</b> ':'')+(r.new_device?'Device <s>'+esc(r.old_device||"—")+'</s> → <b>'+esc(r.new_device)+'</b>':'')+'</span><small>“'+esc(r.reason||"")+'”</small><div><button type="button" class="primary" data-areq="'+esc(r.id)+'" data-ok="1">Approve</button><button type="button" class="secondary" data-areq="'+esc(r.id)+'" data-ok="0">Reject</button></div></div>').join("")+'</div>';
+    if(B.leave_requests&&B.leave_requests.length)h+='<div class="panel au-reqs"><h3>Withdraw requests</h3>'+B.leave_requests.map(r=>'<div class="au-req"><div><b>'+esc(r.name)+'</b> <span class="small">'+(r.role==="manager"?'Manager'+(r.team?' · '+esc(r.team):''):'Player')+'</span>'+(r.reason?'<p class="small">“'+esc(r.reason)+'”</p>':'')+'</div><div class="au-act"><button type="button" class="primary" data-aleavedec="'+esc(r.member_id)+'" data-ok="1">Approve</button><button type="button" class="secondary" data-aleavedec="'+esc(r.member_id)+'" data-ok="0">Keep them in</button></div></div>').join("")+'</div>';
     P.reqs=h;h='';
     h+='<div class="panel au-form"><h3>Live controls</h3><div class="au-toggles">'
       +'<label class="au-switch"><input type="checkbox" data-aguard'+(a.purse_guard?' checked':'')+'><span class="sw"></span><span class="tx"><b>Purse guard '+(a.purse_guard?'on':'off')+'</b><small>When on, managers must keep enough purse to fill their minimum squad at base price. Switch it off if the managers agree.</small></span></label>'
@@ -2995,6 +2996,7 @@ $("playersBody").innerHTML = shown.map(p =>
     if(adm){
       const pm=B.members.filter(m=>m.role==="manager"&&m.status==="pending").length,rq=(B.requests||[]).length;
       if(pm)out.push({tone:"admin",t:pm+" manager request"+(pm>1?"s":"")+" waiting",b:"Approve them, or make them players.",btn:go("Review","data-autab=\"auction\"")});
+      const lr=(B.leave_requests||[]).length;if(lr)out.push({tone:"admin",t:lr+" withdraw request"+(lr>1?"s":""),b:"Players or managers asked to leave the Bid Cup.",btn:go("Control room","data-autab=\"admin\"")});
       if(rq)out.push({tone:"admin",t:rq+" info change request"+(rq>1?"s":""),b:"Players asked to change their UID or device.",btn:go("Control room","data-autab=\"admin\"")});
       const c=auComp();if(c){const pend=bidC.fixtures.reduce((n,f)=>n+(f.games||[]).filter(g=>g.status==="submitted").length,0);if(pend)out.push({tone:"admin",t:pend+" score"+(pend>1?"s":"")+" to approve",b:"Open the fixture to approve or reject.",btn:go("Control room","data-autab=\"admin\"")});}
     }
@@ -4657,7 +4659,9 @@ $("playersBody").innerHTML = shown.map(p =>
     const rq=t.closest("[data-areq]");if(rq){await auCall("game_info_decide",{p_request:rq.dataset.areq,p_approve:rq.dataset.ok==="1",p_note:null},rq.dataset.ok==="1"?"Change approved.":"Request rejected.");auLog=null;return;}
     const wn=t.closest("[data-awin]");if(wn){const hrs=wn.dataset.awin==="open"?Number(($("auWinH")||{}).value||24):0;if(wn.dataset.awin==="open"&&!confirm("Open the info edit window for "+hrs+" hours? Players can change UID and device until it ends."))return;await auCall("auction_info_window",{p_id:auId,p_hours:hrs},hrs?"Edit window open for "+hrs+" hours.":"Edit window closed.");return;}
     const ei=t.closest("[data-ainfo]");if(ei){const u=prompt("Game UID for "+ei.dataset.nm,ei.dataset.uid||"");if(u===null)return;const d=prompt("Device for "+ei.dataset.nm,ei.dataset.dev||"");if(d===null)return;await auCall("game_info_admin_set",{p_player:ei.dataset.ainfo,p_uid:u,p_device:d},"Info updated.");auLog=null;return;}
-    if(t.closest("[data-aleave]")){await auCall("auction_leave",{p_id:auId},"You left the auction.");return;}
+    if(t.closest("[data-aleave]")){const r=prompt("Why do you want to withdraw? An admin has to approve it.","");if(r===null)return;await auCall("auction_leave_request",{p_id:auId,p_reason:r},"Withdraw request sent to the admins.");return;}
+    if(t.closest("[data-aleavecancel]")){await auCall("auction_leave_cancel",{p_id:auId},"Withdraw request cancelled.");return;}
+    const ld=t.closest("[data-aleavedec]");if(ld){const ok=ld.dataset.ok==="1";if(ok&&!confirm("Approve this withdrawal? They are removed from the Bid Cup."))return;await auCall("auction_leave_decide",{p_member:ld.dataset.aleavedec,p_ok:ok},ok?"Withdrawal approved.":"Withdrawal declined. They stay in.");return;}
     const m=t.closest("[data-mact]");if(m){await auCall("auction_member_action",{p_member:m.dataset.m,p_action:m.dataset.mact,p_tier:null});return;}
     const tb=t.closest("[data-tier]");if(tb){const n=({A:"B",B:"C",C:"A"})[tb.dataset.cur];await auCall("auction_member_action",{p_member:tb.dataset.tier,p_action:"tier",p_tier:n});return;}
     const ur=t.closest("[data-unretain]");if(ur){await auCall("auction_unretain",{p_player:ur.dataset.unretain},"Retention removed.");return;}
