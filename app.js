@@ -2757,7 +2757,7 @@ $("playersBody").innerHTML = shown.map(p =>
       const sq=auSquad(m.id),pct=Math.min(100,Math.round(sq.length/Math.max(1,a.max_squad)*100)),you=B.me&&B.me.member_id===m.id,spent=sq.reduce((x,k)=>x+k.price,0);
       return '<div class="au-mgr'+(you?' you':'')+'" style="--tc:'+esc(m.team_color||"#1d4ed8")+'"><div class="au-mh">'+auCrest(m,42)+'<div class="au-mt"><b>'+esc(auTeam(m))+(you?' <em>You</em>':'')+'</b><small>Manager: '+esc(m.name)+'</small></div><span class="au-purse" title="Purse left">'+m.purse+'</span></div>'
         +'<div class="au-bar"><i style="width:'+pct+'%"></i></div><small>'+sq.length+' of '+a.max_squad+' players'+(sq.length<a.min_squad?' · needs '+(a.min_squad-sq.length)+' more':'')+' · spent '+spent+'</small>'
-        +'<div class="au-pl">'+(sq.length?sq.slice().sort((x,y)=>((auMem(x.member_id)||{}).tier||"").localeCompare((auMem(y.member_id)||{}).tier||"")||y.price-x.price).map(k=>{const p=auMem(k.member_id);return p?'<span>'+auChip(p.tier)+esc(p.name)+' <em>'+k.price+(k.retained?' R':'')+'</em>'+(B.is_admin&&a.status==="open"&&k.retained?'<button type="button" class="au-x" data-unretain="'+esc(p.id)+'" aria-label="Remove retention">×</button>':'')+'</span>':'';}).join(""):'<small>No players yet.</small>')+'</div>'+((a.status!=="open"||B.is_admin||(B.me&&B.me.member_id===m.id))?'<div class="au-act">'+(a.status!=="open"?'<button type="button" class="secondary" data-aucard="team" data-m="'+esc(m.id)+'">Team card</button>':'')+((B.is_admin||(B.me&&B.me.member_id===m.id))?'<button type="button" class="secondary" data-aregcard="'+esc(m.id)+'">Manager card</button>':'')+'</div>':'')+'</div>';
+        +'<div class="au-pl">'+(sq.length?sq.slice().sort((x,y)=>((auMem(x.member_id)||{}).tier||"").localeCompare((auMem(y.member_id)||{}).tier||"")||y.price-x.price).map(k=>{const p=auMem(k.member_id);return p?'<span>'+auChip(p.tier)+esc(p.name)+' <em>'+k.price+(k.retained?' R':'')+'</em>'+(B.is_admin&&a.status==="open"&&k.retained?'<button type="button" class="au-x" data-unretain="'+esc(p.id)+'" aria-label="Remove retention">×</button>':'')+'</span>':'';}).join(""):'<small>No players yet.</small>')+'</div>'+(a.status!=="open"?'<div class="au-act"><button type="button" class="secondary" data-aucard="team" data-m="'+esc(m.id)+'">Team card</button></div>':'')+'</div>';
     }).join("")+'</div>';
   }
   function auInfoBits(m){
@@ -2786,7 +2786,7 @@ $("playersBody").innerHTML = shown.map(p =>
         right=auChip(m.tier)+'<small>'+(k?(k.retained?'Retained':'Sold')+' · '+esc(auTeam(owner))+' · '+k.price:m.lot_state==="current"?'On the block':m.lot_state==="unsold"?'Unsold':'Base '+auPrice(a,m)+(m.base_override!=null?' (reduced)':''))+'</small>';
       }
       if(adm)right+='<button type="button" class="au-mini" data-ainfo="'+esc(m.player_id)+'" data-uid="'+esc(m.uid||"")+'" data-dev="'+esc(m.device||"")+'" data-nm="'+esc(m.name)+'">Edit info</button>';
-      return '<div class="au-prow'+(k?' sold':'')+'">'+avBig(m.name,m.player_id,"au-av sm")+'<div class="au-pmain"><b>'+esc(m.name)+'</b>'+auInfoBits(m)+'</div><span class="au-pr">'+right+'</span>'+((auB.is_admin||(auB.me&&auB.me.member_id===m.id))?'<button type="button" class="au-rcbtn" data-aregcard="'+esc(m.id)+'" title="Registration card" aria-label="Registration card for '+esc(m.name)+'">Card</button>':'')+'</div>';
+      return '<div class="au-prow'+(k?' sold':'')+'">'+avBig(m.name,m.player_id,"au-av sm")+'<div class="au-pmain"><b>'+esc(m.name)+'</b>'+auInfoBits(m)+'</div><span class="au-pr">'+right+'</span>'+'</div>';
     }).join("")+'</div>':'<div class="panel soft"><p>'+(q?'No player matches that search.':'No players have joined yet.')+'</p></div>');
   }
   const AU_DEVICES=["iPhone 18 Pro Max","iPhone 17 Pro Max","iPhone 16 Pro Max","iPhone 15 Pro Max","iPhone 14 Pro Max","iPhone 13","iPad Pro","iPad Air","iPad","Samsung Galaxy S25 Ultra","Samsung Galaxy S24 Ultra","Android phone","Android tablet","PC","PlayStation 5","PlayStation 4"];
@@ -2797,7 +2797,7 @@ $("playersBody").innerHTML = shown.map(p =>
     if(joined){const tm=me.role==="manager"?auMem(me.member_id):null;
       return '<div class="panel au-join"><div class="au-joined">'+(tm?auCrest(tm,48):'')+'<p><b>You joined as '+(me.role==="manager"?'manager of '+esc(auTeam(tm)):'a player')+'.</b> '+(me.status==="pending"?'Waiting for admin approval.':me.role==="manager"?'You are an approved manager.':'You are in the player pool.')+'</p></div>'
         +(tm&&a.status==="open"?'<form class="au-teamform" data-teamform="'+esc(tm.id)+'"><label>Team name<input name="team" maxlength="30" value="'+esc(tm.team_name||"")+'" required></label><label>'+(tm.team_logo?'Change logo':'Team logo')+'<input name="logo" type="file" accept="image/png,image/jpeg,image/webp"></label><button class="secondary" type="submit">Save team</button></form>':'')
-        +'<div class="au-act"><button type="button" class="primary" data-aregcard="'+esc(me.member_id)+'">My registration card</button>'+(a.status==="open"?'<button type="button" class="secondary" data-aleave="1">Leave this auction</button>':'')+'</div></div>';}
+        +'<div class="au-act">'+(a.status==="open"?'<button type="button" class="secondary" data-aleave="1">Leave this auction</button>':'')+'</div></div>';}
     if(!state.session)return '<div class="panel au-join"><p>Sign in with your BPC account to join.</p></div>';
     if(!a.reg_open)return '<div class="panel au-join"><p>Sign-ups are closed.</p></div>';
     return '<div class="au-joincards">'
@@ -4652,7 +4652,7 @@ $("playersBody").innerHTML = shown.map(p =>
       if(role==="manager"&&lf&&lf.size){logo=await auPrepLogo(lf);if(!logo)return;}
       const ok=await auCall("auction_register",{p_id:auId,p_role:role,p_uid:fd.get("uid"),p_device:fd.get("device"),p_team:role==="manager"?fd.get("team"):null,p_color:role==="manager"?(logo?logo.color:"#1d4ed8"):null},role==="manager"?"Applied as manager. Waiting for approval.":"You joined the player pool.");
       if(ok&&logo&&auB.me){const up=await auUploadLogo(logo);if(up){await client.rpc("auction_set_logo",{p_member:auB.me.member_id,p_url:up,p_color:logo.color});await auFetch(true);}}
-      if(ok){auLog=null;if(auB&&auB.me&&auB.me.member_id)setTimeout(()=>auRegCard(auB.me.member_id),400);}return;}
+      if(ok)auLog=null;return;}
     if(f.dataset&&f.dataset.teamform){e.preventDefault();const fd=new FormData(f),mid=f.dataset.teamform,cur=auMem(mid)||{};const lf=fd.get("logo");
       let col=cur.team_color||"#1d4ed8";
       if(lf&&lf.size){const logo=await auPrepLogo(lf);if(!logo)return;const up=await auUploadLogo(logo);if(!up)return;const {error}=await client.rpc("auction_set_logo",{p_member:mid,p_url:up,p_color:logo.color});if(error){toast(error.message);return;}col=logo.color;}
