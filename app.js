@@ -2721,8 +2721,10 @@ $("playersBody").innerHTML = shown.map(p =>
       auPollT=setTimeout(auFetch,live?1500:6000);
     }
   }
-  function auChip(t){return '<i class="au-tier t'+t+'">'+t+'</i>';}
-  function auRules(a){return '<div class="au-rules"><span>Purse <b>'+a.purse+'</b></span><span>Step <b>'+a.bid_step+'</b></span><span>Squad <b>'+a.min_squad+'–'+a.max_squad+'</b></span><span>Timer <b>'+a.timer_secs+'s</b></span><span>'+auChip("A")+'<b>'+a.base_a+'</b></span><span>'+auChip("B")+'<b>'+a.base_b+'</b></span><span>'+auChip("C")+'<b>'+a.base_c+'</b></span>'+(a.retentions?'<span>Retain <b>'+a.retentions+'</b></span>':'')+'</div>';}
+  // tiers and base prices are for admins and approved managers only
+  function auTierOK(){const B=auB;return !!(B&&(B.is_admin||(B.me&&B.me.role==="manager"&&B.me.status==="approved")));}
+  function auChip(t){return t&&auTierOK()?'<i class="au-tier t'+t+'">'+t+'</i>':'';}
+  function auRules(a){return '<div class="au-rules"><span>Purse <b>'+a.purse+'</b></span><span>Step <b>'+a.bid_step+'</b></span><span>Squad <b>'+a.min_squad+'–'+a.max_squad+'</b></span><span>Timer <b>'+a.timer_secs+'s</b></span>'+(auTierOK()?'<span>'+auChip("A")+'<b>'+a.base_a+'</b></span><span>'+auChip("B")+'<b>'+a.base_b+'</b></span><span>'+auChip("C")+'<b>'+a.base_c+'</b></span>':'')+''+(a.retentions?'<span>Retain <b>'+a.retentions+'</b></span>':'')+'</div>';}
   function auPaint(force){
     const B=auB,a=B.auction,box=$("auctionPage");
     if(auSeq!==null&&a.last_seq>auSeq&&a.last_member){
@@ -2756,7 +2758,7 @@ $("playersBody").innerHTML = shown.map(p =>
       +'<header class="au-hero"><div class="au-hero-txt"><span class="au-chip '+a.status+'">'+chip+'</span><h2>'+esc(a.name)+'</h2>'
       +(a.starts_at?'<p class="au-when">Auction day: '+esc(new Date(a.starts_at).toLocaleString([], {weekday:"short",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"}))+'</p>':'')+lock+'</div>'+until+'</header>'+auTrackHtml();
   }
-  function auRules(a){return '<div class="au-rules"><span>Purse <b>'+a.purse+'</b></span><span>Bid step <b>'+a.bid_step+'</b></span><span>Squad <b>'+a.min_squad+'–'+a.max_squad+'</b></span><span>Timer <b>'+a.timer_secs+'s</b></span><span>'+auChip("A")+'<b>'+a.base_a+'</b></span><span>'+auChip("B")+'<b>'+a.base_b+'</b></span><span>'+auChip("C")+'<b>'+a.base_c+'</b></span>'+(a.retentions?'<span>Retain <b>'+a.retentions+'</b></span>':'')+'<span title="Managers must keep enough purse to fill their minimum squad">Purse guard <b>'+(a.purse_guard?'On':'Off')+'</b></span></div>';}
+  function auRules(a){return '<div class="au-rules"><span>Purse <b>'+a.purse+'</b></span><span>Bid step <b>'+a.bid_step+'</b></span><span>Squad <b>'+a.min_squad+'–'+a.max_squad+'</b></span><span>Timer <b>'+a.timer_secs+'s</b></span>'+(auTierOK()?'<span>'+auChip("A")+'<b>'+a.base_a+'</b></span><span>'+auChip("B")+'<b>'+a.base_b+'</b></span><span>'+auChip("C")+'<b>'+a.base_c+'</b></span>':'')+''+(a.retentions?'<span>Retain <b>'+a.retentions+'</b></span>':'')+'<span title="Managers must keep enough purse to fill their minimum squad">Purse guard <b>'+(a.purse_guard?'On':'Off')+'</b></span></div>';}
   function auSquadsHtml(){
     const B=auB,a=B.auction,mgrs=B.members.filter(m=>m.role==="manager"&&m.status==="approved");
     if(!mgrs.length)return '';
@@ -2778,10 +2780,10 @@ $("playersBody").innerHTML = shown.map(p =>
     const open=a.status==="open";
     const q=(filter||"").toLowerCase();
     const stOf=m=>pick[m.id]?"sold":m.lot_state==="unsold"?"unsold":"waiting";
-    const list=pl.filter(m=>(!q||m.name.toLowerCase().includes(q)||(m.uid||"").toLowerCase().includes(q))&&(auPf.st==="all"||stOf(m)===auPf.st)&&(!auPf.tier||m.tier===auPf.tier)).sort((x,y)=>x.tier.localeCompare(y.tier)||x.name.localeCompare(y.name));
+    const list=pl.filter(m=>(!q||m.name.toLowerCase().includes(q)||(m.uid||"").toLowerCase().includes(q))&&(auPf.st==="all"||stOf(m)===auPf.st)&&(!auPf.tier||m.tier===auPf.tier)).sort((x,y)=>(x.tier||"").localeCompare(y.tier||"")||x.name.localeCompare(y.name));
     const cnt={waiting:0,sold:0,unsold:0};pl.forEach(m=>{if(pick[m.id])cnt.sold++;else if(m.lot_state==="unsold")cnt.unsold++;else cnt.waiting++;});
     return '<div class="au-poolhead"><h3 class="au-sub">Player pool <span class="au-n">'+pl.length+'</span></h3><span class="small">'+cnt.sold+' sold · '+cnt.waiting+' to come · '+cnt.unsold+' unsold</span><input type="search" id="auSearch" placeholder="Search name or UID" value="'+esc(filter||"")+'" aria-label="Search players"></div>'
-      +'<div class="au-filt">'+[["all","All"],["waiting","Still to come"],["sold","Sold"],["unsold","Unsold"]].map(x=>'<button type="button" class="'+(auPf.st===x[0]?'on':'')+'" data-aupf="st" data-v="'+x[0]+'">'+x[1]+'</button>').join("")+'<span class="au-fsep"></span>'+["A","B","C"].map(t=>'<button type="button" class="'+(auPf.tier===t?'on':'')+'" data-aupf="tier" data-v="'+t+'">Tier '+t+'</button>').join("")+'</div>'
+      +'<div class="au-filt">'+[["all","All"],["waiting","Still to come"],["sold","Sold"],["unsold","Unsold"]].map(x=>'<button type="button" class="'+(auPf.st===x[0]?'on':'')+'" data-aupf="st" data-v="'+x[0]+'">'+x[1]+'</button>').join("")+(auTierOK()?'<span class="au-fsep"></span>'+["A","B","C"].map(t=>'<button type="button" class="'+(auPf.tier===t?'on':'')+'" data-aupf="tier" data-v="'+t+'">Tier '+t+'</button>').join(""):'')+'</div>'
       +(list.length?'<div class="au-pool">'+list.map(m=>{
       const k=pick[m.id],owner=k?auMem(k.manager_id):null;
       let right='';
@@ -2790,7 +2792,7 @@ $("playersBody").innerHTML = shown.map(p =>
           (k?'<small>Retained by '+esc(auTeam(owner))+'</small>':(a.retentions&&mgrs.length?'<select data-retain="'+esc(m.id)+'" aria-label="Retain for"><option value="">Retain for…</option>'+mgrs.map(x=>'<option value="'+esc(x.id)+'">'+esc(auTeam(x))+'</option>').join("")+'</select>':''))+
           '<button type="button" class="au-mini" data-mact="to_manager" data-m="'+esc(m.id)+'">Make manager</button><button type="button" class="au-mini" data-mact="remove" data-m="'+esc(m.id)+'">Remove</button>';
       }else{
-        right=auChip(m.tier)+'<small>'+(k?(k.retained?'Retained':'Sold')+' · '+esc(auTeam(owner))+' · '+k.price:m.lot_state==="current"?'On the block':m.lot_state==="unsold"?'Unsold':'Base '+auPrice(a,m)+(m.base_override!=null?' (reduced)':''))+'</small>';
+        right=auChip(m.tier)+'<small>'+(k?(k.retained?'Retained':'Sold')+' · '+esc(auTeam(owner))+' · '+k.price:m.lot_state==="current"?'On the block':m.lot_state==="unsold"?'Unsold':auTierOK()?'Base '+auPrice(a,m)+(m.base_override!=null?' (reduced)':''):'In the pool')+'</small>';
       }
       if(adm)right+='<button type="button" class="au-mini" data-ainfo="'+esc(m.player_id)+'" data-uid="'+esc(m.uid||"")+'" data-dev="'+esc(m.device||"")+'" data-nm="'+esc(m.name)+'">Edit info</button>';
       return '<div class="au-prow'+(k?' sold':'')+'">'+avBig(m.name,m.player_id,"au-av sm")+'<div class="au-pmain"><b>'+esc(m.name)+'</b>'+auInfoBits(m)+'</div><span class="au-pr">'+right+'</span>'+'</div>';
@@ -3003,7 +3005,7 @@ $("playersBody").innerHTML = shown.map(p =>
       else if(mm&&mm.role==="player"&&B.picks.find(x=>x.member_id===mm.id)){const k=B.picks.find(x=>x.member_id===mm.id);out.push({tone:"good",t:"You were bought by "+auTeam(auMem(k.manager_id)),b:(k.retained?"Retained":"Price "+k.price)+". You play for them in the tournament."});}
       else{const mi=B.my_info||{};
         if(!mi.uid||!mi.device)out.push({tone:"warn",t:"Add your game UID and device",b:"They show on i-cards so opponents can find you.",btn:go("Add now","data-aujump=\"auProfile\"")});
-        out.push({tone:"go",t:me.role==="manager"?"Your team "+auTeam(mm)+" is in":"You’re in the player pool",b:(me.role==="manager"?"Purse "+mm.purse+". ":"Tier "+(mm?mm.tier:"")+", base price "+auPrice(a,mm)+". ")+(a.starts_at?"Auction day: "+auWhen(a.starts_at)+".":"Auction day coming soon."),btn:go("Read the rules","data-autab=\"rules\"")});}
+        out.push({tone:"go",t:me.role==="manager"?"Your team "+auTeam(mm)+" is in":"You’re in the player pool",b:(me.role==="manager"?"Purse "+mm.purse+". ":"")+(a.starts_at?"Auction day: "+auWhen(a.starts_at)+".":"Auction day coming soon."),btn:go("Read the rules","data-autab=\"rules\"")});}
     }else if(a.status==="live"){
       const p=a.cur_member?auMem(a.cur_member):null;
       if(me&&me.role==="manager"&&me.status==="approved")out.push({tone:"go",t:"The auction is live. Go bid!",b:"Purse "+mm.purse+" · "+Math.max(0,a.max_squad-auSquad(mm.id).length)+" spots left · your max bid "+me.max_bid+".",btn:go("Open auction","data-autab=\"auction\"")});
@@ -3075,6 +3077,7 @@ $("playersBody").innerHTML = shown.map(p =>
       ["⚔️",L?"ফিক্সচার কীভাবে জেতা যায়":"How a fixture is won",L?["প্রতিটি ফিক্সচার দল বনাম দল, "+n(M)+"টি ওয়ান-অন-ওয়ান ম্যাচে। ম্যানেজাররা ক্রম অনুযায়ী লাইনআপ দেয়; ১ নম্বর খেলে ১ নম্বরের সাথে।","দুই লাইনআপ জমা না হওয়া পর্যন্ত গোপন থাকে। যে দল বেশি ম্যাচ জেতে, ফিক্সচার তাদের। গোল গণনা হয় না, ড্র ম্যাচ কারো নয়। জয় ৩ পয়েন্ট, ড্র ১।","গ্রুপে হোম-অ্যাওয়ে খেলা হয়। প্রতি গ্রুপের সেরা "+n(Q)+" দল নকআউটে যায় (দুই লেগ, ফাইনাল এক লেগ)। সমান হলে ডিসাইডার: প্রত্যেক ম্যানেজার একজন খেলোয়াড় বাছাই করে; ড্র হলে আবার খেলা হয়।"]:["Every fixture is Team v Team over "+M+" one-on-one matches. Managers send a lineup in order: 1st plays 1st, and so on.","Lineups stay hidden until both are in. The team with more match wins takes the fixture. Goals don’t count and a drawn match counts for nobody. Win 3 points, draw 1.","Groups play home and away. The top "+Q+" in each group reach the knockouts (two legs, one-leg final). Level? A decider: each manager picks one player, and a drawn decider is replayed."]],
       ["🔄",L?"সাব ও সোয়াপ":"Subs and swaps",L?["ম্যাচ পেজ থেকে ম্যানেজাররা বেঞ্চের খেলোয়াড় সাব করতে বা নিজেদের দুই খেলোয়াড় সোয়াপ করতে পারে।","নরমাল: ডেডলাইনের ১০ মিনিট আগে (রেসপন্স টাইম) পর্যন্ত। ইমার্জেন্সি: শেষ ১০ মিনিটে।","প্রতি দলে "+n(S)+" সাব, "+n(W)+" সোয়াপ, এর মধ্যে "+n(E)+"টি ইমার্জেন্সি। নরমাল মুভ ৫ মিনিটের মধ্যে বাতিল করা যায়, ইমার্জেন্সি যায় না।"]:["On the match page, managers can sub in a bench player or swap two of their players.","Normal: until 10 minutes before the deadline (response time). Emergency: in the last 10 minutes.","Each team gets "+S+" subs and "+W+" swaps, up to "+E+" of them emergency. A normal move can be undone within 5 minutes; an emergency one can’t."]],
       ["⏰",L?"ডেডলাইন ও তথ্য":"Deadlines and your info",L?["প্রতিটি ফিক্সচারের ডেডলাইন ম্যাচ পেজে ও নোটিফিকেশন বেলে দেখা যায়। ম্যাচ পেজ থেকে স্কোর পাঠান; অ্যাডমিন অনুমোদন দেন।","ম্যাচ শুরু হলে গেম UID ও ডিভাইস লক হয়ে যায়। গ্রুপ পর্বের পর অল্প সময়ের জন্য খোলে।","লক থাকা অবস্থায় বদলাতে চাইলে Home ট্যাবের My profile থেকে অনুরোধ পাঠান।"]:["Every fixture has a deadline on its match page and in your bell. Send scores on the match page; the admins approve them.","Your game UID and device lock when matches start. They open again for a short window after the group stage.","Need a change while locked? Send a request from My profile on the Home tab."]]];
+    if(!auTierOK())R[1][2]=R[1][2].map(x=>/Tier A|টিয়ার A/.test(x)?(L?"স্কোয়াড "+n(a.min_squad)+"–"+n(a.max_squad)+" জন।":"Squads have "+a.min_squad+" to "+a.max_squad+" players."):x);
     if(a.manual)R[0]=["🔨",L?"নিলাম (অফলাইন)":"The auction (offline)",L?["এই সিজনে নিলাম হবে অফলাইনে। ম্যানেজাররা সাইটের বাইরে বিড করবে।","প্রতিটি বিক্রি দামসহ অ্যাডমিন এখানে যোগ করবেন, তাই দল ও দাম এখানেই দেখা যাবে।","পার্স ও স্কোয়াড সীমা আগের মতোই।"]:["This season the auction is held offline. Managers bid outside the site.","Admins add every sale here with its price, so teams and prices show up on this page.","Purse and squad limits still apply."]];
     const FAQ=L?[["দুই দল সমান ম্যাচ জিতলে?","গ্রুপে ড্র, দুই দল ১ পয়েন্ট করে। নকআউটে দুই লেগ মিলিয়ে হিসাব; তারপরও সমান হলে ডিসাইডার।"],["আমি বিড করতে পারছি না কেন?","বিড বাটনের নিচে কারণ লেখা থাকে: স্কোয়াড পূর্ণ, পার্স গার্ড, আপনিই সর্বোচ্চ বিডার, অথবা নিলাম বিরতিতে।"],["ম্যানেজার কি খেলে?","হ্যাঁ। ম্যানেজার নিজের দলের হয়ে খেলে।"],["ডেডলাইন মিস করলে?","অ্যাডমিন ফলাফল ঠিক করেন। খেলতে না পারলে আগেই ম্যানেজারকে জানান, যাতে সময়মতো সাব করা যায়।"],["UID বদলানো যাবে?","ম্যাচ শুরুর আগে My profile থেকে যাবে। পরে শুধু এডিট উইন্ডোতে বা অনুরোধ পাঠিয়ে।"]]
       :[["What if both teams win the same number of matches?","In the groups it’s a draw, 1 point each. In the knockouts both legs are added up; still level means a decider."],["Why can’t I bid?","The reason shows under the bid button: squad full, purse guard, you’re already the highest bidder, or the auction is paused."],["Does the manager play?","Yes. Managers play for their own team."],["What if I miss my deadline?","The admins decide the result. If you can’t play, tell your manager early so they can sub you in time."],["Can I change my UID?","Yes, from My profile before matches start. After that only in the edit window or by sending a request."]];
@@ -3143,7 +3146,7 @@ $("playersBody").innerHTML = shown.map(p =>
   // ---- Share cards ----
   function auCardCanvas(W,H){const cv=document.createElement("canvas");cv.width=W;cv.height=H;return [cv,cv.getContext("2d")];}
   function drawTeamCard(m){
-    const a=auB.auction,sq=auSquad(m.id).map(k=>({k,p:auMem(k.member_id)})).filter(x=>x.p).sort((x,y)=>x.p.tier.localeCompare(y.p.tier)||y.k.price-x.k.price);
+    const a=auB.auction,sq=auSquad(m.id).map(k=>({k,p:auMem(k.member_id)})).filter(x=>x.p).sort((x,y)=>(x.p.tier||"").localeCompare(y.p.tier||"")||y.k.price-x.k.price);
     const n=sq.length,two=n>8,rows=two?Math.ceil(n/2):n,rowH=74,top=560,W=1080,H=Math.max(1080,top+rows*rowH+190),[cv,c]=auCardCanvas(W,H),col=m.team_color||"#1d4ed8";
     bcBackdrop(c,W,H,col,null);bcHeader(c,W,bcCrestImg,a.name,"Team reveal","SQUAD");
     cvCrest(c,W/2,290,170,col,auTeam(m),m.team_logo);
@@ -3154,7 +3157,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const tc={A:"#f6b73c",B:"#60a5fa",C:"#94a3b8"};
     sq.forEach((x,i)=>{const colI=two?Math.floor(i/rows):0,ri=two?i%rows:i,bw=two?470:900,bx=two?(70+colI*(bw+0)+(colI?20:0)):90,y=top+20+ri*rowH;
       c.fillStyle="rgba(255,255,255,.06)";rrect(c,bx,y,bw,60,14);c.fill();
-      c.fillStyle=tc[x.p.tier]||"#94a3b8";rrect(c,bx+14,y+14,32,32,8);c.fill();c.fillStyle="#0b1224";c.font="800 18px "+BC_D;c.textAlign="center";c.fillText(x.p.tier,bx+30,y+37);
+      if(x.p.tier&&auTierOK()){c.fillStyle=tc[x.p.tier]||"#94a3b8";rrect(c,bx+14,y+14,32,32,8);c.fill();c.fillStyle="#0b1224";c.font="800 18px "+BC_D;c.textAlign="center";c.fillText(x.p.tier,bx+30,y+37);}
       c.textAlign="left";c.fillStyle="#fff";bcFit(c,x.p.name,bw-170,26,"700",BC_B);c.fillText(x.p.name,bx+62,y+39);
       c.textAlign="right";c.fillStyle="#f6b73c";c.font="800 26px "+BC_D;c.fillText(String(x.k.price)+(x.k.retained?" R":""),bx+bw-18,y+40);});
     if(!n){c.textAlign="center";c.fillStyle="#8a9bc0";c.font="600 26px "+BC_B;c.fillText("No players yet",W/2,top+60);}
@@ -3164,7 +3167,7 @@ $("playersBody").innerHTML = shown.map(p =>
   function drawRecapCard(){
     const B=auB,a=B.auction,sold=B.picks.filter(k=>!k.retained).map(k=>({k,p:auMem(k.member_id),t:auMem(k.manager_id)})).filter(x=>x.p&&x.t);
     const top=[...sold].sort((x,y)=>y.k.price-x.k.price).slice(0,5);
-    const barg=[...sold].filter(x=>x.p.tier!=="C").sort((x,y)=>x.k.price/Math.max(1,auBase(a,x.p.tier))-y.k.price/Math.max(1,auBase(a,y.p.tier)))[0]||null;
+    const barg=!auTierOK()?null:[...sold].filter(x=>x.p.tier&&x.p.tier!=="C").sort((x,y)=>x.k.price/Math.max(1,auBase(a,x.p.tier))-y.k.price/Math.max(1,auBase(a,y.p.tier)))[0]||null;
     const mg=B.members.filter(m=>m.role==="manager"&&m.status==="approved").map(m=>({m,v:auSquad(m.id).reduce((s,k)=>s+k.price,0)})).sort((x,y)=>y.v-x.v);
     const W=1080,H=Math.max(1080,460+top.length*86+(barg?120:0)+70+mg.length*58+150),[cv,c]=auCardCanvas(W,H);
     bcBackdrop(c,W,H,"#f6b73c","#1d4ed8");bcHeader(c,W,bcCrestImg,a.name,"Auction recap",sold.length+" SOLD");
