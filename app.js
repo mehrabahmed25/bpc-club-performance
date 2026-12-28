@@ -2790,7 +2790,7 @@ $("playersBody").innerHTML = shown.map(p =>
       if(open&&adm){
         right='<button type="button" class="au-tierbtn" data-tier="'+esc(m.id)+'" data-cur="'+m.tier+'" title="Change tier">'+auChip(m.tier)+'</button>'+
           (k?'<small>Retained by '+esc(auTeam(owner))+'</small>':(a.retentions&&mgrs.length?'<select data-retain="'+esc(m.id)+'" aria-label="Retain for"><option value="">Retain for…</option>'+mgrs.map(x=>'<option value="'+esc(x.id)+'">'+esc(auTeam(x))+'</option>').join("")+'</select>':''))+
-          '<button type="button" class="au-mini" data-mact="to_manager" data-m="'+esc(m.id)+'">Make manager</button><button type="button" class="au-mini" data-mact="remove" data-m="'+esc(m.id)+'">Remove</button>';
+          '<button type="button" class="au-mini" data-mact="remove" data-m="'+esc(m.id)+'">Remove</button>';
       }else{
         right=auChip(m.tier)+'<small>'+(k?(k.retained?'Retained':'Sold')+' · '+esc(auTeam(owner))+' · '+k.price:m.lot_state==="current"?'On the block':m.lot_state==="unsold"?'Unsold':auTierOK()?'Base '+auPrice(a,m)+(m.base_override!=null?' (reduced)':''):'In the pool')+'</small>';
       }
