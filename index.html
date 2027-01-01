@@ -230,7 +230,7 @@
         <label>Notes (optional)<textarea id="matchNotes" maxlength="500" rows="3" placeholder="Any useful context"></textarea></label>
         <button class="primary" type="submit" id="matchSubmit">Submit result</button><div id="matchMessage" class="status"></div>
       </form>
-      <aside class="panel soft cl-aside"><details class="cl-info"><summary>Monthly rules</summary><div class="cl-info-body"><ul><li>Maximum 80 counted matches per month.</li><li>Maximum 5 counted matches against the same opponent per month.</li><li>Monthly award: at least 40 counted matches, including 25 against COBEG XI players, covering at least 5 different COBEG XI players.</li></ul><p><a href="#/rules" data-view="rules">All rules</a></p></div></details></aside>
+      <aside class="panel soft cl-aside"><details class="cl-info"><summary>Monthly rules</summary><div class="cl-info-body"><ul><li>Maximum 120 counted matches per month (each player has his own limit).</li><li>Counted matches against the same player per month: 8 v COBEG XI, 5 v Academy, 3 v others.</li><li>Monthly award: at least 80 counted matches against COBEG XI players, covering at least 10 different COBEG XI players.</li></ul><p><a href="#/rules" data-view="rules">All rules</a></p></div></details></aside>
     </div>
   </section>
 
@@ -415,9 +415,12 @@
         <div id="posterAdminStatus" class="status"></div>
       </form>
       <div id="posterAdminList" class="poster-admin-list"></div>
-      <div class="section-head compact"><h2>Manage COBEG XI members</h2><p>Add members who count toward the award requirement.</p></div>
-      <form id="memberForm" class="inline-form panel"><input id="newMemberName" maxlength="100" required placeholder="New COBEG XI member name"><button class="primary" type="submit">Add member</button></form>
+      <div class="section-head compact"><h2>COBEG XI</h2><p>Matches against these players count up to 8 a month per opponent and count toward the monthly award.</p></div>
+      <form id="memberForm" class="inline-form panel lists-form"><select id="newMemberPlayer" required aria-label="Player to add to COBEG XI"><option value="">Choose a player to add</option></select><button class="primary" type="submit">Add to COBEG XI</button></form>
       <div id="memberList" class="member-list"></div>
+      <div class="section-head compact"><h2>Academy</h2><p>Matches against these players count up to 5 a month per opponent. Everyone else: 3.</p></div>
+      <form id="academyForm" class="inline-form panel lists-form"><select id="newAcademyPlayer" required aria-label="Player to add to Academy"><option value="">Choose a player to add</option></select><button class="primary" type="submit">Add to Academy</button></form>
+      <div id="academyList" class="member-list"></div>
       <div class="section-head compact"><h2>BPC Funds access</h2><p>Grant or remove access to the private BPC Funds page. Only administrators can manage access.</p></div>
       <form id="fundsAccessForm" class="inline-form panel"><select id="fundsAccessAccount" required aria-label="Registered account"></select><button class="primary" type="submit">Grant access</button></form>
       <div id="fundsAccessStatus" class="status"></div>

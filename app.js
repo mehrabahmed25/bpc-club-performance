@@ -181,10 +181,12 @@
 
 
   // ---- Rules page (editable by admins) ----
+  // monthly award rules: from Jan 2027 80 matches v COBEG XI and 10 different COBEG XI players
+  function awRules(month){const k=String(month||"").slice(0,7);return k>="2027-01"?{total:0,cobeg:80,opps:10}:{total:40,cobeg:25,opps:5};}
   let rulesData=null,rulesDraft=null;
   const RULES_DEF={title:"Rules",subtitle:"How matches count, how the monthly award works, and how BPC competitions are run.",sections:[
-    {title:"Monthly league",body:"- Every approved and counted friendly match earns points: 3 for a win, 1 for a draw, 0 for a loss.\n- At most **80 counted matches** per player each month. This includes matches other players submitted against you, so a match only counts if neither player has reached 80.\n- At most **5 counted matches** between the same two players each month. This includes matches either of you submitted.\n- Matches over these limits are still approved and kept in your history. They don't count for the table, but they do count in Head to Head, along with tournament games.\n- The table is ordered by points, then goal difference, then wins, then head-to-head points."},
-    {title:"Monthly award",body:"To be eligible for the monthly award, a player needs, within the same month:\n- at least **40 counted matches**,\n- of which at least **25 against COBEG XI players**,\n- covering at least **5 different COBEG XI players**.\n\nThe award ring on the leaderboard and the tracker on your dashboard show your progress."},
+    {title:"Monthly league",body:"- Every approved and counted friendly match earns points: 3 for a win, 1 for a draw, 0 for a loss.\n- At most **120 counted matches** per player each month.\n- Counted matches against the same player each month: **8** if the opponent is in COBEG XI, **5** if the opponent is in the Academy list, **3** against anyone else.\n- Each player has his own limits, so one match can count for one player and not the other. Example: once you reach 120, your new matches stop counting for you, but still count for an opponent who is under his limits.\n- Matches over the limits are still approved and kept in your history. They don't count for the table, but they do count in Head to Head, along with tournament games.\n- The table is ordered by points, then goal difference, then wins, then head-to-head points.\n- These rules apply from January 2027. Earlier months used 80 matches a month and 5 against the same player."},
+    {title:"Monthly award",body:"To be eligible for the monthly award, a player needs, within the same month:\n- at least **80 counted matches against COBEG XI players**,\n- covering at least **10 different COBEG XI players**.\n\nThe award ring on the leaderboard and the tracker on your dashboard show your progress. (Until December 2026 the award needed 40 matches, 25 against COBEG XI and 5 different COBEG XI players.)"},
     {title:"Submitting results",body:"- Enter the final score exactly as played, with the correct opponent and date.\n- A result counts only after an admin approves it. Pending or rejected results do not affect the table.\n- An admin may reject a result that is wrong, duplicated or cannot be confirmed."},
     {title:"BPC Trio",body:"- **Teams.** Each team has 3 players in a fixed original lineup: 1st, 2nd and 3rd pick. Only the Management Committee can change it.\n- **Fixtures.** Each fixture is three 1v1 games: 1st pick v 1st pick, 2nd v 2nd, 3rd v 3rd. The team that wins more games takes 3 points; a draw is 1 point.\n- **Home and swap.** Every fixture has a home team, and home games are shared out evenly. Only the home captain may switch their 1st and 2nd pick, once per fixture, before the deadline and before boards 1 or 2 are played. The 3rd pick stays, and there is no counter-swap.\n- **Walkover.** If a player cannot play a round, their captain reports it and an admin confirms. That board goes 3–0 to the opponent. If both players are missing, neither team gets the board.\n- **Replacement.** A player who leaves the tournament is replaced by the Management Committee in the same slot, before the round starts. Each team has up to 2 replacements.\n- **Man of the Match.** The winning captain chooses the MOTM from their own players who played, within 24 hours. After that, an admin chooses."},
     {title:"Other tournaments",body:"Every tournament lists its own format, deadlines and scoring on its Info tab. Where a tournament's own rules differ from this page, the tournament's rules apply.\n\n[See tournaments](#/tournaments)"},
@@ -328,8 +330,8 @@
       return '<div class="lim-row'+(full?' full':near?' near':'')+'"><div class="lim-top"><span>'+label+'</span><b>'+used+' of '+max+'</b></div><div class="lim-bar"><i style="width:'+pct+'%"></i></div>'
         +(pend?'<small>'+pend+' more waiting for approval.</small>':'')+(full?'<small class="lim-warn">'+warnTxt+'</small>':near?'<small class="lim-warn">Your pending results will reach the limit if approved.</small>':'')+'</div>';
     };
-    box.innerHTML=meter('Counted v '+esc(opp)+' in '+esc(data.month),data.pair_total,data.pair_pending,data.pair_max,'5 of 5 reached. You can still submit: more matches v '+esc(opp)+' this month go to Head to Head only and don’t count for the leaderboard.')
-      +meter('Your counted matches in '+esc(data.month),data.month_total,data.month_pending,data.month_max,'80 of 80 reached. More matches this month go to Head to Head only and don’t count for the leaderboard.');
+    box.innerHTML=meter('Counted v '+esc(opp)+(data.pair_kind==="cobeg"?' (COBEG XI)':data.pair_kind==="academy"?' (Academy)':'')+' in '+esc(data.month),data.pair_total,data.pair_pending,data.pair_max,data.pair_max+' of '+data.pair_max+' reached'+(data.pair_kind==="cobeg"?' (COBEG XI opponent)':data.pair_kind==="academy"?' (Academy opponent)':'')+'. You can still submit: more matches v '+esc(opp)+' this month go to Head to Head only and don’t count for your leaderboard.')
+      +meter('Your counted matches in '+esc(data.month),data.month_total,data.month_pending,data.month_max,data.month_max+' of '+data.month_max+' reached. More matches this month go to Head to Head only and don’t count for your leaderboard.');
     box.classList.remove("hidden");
   }
   ["opponentType","cobegOpponent","otherOpponent","matchDate"].forEach(id=>{const el=$(id);if(el)el.addEventListener("change",refreshSubmitLimits);});
@@ -1285,11 +1287,11 @@ $("matchForm").addEventListener("submit", async e => {
     if(!data.length){body.innerHTML='<tr><td colspan="13" class="empty">No counted matches this month yet. Players appear here after their first approved result.</td></tr>';return;}
     body.innerHTML=data.map(r=>{
       const total=cobegByPlayer[r.player_id]||0;
-      const eligible=!!r.award_eligible&&total>=25;
+      const AR=awRules(month),eligible=!!r.award_eligible&&total>=AR.cobeg;
       const fm=(formBy[r.player_id]||"").split("").map(c=>'<i class="fd '+c.toLowerCase()+'" title="'+({W:"Win",D:"Draw",L:"Loss"})[c]+'"></i>').join("");
-      const pct=Math.round((Math.min(Number(r.matches_played)||0,40)/40+Math.min(total,25)/25+Math.min(Number(r.cobeg_opponents)||0,5)/5)/3*100);
+      const pct=AR.total?Math.round((Math.min(Number(r.matches_played)||0,AR.total)/AR.total+Math.min(total,AR.cobeg)/AR.cobeg+Math.min(Number(r.cobeg_opponents)||0,AR.opps)/AR.opps)/3*100):Math.round((Math.min(total,AR.cobeg)/AR.cobeg+Math.min(Number(r.cobeg_opponents)||0,AR.opps)/AR.opps)/2*100);
       const ring='<span class="aw-ring'+(eligible?' ok':'')+'" style="--p:'+(eligible?100:pct)+'" title="'+(eligible?"Award eligible":"Award progress "+pct+"%")+'"><b>'+(eligible?"✓":pct+"%")+'</b></span>';
-      return '<tr data-pid="'+esc(r.player_id)+'"'+(myId&&r.player_id===myId?' class="is-me"':'')+'><td class="'+(r.rank<=3?'rank-'+r.rank:'')+'"><span class="rk">'+r.rank+'</span>'+moveHtml(moves[r.player_id])+'</td><td><div class="player-cell link-player" data-player="'+esc(r.player_id)+'"><span class="avatar"'+av(r.player_name,{id:r.player_id})+'>'+esc(initials(r.player_name))+'</span><span class="pc-name"><b>'+esc(r.player_name)+'</b>'+hsDot(hmap,r.player_id)+(myId&&r.player_id===myId?'<em class="you">You</em>':'')+(fm?'<span class="lb-form" aria-label="Recent form">'+fm+'</span>':'')+'</span></div></td><td>'+r.matches_played+'</td><td>'+r.wins+'</td><td>'+r.draws+'</td><td>'+r.losses+'</td><td>'+r.goals_for+'</td><td>'+r.goals_against+'</td><td>'+signed(r.goal_difference)+'</td><td class="points"><div class="pts-cell"><b>'+r.points+'</b><span class="pts-bar"><i style="width:'+Math.round((Number(r.points)||0)/maxPts*100)+'%"></i></span></div></td><td>'+r.cobeg_opponents+'/5</td><td>'+total+'/25</td><td>'+ring+'</td></tr>';
+      return '<tr data-pid="'+esc(r.player_id)+'"'+(myId&&r.player_id===myId?' class="is-me"':'')+'><td class="'+(r.rank<=3?'rank-'+r.rank:'')+'"><span class="rk">'+r.rank+'</span>'+moveHtml(moves[r.player_id])+'</td><td><div class="player-cell link-player" data-player="'+esc(r.player_id)+'"><span class="avatar"'+av(r.player_name,{id:r.player_id})+'>'+esc(initials(r.player_name))+'</span><span class="pc-name"><b>'+esc(r.player_name)+'</b>'+hsDot(hmap,r.player_id)+(myId&&r.player_id===myId?'<em class="you">You</em>':'')+(fm?'<span class="lb-form" aria-label="Recent form">'+fm+'</span>':'')+'</span></div></td><td>'+r.matches_played+'</td><td>'+r.wins+'</td><td>'+r.draws+'</td><td>'+r.losses+'</td><td>'+r.goals_for+'</td><td>'+r.goals_against+'</td><td>'+signed(r.goal_difference)+'</td><td class="points"><div class="pts-cell"><b>'+r.points+'</b><span class="pts-bar"><i style="width:'+Math.round((Number(r.points)||0)/maxPts*100)+'%"></i></span></div></td><td>'+r.cobeg_opponents+'/'+AR.opps+'</td><td>'+total+'/'+AR.cobeg+'</td><td>'+ring+'</td></tr>';
     }).join("");
     body.querySelectorAll("tr[data-pid]").forEach(tr=>{const x=moves[tr.dataset.pid];if(x&&x.d)tr.classList.add(x.d>0?"flash-up":"flash-down");});
     // re-shuffle: rows slide from their old position when the table reloads
@@ -1515,16 +1517,16 @@ async function loadHistory(){
     const pending=mine.error?0:n(mine.data?.[0]?.pending_matches);
     const vals=[["Matches",played,""],["Wins",n(me.wins),"good"],["Draws",n(me.draws),""],["Losses",n(me.losses),"bad"],["Goals for",n(me.goals_for),""],["Goals against",n(me.goals_against),""],["Goal difference",signed(n(me.goal_difference)),""],["Points",n(me.points),"main"]];
     $("profileStats").innerHTML=vals.map(x=>'<div class="stat-card'+(x[2]?' tone-'+x[2]:'')+'"><small>'+x[0]+'</small><b>'+x[1]+'</b></div>').join("");
-    // Award rules: 40+ matches in the month, of which 25+ are against COBEG XI players, covering 5+ different COBEG XI players.
-    const need={total:40,cobeg:25,opps:5};
+    // Award rules (month-aware): from Jan 2027, 80+ matches v COBEG XI covering 10+ different COBEG XI players.
+    const need=awRules(month);
     const bar=(label,v,max)=>'<div class="db-bar-row"><span><b>'+v+'</b> of '+max+' '+label+'</span><div class="tn-track"><span class="'+(v>=max?'done':'')+'" style="width:'+Math.round(Math.min(v,max)/max*100)+'%"></span></div></div>';
-    $("eligibilityBars").innerHTML=bar("matches played this month",played,need.total)+bar("matches against COBEG XI players",cobegMatches,need.cobeg)+bar("different COBEG XI players faced",opps,need.opps);
+    $("eligibilityBars").innerHTML=(need.total?bar("matches played this month",played,need.total):'')+bar("matches against COBEG XI players",cobegMatches,need.cobeg)+bar("different COBEG XI players faced",opps,need.opps);
     const eligible=played>=need.total&&cobegMatches>=need.cobeg&&opps>=need.opps;
     const gaps=[];
     if(played<need.total)gaps.push((need.total-played)+" more match"+(need.total-played===1?"":"es")+" in total");
     if(cobegMatches<need.cobeg)gaps.push((need.cobeg-cobegMatches)+" more match"+(need.cobeg-cobegMatches===1?"":"es")+" against COBEG XI players");
     if(opps<need.opps)gaps.push((need.opps-opps)+" more different COBEG XI player"+(need.opps-opps===1?"":"s"));
-    $("eligibilityText").textContent=(eligible?"You are currently eligible for the monthly award.":"To be eligible you still need "+gaps.join(", ")+".")+" The award needs "+need.total+" matches in the month, including at least "+need.cobeg+" against COBEG XI players and "+need.opps+" different COBEG XI players."+(pending?" Pending matches this month: "+pending+".":"");
+    $("eligibilityText").textContent=(eligible?"You are currently eligible for the monthly award.":"To be eligible you still need "+gaps.join(", ")+".")+" The award needs "+need.total+" matches in the month, including at least "+need.cobeg+" against COBEG XI players and "+need.opps+" different COBEG XI players.".replace(" The award needs 0 matches in the month, including at least"," The award needs at least")+(pending?" Pending matches this month: "+pending+".":"");
   }
 
   async function loadAdmin(){
@@ -1555,7 +1557,7 @@ async function loadHistory(){
     const members=await client.from("cobeg_members").select("id,name,active").order("name");
     state.members=members.data||[];
     setTimeout(applyTheme,0);
-    $("memberList").innerHTML=state.members.map(m=>'<span class="member-chip">'+esc(m.name)+(m.active?'':' (inactive)')+'</span>').join("");
+    await renderPlayerLists();
     
 
 const ps = await client
@@ -1795,12 +1797,32 @@ $("playersBody").innerHTML = shown.map(p =>
     if(error){status("adminStatus",error.message,"error");return;}
     status("adminStatus",data|| (approve?"Approved.":"Rejected."),"success");await loadAdmin();loadLeaderboard();
   }
+  // ---- COBEG XI and Academy lists (admin) ----
+  async function renderPlayerLists(){
+    const [dir,ac]=await Promise.all([client.from("active_player_directory").select("id,display_name").order("display_name"),client.from("academy_list").select("player_id,added_at")]);
+    const players=dir.data||[],byId={};players.forEach(p=>byId[p.id]=p.display_name);
+    const key=n=>String(n||"").trim().toLowerCase().replace(/\s+/g," ");
+    const act=(state.members||[]).filter(m=>m.active),cobegKeys=new Set(act.map(m=>key(m.name)));
+    const acIds=new Set((ac.data||[]).map(r=>r.player_id));
+    $("memberList").innerHTML=act.length?act.map(m=>'<span class="member-chip">'+esc(m.name)+'<button type="button" class="chip-x" data-cobegrm="'+esc(m.id)+'" aria-label="Remove '+esc(m.name)+' from COBEG XI" title="Remove">×</button></span>').join(""):'<p class="small">No COBEG XI players yet.</p>';
+    const acList=[...acIds].map(id=>({id,name:byId[id]||"Player"})).sort((a,b)=>a.name.localeCompare(b.name));
+    $("academyList").innerHTML=acList.length?acList.map(m=>'<span class="member-chip">'+esc(m.name)+'<button type="button" class="chip-x" data-acadrm="'+esc(m.id)+'" aria-label="Remove '+esc(m.name)+' from Academy" title="Remove">×</button></span>').join(""):'<p class="small">No Academy players yet. Add them above.</p>';
+    $("newMemberPlayer").innerHTML='<option value="">Choose a player to add</option>'+players.filter(p=>!cobegKeys.has(key(p.display_name))).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.display_name)+'</option>').join("");
+    $("newAcademyPlayer").innerHTML='<option value="">Choose a player to add</option>'+players.filter(p=>!acIds.has(p.id)).map(p=>'<option value="'+esc(p.id)+'">'+esc(p.display_name)+(cobegKeys.has(key(p.display_name))?' (COBEG XI)':'')+'</option>').join("");
+  }
+  async function listCall(fn,args,msg){const {error}=await client.rpc(fn,args);if(error){status("adminStatus",error.message,"error");return false;}toast(msg);const m=await client.from("cobeg_members").select("id,name,active").order("name");state.members=m.data||[];await renderPlayerLists();loadMembers();return true;}
   $("memberForm").addEventListener("submit",async e=>{
-    e.preventDefault();if(!state.isAdmin)return;
-    const name=$("newMemberName").value.trim();if(!name)return;
-    const {error}=await client.from("cobeg_members").insert({name,active:true});
-    if(error){status("adminStatus",error.message,"error");return;}
-    $("newMemberName").value="";toast("COBEG XI member added.");await loadAdmin();await loadMembers();
+    e.preventDefault();if(!state.isAdmin)return;const id=$("newMemberPlayer").value;if(!id)return;
+    await listCall("cobeg_admin_add",{p_player:id},"Added to COBEG XI.");
+  });
+  $("academyForm").addEventListener("submit",async e=>{
+    e.preventDefault();if(!state.isAdmin)return;const id=$("newAcademyPlayer").value;if(!id)return;
+    await listCall("academy_list_add",{p_player:id},"Added to Academy.");
+  });
+  document.addEventListener("click",async e=>{
+    const t=e.target;if(!t.closest)return;
+    const c=t.closest("[data-cobegrm]");if(c){if(!confirm("Remove this player from COBEG XI? Their past results stay."))return;await listCall("cobeg_admin_remove",{p_id:c.dataset.cobegrm},"Removed from COBEG XI.");return;}
+    const a=t.closest("[data-acadrm]");if(a){if(!confirm("Remove this player from the Academy list?"))return;await listCall("academy_list_remove",{p_player:a.dataset.acadrm},"Removed from Academy.");return;}
   });
 
 
@@ -5773,7 +5795,7 @@ $("playersBody").innerHTML = shown.map(p =>
     const rows=(lb.data||[]).filter(r=>Number(r.matches_played)>0).sort((a,b)=>Number(a.rank)-Number(b.rank));
     if(!rows.length)return null;
     const tot={};(cb.data||[]).forEach(r=>{tot[r.player_id]=Number(r.total_mp_vs_cobeg_xi)||0;});
-    const elig=rows.find(r=>r.award_eligible&&(tot[r.player_id]||0)>=25);
+    const elig=rows.find(r=>r.award_eligible&&(tot[r.player_id]||0)>=awRules(month).cobeg);
     const p=elig||rows[0];
     const m=await client.rpc("get_player_matches",{p_player:p.player_id});
     const all=(m.data||[]).map(r=>({...r,gf:Number(r.gf),ga:Number(r.ga)}));
