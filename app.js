@@ -3530,7 +3530,7 @@ $("playersBody").innerHTML = shown.map(p =>
       return {kind,parent:w.id,live:w.status==="playing",admin:!!acB.is_admin,
         comp:"Main v Academy",fixture:String(w.title).replace(/^Main v Academy\s*·\s*/i,""),fixLabel:"FIXTURE",
         teams:[{key:"main",name:"Main Team",color:AC_COL.main},{key:"academy",name:"Academy",color:AC_COL.academy}],
-        games:(w.games||[]).slice().sort((a,b)=>a.slot-b.slot).map(g=>({id:g.id,slot:g.slot,status:g.status,deadline:g.deadline,p:{main:g.mp,academy:g.ap},cat:mvBlockOf(g.slot,n)})),
+        games:(w.games||[]).slice().sort((a,b)=>a.slot-b.slot).map(g=>({id:g.id,slot:g.slot,status:g.status,deadline:null,p:{main:g.mp,academy:g.ap},cat:mvBlockOf(g.slot,n)})),
         pool:t=>acB.roster.filter(r=>r.team===t).map(r=>({id:r.player_id,name:r.name})),
         name:id=>acName(id),repaint:()=>acPaint(),reload:()=>loadAcademy(),slug:"main-v-academy"};
     }
@@ -3567,7 +3567,7 @@ $("playersBody").innerHTML = shown.map(p =>
       const playing=new Set(ad.games.map(g=>g.p[team])),bench=ad.pool(team).filter(p=>!playing.has(p.id));
       let st='';const ga=ad.games.find(g=>g.id===mvForm.a),gb=ad.games.find(g=>g.id===mvForm.b);
       if(ga&&(mvForm.type==="sub"||gb)){const dl=mvForm.type==="swap"?[ga.deadline,gb.deadline].filter(Boolean).sort()[0]:ga.deadline,w=mvWindow(dl);
-        st=w.t==="normal"?'<span class="pill good">Normal</span> until '+mvHM(w.until)+'. Can be undone within 5 minutes.':w.t==="emergency"?'<span class="pill bad">Emergency</span> until '+mvHM(w.until)+'. Can’t be undone.':'<span class="pill">Closed</span> '+(ad.admin?'Admin override: counts as emergency.':'The deadline has passed.');
+        st=w.t==="normal"?'<span class="pill good">Normal</span>'+(w.until?' until '+mvHM(w.until):'')+'. Can be undone within 5 minutes.':w.t==="emergency"?'<span class="pill bad">Emergency</span> until '+mvHM(w.until)+'. Can’t be undone.':'<span class="pill">Closed</span> '+(ad.admin?'Admin override: counts as emergency.':'The deadline has passed.');
         if(mvForm.type==="swap")st+='<br><b>'+esc(ad.name(ga.p[team]))+'</b> moves to '+esc(gb.cat)+', <b>'+esc(ad.name(gb.p[team]))+'</b> moves to '+esc(ga.cat)+'.';
         else if(mvForm.pin)st+='<br><b>'+esc(ad.name(mvForm.pin))+'</b> replaces <b>'+esc(ad.name(ga.p[team]))+'</b> in '+esc(ga.cat)+'.';}
       h+='<form class="mv-form" data-mvform="'+kind+'">'
@@ -3593,7 +3593,8 @@ $("playersBody").innerHTML = shown.map(p =>
           +'<div class="mv-l2">'+what+'</div><div class="mv-l3">'+esc(where)+' · '+esc(new Date(m.at).toLocaleString([], {weekday:"short",hour:"numeric",minute:"2-digit"}))+(m.by_admin?' · by admin':'')+'</div>'
           +(m.undone?'':'<div class="au-act"><button type="button" class="secondary" data-mvcard="'+esc(m.id)+'">Card</button>'+(undo?'<button type="button" class="secondary mv-undo" data-mvundo="'+esc(m.id)+'">Undo'+(!ad.admin&&capUndo?' ('+Math.max(1,Math.ceil((5*60000-age)/60000))+' min left)':'')+'</button>':'')+'</div>')+'</li>';}).join("")+'</ul>';
     }else h+='<p class="small">No subs or swaps yet.</p>';
-    h+=infoTip('<p>Normal sub/swap until response time starts (10 min before the deadline), emergency until the deadline.</p><p>Limits per team: '+L.sub+' subs, '+L.swap+' swaps, '+L.emerg+' emergency.</p><p>A normal move can be undone within 5 minutes and before response time; an emergency move can’t.</p>','Sub and swap rules');
+    if(kind==="academy")h+=infoTip('<p>Subs and swaps can be made any time until a game’s score is submitted.</p><p>Limits per team: '+L.sub+' subs and '+L.swap+' swaps.</p><p>A move can be undone within 5 minutes.</p>','Sub and swap rules');
+    else h+=infoTip('<p>Normal sub/swap until response time starts (10 min before the deadline), emergency until the deadline.</p><p>Limits per team: '+L.sub+' subs, '+L.swap+' swaps, '+L.emerg+' emergency.</p><p>A normal move can be undone within 5 minutes and before response time; an emergency move can’t.</p>','Sub and swap rules');
     if(ad.admin)h+='<details class="mv-lim"><summary>Admin: limits'+(kind==="bid"?' (whole Bid Cup)':' (this fixture)')+'</summary><form data-mvlim="'+kind+'"><label>Subs<input name="sub" type="number" min="0" max="30" value="'+L.sub+'"></label><label>Swaps<input name="swap" type="number" min="0" max="30" value="'+L.swap+'"></label><label>Emergency<input name="emerg" type="number" min="0" max="30" value="'+L.emerg+'"></label><button class="secondary" type="submit">Save limits</button></form></details>';
     return h+'</section>';
   }
