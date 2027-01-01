@@ -317,7 +317,7 @@
   async function refreshSubmitLimits(){
     const box=$("submitLimits");if(!box||!client||!state.session)return;
     const type=$("opponentType").value,member=state.members.find(m=>m.id===$("cobegOpponent").value);
-    const opp=type==="cobeg"?(member?.name||""):$("otherOpponent").value;
+    const opp=type==="cobeg"?(member?.name||""):type==="academy"?$("academyOpponent").value:$("otherOpponent").value;
     const date=$("matchDate").value;
     if(!opp||!date){box.classList.add("hidden");return;}
     const seq=++limSeq;
@@ -334,7 +334,7 @@
       +meter('Your counted matches in '+esc(data.month),data.month_total,data.month_pending,data.month_max,data.month_max+' of '+data.month_max+' reached. More matches this month go to Head to Head only and don’t count for your leaderboard.');
     box.classList.remove("hidden");
   }
-  ["opponentType","cobegOpponent","otherOpponent","matchDate"].forEach(id=>{const el=$(id);if(el)el.addEventListener("change",refreshSubmitLimits);});
+  ["opponentType","cobegOpponent","academyOpponent","otherOpponent","matchDate"].forEach(id=>{const el=$(id);if(el)el.addEventListener("change",refreshSubmitLimits);});
 
   // ================= View as (site owner only): see the site as a visitor, a regular member or a chosen person =================
   function myUid(){return state.viewAs?state.viewAs.target:(state.session&&state.session.user.id);}
@@ -1028,7 +1028,7 @@
 async function loadMembers() {
   if (!client) return;
 
-  const [membersResult, playersResult] = await Promise.all([
+  const [membersResult, playersResult, academyResult] = await Promise.all([
     client
       .from("cobeg_members")
       .select("id,name,active")
@@ -1038,7 +1038,8 @@ async function loadMembers() {
     client
       .from("active_player_directory")
       .select("id,display_name")
-      .order("display_name")
+      .order("display_name"),
+    client.from("academy_list").select("player_id")
   ]);
 
   if (membersResult.error) {
@@ -1082,9 +1083,21 @@ async function loadMembers() {
     state.members.map(member => normalizeFirstName(member.name))
   );
 
-  // Exclude registered players whose first name matches a COBEG XI member.
+  // Academy list players get their own dropdown; Other = everyone who is neither COBEG XI nor Academy.
+  const nk = n => String(n || "").trim().toLowerCase().replace(/\s+/g, " ");
+  const cobegKeys = new Set(state.members.map(m => nk(m.name)));
+  const academyIds = new Set(((academyResult && academyResult.data) || []).map(r => r.player_id));
+  state.academyIds = academyIds;
+  const academyPlayers = state.registeredPlayers.filter(p => academyIds.has(p.id) && !cobegKeys.has(nk(p.display_name)));
+  const acSel = $("academyOpponent");
+  if (acSel) {
+    const prev = acSel.value;
+    acSel.innerHTML = '<option value="">Choose Academy player</option>' + academyPlayers.map(p => '<option value="' + esc(p.display_name) + '">' + esc(p.display_name) + '</option>').join("");
+    if (prev && academyPlayers.some(p => p.display_name === prev)) acSel.value = prev;
+  }
+  // Exclude registered players whose first name matches a COBEG XI member, and Academy players.
   const otherPlayers = state.registeredPlayers.filter(player =>
-    !cobegFirstNames.has(normalizeFirstName(player.display_name))
+    !cobegFirstNames.has(normalizeFirstName(player.display_name)) && !cobegKeys.has(nk(player.display_name)) && !academyIds.has(player.id)
   );
 
   // Populate the Other opponent dropdown.
@@ -1113,11 +1126,13 @@ async function loadMembers() {
 }
     
   $("opponentType").addEventListener("change",()=>{
- const isCobeg=$("opponentType").value==="cobeg";
- $("cobegOpponentLabel").classList.toggle("hidden",!isCobeg);
- $("otherOpponentLabel").classList.toggle("hidden",isCobeg);
- $("cobegOpponent").required=isCobeg;
- $("otherOpponent").required=!isCobeg;
+ const t=$("opponentType").value;
+ $("cobegOpponentLabel").classList.toggle("hidden",t!=="cobeg");
+ $("academyOpponentLabel").classList.toggle("hidden",t!=="academy");
+ $("otherOpponentLabel").classList.toggle("hidden",t!=="other");
+ $("cobegOpponent").required=t==="cobeg";
+ $("academyOpponent").required=t==="academy";
+ $("otherOpponent").required=t==="other";
 });
   $("opponentType").dispatchEvent(new Event("change"));
   // Search box: finds a player in either list and fills in the opponent type and player for you.
@@ -1125,7 +1140,7 @@ async function loadMembers() {
     const inp=$("oppSearch"),list=$("oppSearchList");if(!inp||!list)return;
     const norm=t=>String(t||"").toLowerCase().replace(/\s+/g," ").trim();
     let hits=[],active=-1;
-    const pool=()=>[["cobeg","cobegOpponent","COBEG XI"],["other","otherOpponent","Other"]].flatMap(([type,id,tag])=>[...$(id).options].filter(o=>o.value).map(o=>({type,id,tag,value:o.value,name:o.textContent.trim()})));
+    const pool=()=>[["cobeg","cobegOpponent","COBEG XI"],["academy","academyOpponent","Academy"],["other","otherOpponent","Other"]].flatMap(([type,id,tag])=>[...$(id).options].filter(o=>o.value).map(o=>({type,id,tag,value:o.value,name:o.textContent.trim()})));
     const close=()=>{list.classList.add("hidden");inp.setAttribute("aria-expanded","false");active=-1;};
     function show(){
       const q=norm(inp.value);if(!q){close();return;}
@@ -1152,7 +1167,7 @@ async function loadMembers() {
     list.addEventListener("click",e=>{const b=e.target.closest(".opp-hit");if(b)pick(hits[+b.dataset.i]);});
     inp.addEventListener("blur",()=>setTimeout(close,120));
     // choosing by hand in the boxes clears a stale search text
-    ["opponentType","cobegOpponent","otherOpponent"].forEach(id=>$(id).addEventListener("change",e=>{if(e.isTrusted)inp.value="";}));
+    ["opponentType","cobegOpponent","academyOpponent","otherOpponent"].forEach(id=>$(id).addEventListener("change",e=>{if(e.isTrusted)inp.value="";}));
     $("matchForm").addEventListener("reset",close);
   })();
   
@@ -1181,6 +1196,7 @@ $("matchForm").addEventListener("submit", async e => {
 
   const opponent = type === "cobeg"
     ? (member?.name || "")
+    : type === "academy" ? $("academyOpponent").value
     : $("otherOpponent").value;
 
   const date = $("matchDate").value;
