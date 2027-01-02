@@ -4306,8 +4306,8 @@ summary.ac-row{cursor:pointer}
 .hn-dteam small,.tm-rival small{color:var(--muted);font-size:12px}
 .gold{font-style:normal;color:#d9a62e;letter-spacing:1px}
 .tm-crest{display:grid;place-items:center;width:var(--sz);height:calc(var(--sz)*1.12);flex:0 0 var(--sz);background:linear-gradient(160deg,var(--c2),var(--c1));clip-path:polygon(50% 0,100% 12%,100% 58%,50% 100%,0 58%,0 12%);color:#fff;box-shadow:inset 0 0 0 2px #ffffff30}
-.tm-crest b{font-size:calc(var(--sz)*.36);font-weight:900;letter-spacing:-.5px;margin-top:-8%}
-.tm-crest img{width:78%;height:78%;object-fit:contain;margin-top:-8%}
+.tm-crest{padding-bottom:calc(var(--sz)*.14)}.tm-crest b{font-size:calc(var(--sz)*.36);font-weight:900;letter-spacing:-.5px;line-height:1}
+.tm-crest img{width:78%;height:78%;object-fit:contain}
 .hn-seasons{display:grid;gap:10px}
 .hn-season{position:relative;display:grid;grid-template-columns:64px 1fr;gap:6px 14px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:14px}
 .hn-snum{display:flex;flex-direction:column;align-items:center;grid-row:span 2}
