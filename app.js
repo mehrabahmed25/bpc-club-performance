@@ -1331,6 +1331,21 @@ $("matchForm").addEventListener("submit", async e => {
   function signed(n){return n>0?"+"+n:n;}
 
   
+// Counted cap v the same opponent in a month, per player, matching the server (mr_pair_cap):
+// from January 2027 it depends on the opponent: 8 COBEG XI, 5 Academy list, 3 anyone else; earlier months 5.
+function pairCapFor(opponentName,matchDate,extraNames){
+  if(String(matchDate||"")<"2027-01-01")return 5;
+  const nk=v=>String(v||"").trim().replace(/\s+/g," ").toLowerCase();
+  const key=nk(opponentName);
+  if((state.members||[]).some(c=>c.active!==false&&nk(c.name)===key))return 8;
+  const ids=state.academyIds||new Set();
+  const dirName=id=>{const p=(state.registeredPlayers||[]).find(x=>x.id===id);return p?p.display_name:(extraNames&&extraNames[id])||"";};
+  for(const id of ids){if(nk(dirName(id))===key)return 5;}
+  return 3;
+}
+async function ensureLimitLists(){
+  if(!state.academyIds&&typeof loadMembers==="function"){try{await loadMembers();}catch(err){}}
+}
 async function loadHistory(){
   if(!client)return;
 
@@ -1365,6 +1380,7 @@ async function loadHistory(){
   }
 
   const matches = data || [];
+  await ensureLimitLists();
   const playerIds = [...new Set(matches.map(m=>m.player_id))];
   const playerNames = {};
 
@@ -1427,7 +1443,8 @@ async function loadHistory(){
       ...m,
       historySubmittedBy: submittedName || "—",
       historyLineup: (submittedName || "Unknown player") + " vs " + (m.opponent_name || "Unknown opponent"),
-      historySequence: historySequences[m.id] || null
+      historySequence: historySequences[m.id] || null,
+      historyCap: pairCapFor(isOpponentView ? submittedName : m.opponent_name, m.match_date)
     };
 
     if(!isOpponentView){
@@ -1463,7 +1480,7 @@ async function loadHistory(){
       '<td><b>'+m.historyPlayerGoals+' – '+m.historyOpponentGoals+'</b></td>'+
       '<td>'+esc(m.historyResult)+'</td>'+
       '<td>'+(m.historyPoints ?? m.points)+'</td>'+
-      '<td>'+(m.historySequence?'<span class="pill">'+m.historySequence+'/5</span>':'<span class="muted">—</span>')+'</td>'+
+      '<td>'+(m.historySequence?'<span class="pill">'+m.historySequence+'/'+m.historyCap+'</span>':'<span class="muted">—</span>')+'</td>'+
       '<td><span class="pill '+(m.status==="approved"?"good":m.status==="rejected"?"bad":"pending")+'">'+esc(m.status)+'</span></td>'+
       '<td><span class="pill '+(m.counted?"good":"")+'">'+(m.counted?"Yes":"No")+'</span></td></tr>'
     ).join("")
@@ -1713,6 +1730,7 @@ $("playersBody").innerHTML = shown.map(p =>
         if(legacyError)throw legacyError;
         (legacyPlayers||[]).forEach(p=>{if(p.id&&p.display_name)names[p.id]=p.display_name;});
       }
+      await ensureLimitLists();
       const normalize=v=>String(v||"").trim().replace(/\s+/g," ").toLocaleLowerCase();
       const playerOptions=Object.entries(names).map(([id,name])=>({id,name})).sort((a,b)=>a.name.localeCompare(b.name));
       for(const id of ["headToHeadPlayerA","headToHeadPlayerB"]){
@@ -1751,12 +1769,14 @@ $("playersBody").innerHTML = shown.map(p =>
           const submittedBy=names[m.player_id]||"Unknown player";
           const opponent=m.opponent_name||"Unknown opponent";
           const seq=sequences[m.id]||null;
+          const capA=pairCapFor(opponent,m.match_date,names),capB=pairCapFor(submittedBy,m.match_date,names);
+          const seqHtml=!seq?'<span class="muted">Not counted (not approved)</span>':String(m.match_date||"")<"2027-01-01"?'<span class="pill">'+seq+'/5</span>':'<span class="pill" title="'+esc(submittedBy+': '+seq+' of '+capA+' · '+opponent+': '+seq+' of '+capB)+'">'+seq+' · '+capA+' / '+capB+'</span>';
           const official=m.status==="approved"&&m.counted===true;
           return '<tr><td>'+prettyDate(m.match_date)+'</td>'+
             '<td>'+esc(submittedBy)+'</td>'+
             '<td>'+esc(submittedBy)+' <span class="muted">vs</span> '+esc(opponent)+'</td>'+
             '<td><b>'+m.player_goals+' – '+m.opponent_goals+'</b></td>'+
-            '<td>'+(seq?'<span class="pill">'+seq+'/5</span>':'<span class="muted">Not counted (not approved)</span>')+'</td>'+
+            '<td>'+seqHtml+'</td>'+
             '<td>'+esc(m.result||"—")+'</td>'+
             '<td><span class="pill '+(m.status==="approved"?"good":m.status==="rejected"?"bad":"pending")+'">'+esc(m.status||"unknown")+'</span></td>'+
             '<td><span class="pill '+(official?"good":"")+'">'+(official?"Yes":"No")+'</span></td>'+
