@@ -145,8 +145,9 @@
     if(name==="profile")loadProfile();
     if(name==="about")loadAbout();
     if(name==="club")loadClub();
+    if(name==="team")loadTeamPage();
     if(name==="rules")loadRules();
-    if(!(opts&&opts.fromRoute))setRoute(name==="player"&&state.viewPlayerId?"player/"+state.viewPlayerId:name);
+    if(!(opts&&opts.fromRoute))setRoute(name==="player"&&state.viewPlayerId?"player/"+state.viewPlayerId:name==="team"&&tmSlug?"team/"+tmSlug:name);
     if(name!=="player")document.title=(VIEW_TITLES[name]?VIEW_TITLES[name]+" · ":"")+SITE_TITLE;
     updateTabbar();
     window.scrollTo({top:0,behavior:"smooth"});
@@ -155,7 +156,7 @@
 
   // ---- Page addresses (#/page) and titles ----
   const SITE_TITLE="Brahmanbaria Pes Club";
-  const VIEW_TITLES={academy:"Main v Academy",leaderboard:"Leaderboard",h2h:"Head to Head",player:"Player",stories:"Stories",account:"Sign in",submit:"Submit result",history:"Match history",admin:"Admin",funds:"BPC Funds",profile:"My dashboard",houses:"House Cup",series:"Team series",auction:"Bid Cup",tournaments:"Tournaments",official:"Official matches",rules:"Rules",about:"About BPC",club:"Squad & History"};
+  const VIEW_TITLES={academy:"Main v Academy",leaderboard:"Leaderboard",h2h:"Head to Head",player:"Player",stories:"Stories",account:"Sign in",submit:"Submit result",history:"Match history",admin:"Admin",funds:"BPC Funds",profile:"My dashboard",houses:"House Cup",series:"Team series",auction:"Bid Cup",tournaments:"Tournaments",official:"Official matches",rules:"Rules",about:"About BPC",club:"Squad & History",team:"Bid team"};
   function setRoute(path,replace){
     const want="#/"+path;
     if(path==="home"&&(!location.hash||location.hash==="#/"||location.hash==="#/home")){if(location.hash==="#/home")history.replaceState(null,"",location.pathname+location.search);return;}
@@ -171,6 +172,8 @@
     if(!m){if(!location.hash||location.hash==="#/"){showView("home",{fromRoute:true});return true;}return false;}
     const [,page,arg]=m;
     if(page==="player"&&arg){state.viewPlayerId=arg;pfScope={mode:"all",month:monthNow};showView("player",{fromRoute:true});return true;}
+    if(page==="honours"){clubTab="honours";showView("club",{fromRoute:true});return true;}
+    if(page==="team"&&arg){tmSlug=arg;showView("team",{fromRoute:true});return true;}
     if(page==="academy"&&arg){acWeek=arg;acMatchTab="details";showView("academy",{fromRoute:true});return true;}
     if(page==="tournaments"&&arg){showView("tournaments",{fromRoute:true});setTimeout(()=>openTournament(arg,{fromRoute:true}),60);return true;}
     if(page==="home"||$("view-"+page)){showView(page,{fromRoute:true});return true;}
@@ -196,8 +199,9 @@
   function clubFmtDate(d){try{return new Date(d+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});}catch(e){return d||"";}}
   function clubPct(w,pl,d){return pl?Math.round((w+(d||0)/2)/pl*100):0;}
   function renderClub(){
-    $("clubSquad").classList.toggle("hidden",clubTab!=="squad");$("clubHistory").classList.toggle("hidden",clubTab!=="history");
-    if(clubTab==="squad")renderClubSquad();else renderClubHistory();
+    $("clubSquad").classList.toggle("hidden",clubTab!=="squad");$("clubHistory").classList.toggle("hidden",clubTab!=="history");$("clubHonours").classList.toggle("hidden",clubTab!=="honours");
+    document.querySelectorAll("[data-club-tab]").forEach(b=>b.setAttribute("aria-selected",String(b.dataset.clubTab===clubTab)));
+    if(clubTab==="squad")renderClubSquad();else if(clubTab==="history")renderClubHistory();else renderHonours();
   }
   function clubFormLine(team){
     if(team==="legend")return "";
@@ -260,6 +264,86 @@
       '<section class="ch-block"><h3>Tournaments played</h3><div class="ch-chips">'+(H.tournaments||[]).map(t=>'<span>'+esc(t)+'</span>').join("")+'</div></section>'+
       '<p class="small">Club records from <a href="'+esc(H.source||"")+'" target="_blank" rel="noopener">COBEG</a>, updated '+clubFmtDate(H.updated)+'.</p>';
   }
+  // ---- Honours (solo/duo roll of honour, Bid trophy cabinet) and Bid team pages ----
+  let hnRows=null,hnNames={},hnNow=null,tmSlug=null,hnAddOpen=false;
+  const TM_COL={rangers:["#0f6b3c","#22a35f"],invincible:["#7a1020","#d23a4c"],falcons:["#6b3a00","#e58a16"],phoenix:["#7a1d05","#f0662e"],"the-elite-team":["#2e1a6b","#7b55e0"],trojans:["#3d3000","#b8902a"],"durbol-rajshahi":["#063f3b","#15a193"]};
+  function tmSlugOf(n){return String(n||"").toLowerCase().replace(/^bpc\s+/,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");}
+  function tmCol(n){const k=tmSlugOf(n);if(TM_COL[k])return TM_COL[k];let h=0;for(const ch of k)h=(h*31+ch.charCodeAt(0))%360;return ["hsl("+h+" 55% 22%)","hsl("+h+" 65% 48%)"];}
+  function tmInit(n){const w=String(n||"").replace(/^bpc\s+/i,"").replace(/^the\s+/i,"").split(/\s+/).filter(Boolean);return (w.length>1?w[0][0]+w[1][0]:(w[0]||"?").slice(0,2)).toUpperCase();}
+  function tmLogo(n){const k=tmSlugOf(n);const r=(hnNow||[]).find(x=>tmSlugOf(x.team_name)===k);return r&&r.team_logo||"";}
+  function tmCrest(n,size){const c=tmCol(n),lg=tmLogo(n);return '<span class="tm-crest" style="--c1:'+c[0]+';--c2:'+c[1]+';--sz:'+(size||44)+'px" aria-hidden="true">'+(lg?'<img src="'+esc(lg)+'" alt="" loading="lazy">':'<b>'+esc(tmInit(n))+'</b>')+'</span>';}
+  async function loadHonours(force){
+    if(hnRows&&!force)return;
+    const [a,b,c]=await Promise.all([client.from("honours").select("*").order("sort"),client.from("honour_names").select("*"),client.rpc("bid_teams_now")]);
+    hnRows=a.data||[];hnNames={};(b.data||[]).forEach(r=>{hnNames[r.alias.toLowerCase()]=r;});hnNow=c.data||[];
+    if(!clubSq){const q=await client.from("club_squad").select("name,player_id");clubSq=q.data||[];}
+  }
+  function hnWho(raw){const n=String(raw||"").trim(),a=hnNames[n.toLowerCase()];const canon=a?a.canonical:n;let pid=a&&a.player_id;if(!pid){const sq=(clubSq||[]).find(r=>r.player_id&&r.name.toLowerCase()===canon.toLowerCase());if(sq)pid=sq.player_id;}return {name:canon,pid};}
+  function hnName(raw,cls){const w=hnWho(raw);return w.pid?'<a class="hn-who '+(cls||"")+'" href="#/player/'+esc(w.pid)+'" data-player="'+esc(w.pid)+'">'+esc(w.name)+'</a>':'<span class="hn-who '+(cls||"")+'">'+esc(w.name)+'</span>';}
+  function hnPeople(s){return String(s||"").split("+").map(x=>x.trim()).filter(Boolean);}
+  async function renderHonours(){
+    const box=$("clubHonours");if(!hnRows)box.innerHTML=skel("rows");
+    await loadHonours();await ensureAvatars();
+    const adm=!!state.isAdmin,solo=hnRows.filter(r=>r.kind!=="bid"),bid=hnRows.filter(r=>r.kind==="bid").sort((a,b)=>(b.season||0)-(a.season||0));
+    // hall of fame: titles per person (duo counts for both)
+    const fame={};solo.forEach(r=>{hnPeople(r.champion).forEach(n=>{const w=hnWho(n);(fame[w.name]=fame[w.name]||{w,t:0,r:0,list:[]}).t++;fame[w.name].list.push(r.title);});hnPeople(r.runner_up).forEach(n=>{const w=hnWho(n);(fame[w.name]=fame[w.name]||{w,t:0,r:0,list:[]}).r++;});});
+    const top=Object.values(fame).filter(x=>x.t).sort((a,b)=>b.t-a.t||b.r-a.r||a.w.name.localeCompare(b.w.name)).slice(0,5);
+    const teams={};bid.forEach(r=>{[[r.champion,"t"],[r.runner_up,"r"]].forEach(([n,k])=>{if(!n)return;const s=tmSlugOf(n);(teams[s]=teams[s]||{name:n,t:0,r:0})[k]++;});});
+    const tList=Object.entries(teams).sort((a,b)=>b[1].t-a[1].t||b[1].r-a[1].r);
+    const years={};solo.forEach(r=>{const y=r.year||(r.title.match(/20\d\d/)||[])[0]||"Other";(years[y]=years[y]||[]).push(r);});
+    const yKeys=Object.keys(years).sort((a,b)=>a==="Other"?1:b==="Other"?-1:b.localeCompare(a));
+    const badge=r=>(r.kind==="duo"?'<em class="hn-tag duo">Duo</em>':'')+(r.note?'<em class="hn-tag">'+esc(r.note)+'</em>':'');
+    const del=r=>adm?'<button type="button" class="hn-del" data-hn-del="'+r.id+'" aria-label="Remove '+esc(r.title)+'">×</button>':'';
+    const avOf=w=>'<span class="avatar hn-av"'+(w.pid?av(w.name,{id:w.pid}):"")+'>'+esc(initials(w.name))+'</span>';
+    box.innerHTML=
+      '<header class="hn-hero"><div><p class="hn-kicker">Brahmanbaria Pes Club</p><h3>Roll of honour</h3><p>Every champion of BPC’s internal tournaments, from the first Intra Solo in 2023 to the Bid Cup dynasties.</p></div><div class="hn-hero-stats"><span><b>'+solo.length+'</b>solo &amp; duo titles</span><span><b>'+bid.length+'</b>Bid seasons</span><span><b>'+Object.keys(fame).filter(k=>fame[k].t).length+'</b>different champions</span></div></header>'+
+      (top.length?'<section class="hn-block"><h3>Hall of fame</h3><div class="hn-fame">'+top.map((x,i)=>'<div class="hn-famer'+(i===0?' first':'')+'"'+(x.w.pid?' data-player="'+esc(x.w.pid)+'" role="button" tabindex="0"':'')+'>'+avOf(x.w)+'<div><b>'+esc(x.w.name)+'</b><small>'+x.t+(x.t>1?' titles':' title')+(x.r?' · '+x.r+' runner-up':'')+'</small></div><span class="hn-count" aria-hidden="true">'+x.t+'</span></div>').join("")+'</div></section>':'')+
+      '<section class="hn-block"><div class="hn-bhead"><h3>Bid trophy cabinet</h3><span class="small">Tap a team to open its page</span></div><div class="hn-dyn">'+tList.map(([s,t])=>'<a class="hn-dteam" href="#/team/'+esc(s)+'" data-team="'+esc(s)+'">'+tmCrest(t.name,48)+'<span><b>'+esc(t.name)+'</b><small>'+(t.t?'<i class="gold">'+'★'.repeat(t.t)+'</i> '+t.t+'× champions':'No title yet')+(t.r?' · '+t.r+'× runner-up':'')+'</small></span></a>').join("")+'</div>'+
+        '<div class="hn-seasons">'+bid.map(r=>'<article class="hn-season"><div class="hn-snum"><small>Season</small><b>'+String(r.season||"").padStart(2,"0")+'</b></div><div class="hn-final"><a class="hn-fteam win" href="#/team/'+esc(tmSlugOf(r.champion))+'" data-team="'+esc(tmSlugOf(r.champion))+'">'+tmCrest(r.champion,40)+'<span><small>Champion</small><b>'+esc(r.champion)+'</b></span></a>'+(r.runner_up?'<a class="hn-fteam" href="#/team/'+esc(tmSlugOf(r.runner_up))+'" data-team="'+esc(tmSlugOf(r.runner_up))+'">'+tmCrest(r.runner_up,34)+'<span><small>Runner-up</small><b>'+esc(r.runner_up)+'</b></span></a>':'')+'</div>'+
+          '<details class="hn-squads"><summary>Squads</summary><p><b>'+esc(r.champion)+':</b> '+hnName(r.champion_captain,"cap")+(r.champion_squad||[]).map(n=>', '+hnName(n)).join("")+'</p>'+(r.runner_up?'<p><b>'+esc(r.runner_up)+':</b> '+hnName(r.runner_captain,"cap")+(r.runner_squad||[]).map(n=>', '+hnName(n)).join("")+'</p>':'')+'</details>'+del(r)+'</article>').join("")+'</div></section>'+
+      '<section class="hn-block"><h3>Solo &amp; duo tournaments</h3>'+yKeys.map(y=>'<div class="hn-year"><h4>'+esc(y==="Other"?"Year not recorded":y)+'</h4><ol class="hn-list">'+years[y].map(r=>'<li><span class="hn-t"><b>'+esc(r.title)+'</b>'+badge(r)+'</span><span class="hn-c"><i class="medal g" aria-label="Champion">1</i>'+hnPeople(r.champion).map(n=>hnName(n)).join(" + ")+'</span><span class="hn-r"><i class="medal s" aria-label="Runner-up">2</i>'+(hnPeople(r.runner_up).map(n=>hnName(n)).join(" + ")||"–")+'</span>'+del(r)+'</li>').join("")+'</ol></div>').join("")+'</section>'+
+      (adm?'<section class="hn-block"><button type="button" class="secondary" data-hn-addtoggle>'+(hnAddOpen?'Close':'Add a record')+'</button>'+(hnAddOpen?'<form id="hnForm" class="hn-form"><label>Type<select name="kind"><option value="solo">Solo</option><option value="duo">Duo</option><option value="bid">Bid season</option></select></label><label>Tournament<input name="title" required placeholder="e.g. Intra Bid Season 08"></label><label>Year<input name="year" type="number" min="2021" max="2100"></label><label>Bid season no.<input name="season" type="number" min="1"></label><label>Champion<input name="champion" required placeholder="Name, team, or A + B for duo"></label><label>Runner-up<input name="runner_up"></label><label>Champion captain (Bid)<input name="champion_captain"></label><label>Champion squad (Bid, comma-separated)<input name="champion_squad"></label><label>Runner-up captain (Bid)<input name="runner_captain"></label><label>Runner-up squad (Bid, comma-separated)<input name="runner_squad"></label><button class="primary" type="submit">Save record</button></form>':'')+'</section>':'');
+  }
+  document.addEventListener("click",async e=>{
+    const tg=e.target.closest("[data-hn-addtoggle]");if(tg){hnAddOpen=!hnAddOpen;renderHonours();return;}
+    const d=e.target.closest("[data-hn-del]");if(d){if(!confirm("Remove this record?"))return;const {error}=await client.from("honours").delete().eq("id",d.dataset.hnDel);if(error)return toast(error.message);await loadHonours(true);renderHonours();return;}
+    const t=e.target.closest("[data-team]");if(t){e.preventDefault();tmSlug=t.dataset.team;showView("team");}
+  });
+  document.addEventListener("submit",async e=>{
+    if(e.target.id!=="hnForm")return;e.preventDefault();const v=Object.fromEntries(new FormData(e.target));const arr=x=>String(x||"").split(",").map(s=>s.trim()).filter(Boolean);
+    const row={kind:v.kind,title:v.title.trim(),year:v.year?Number(v.year):null,season:v.season?Number(v.season):null,champion:v.champion.trim(),runner_up:v.runner_up.trim()||null,champion_captain:v.champion_captain.trim()||null,champion_squad:arr(v.champion_squad),runner_captain:v.runner_captain.trim()||null,runner_squad:arr(v.runner_squad),sort:(v.kind==="bid"?100:0)+hnRows.length+1};
+    const {error}=await client.from("honours").insert(row);if(error)return toast(error.message);toast("Saved.");hnAddOpen=false;await loadHonours(true);renderHonours();
+  });
+  async function loadTeamPage(){
+    const box=$("teamPage");box.innerHTML=skel("rows");
+    await loadHonours();await ensureAvatars();
+    const bid=hnRows.filter(r=>r.kind==="bid").sort((a,b)=>(a.season||0)-(b.season||0));
+    const finals=bid.filter(r=>tmSlugOf(r.champion)===tmSlug||tmSlugOf(r.runner_up)===tmSlug);
+    const now=(hnNow||[]).find(x=>tmSlugOf(x.team_name)===tmSlug);
+    const name=finals.length?(tmSlugOf(finals[0].champion)===tmSlug?finals[0].champion:finals[0].runner_up):(now?now.team_name:"");
+    if(!name){box.innerHTML='<div class="panel"><h3>Team not found</h3><p>This Bid team has no record yet.</p><button class="secondary" type="button" data-go-honours>Back to the trophy cabinet</button></div>';return;}
+    document.title=name+" · "+SITE_TITLE;
+    const c=tmCol(name),titles=finals.filter(r=>tmSlugOf(r.champion)===tmSlug),runs=finals.length-titles.length;
+    const maxS=Math.max(...bid.map(r=>r.season||0),now&&now.season||0);
+    const strip=[];for(let s=1;s<=maxS;s++){const f=finals.find(r=>r.season===s);const k=f?(tmSlugOf(f.champion)===tmSlug?"c":"r"):(now&&now.season===s?"now":"x");strip.push('<span class="tm-s '+k+'" title="Season '+s+(k==="c"?": Champion":k==="r"?": Runner-up":k==="now"?": taking part now":": no final")+'"><small>S'+s+'</small><b>'+(k==="c"?"🏆":k==="r"?"2nd":k==="now"?"Now":"–")+'</b></span>');}
+    const pl={};const addP=(raw,won,cap,s)=>{if(!raw)return;const w=hnWho(raw);const p=pl[w.name]=pl[w.name]||{w,f:0,t:0,cap:0,seasons:[]};p.f++;if(won)p.t++;if(cap)p.cap++;p.seasons.push(s);};
+    finals.forEach(r=>{const won=tmSlugOf(r.champion)===tmSlug;addP(won?r.champion_captain:r.runner_captain,won,true,r.season);(won?r.champion_squad:r.runner_squad||[]).forEach(n=>addP(n,won,false,r.season));});
+    const players=Object.values(pl).sort((a,b)=>b.t-a.t||b.f-a.f||b.cap-a.cap||a.w.name.localeCompare(b.w.name));
+    const riv={};finals.forEach(r=>{const won=tmSlugOf(r.champion)===tmSlug,o=won?r.runner_up:r.champion;if(!o)return;const k=tmSlugOf(o);(riv[k]=riv[k]||{name:o,w:0,l:0})[won?"w":"l"]++;});
+    const caps=[...new Set(finals.map(r=>tmSlugOf(r.champion)===tmSlug?r.champion_captain:r.runner_captain).filter(Boolean).map(n=>hnWho(n).name))];
+    box.innerHTML=
+      '<button type="button" class="tm-back" data-go-honours>← Bid trophy cabinet</button>'+
+      '<header class="tm-hero" style="--c1:'+c[0]+';--c2:'+c[1]+'">'+tmCrest(name,104)+'<div class="tm-hero-txt"><p class="hn-kicker">BPC Intra Bid</p><h2>'+esc(name)+'</h2><p class="tm-trophies">'+(titles.length?'<i>'+'🏆'.repeat(titles.length)+'</i>':'')+'<span>'+titles.length+'× champions · '+runs+'× runner-up · '+finals.length+(finals.length===1?' final':' finals')+'</span></p>'+(caps.length?'<p class="tm-caps">Captains: '+caps.map(n=>hnName(n)).join(", ")+'</p>':'')+'</div>'+
+        (now?'<div class="tm-now"><small>Season '+esc(now.season||"")+' · now</small><b>'+(now.player_id?'<a href="#/player/'+esc(now.player_id)+'" data-player="'+esc(now.player_id)+'">'+esc(now.manager||"")+'</a>':esc(now.manager||""))+'</b><span>Manager</span></div>':'')+'</header>'+
+      '<section class="tm-block"><h3>Season by season</h3><div class="tm-strip">'+strip.join("")+'</div></section>'+
+      '<section class="tm-block"><h3>Finals</h3>'+(finals.length?'<div class="tm-finals">'+finals.slice().reverse().map(r=>{const won=tmSlugOf(r.champion)===tmSlug,o=won?r.runner_up:r.champion,cap=won?r.champion_captain:r.runner_captain,sq=(won?r.champion_squad:r.runner_squad)||[];return '<article class="tm-final '+(won?"won":"lost")+'"><div class="tm-fhead"><span class="tm-res">'+(won?"Champions":"Runners-up")+'</span><b>Season '+String(r.season).padStart(2,"0")+'</b><span class="tm-vs">v '+(o?'<a href="#/team/'+esc(tmSlugOf(o))+'" data-team="'+esc(tmSlugOf(o))+'">'+esc(o)+'</a>':"–")+'</span></div><div class="tm-sq">'+(cap?'<span class="tm-pchip cap">'+hnName(cap)+'<i title="Captain">C</i></span>':'')+sq.map(n=>'<span class="tm-pchip">'+hnName(n)+'</span>').join("")+'</div></article>';}).join("")+'</div>':'<p class="small">No final yet.</p>')+'</section>'+
+      (players.length?'<section class="tm-block"><h3>All-time players <span class="small">'+players.length+' in finals</span></h3><div class="tm-players">'+players.map(p=>'<div class="tm-player"'+(p.w.pid?' data-player="'+esc(p.w.pid)+'" role="button" tabindex="0"':'')+'><span class="avatar hn-av"'+(p.w.pid?av(p.w.name,{id:p.w.pid}):"")+'>'+esc(initials(p.w.name))+'</span><div><b>'+esc(p.w.name)+(p.cap?' <em class="tm-c">C</em>':'')+'</b><small>'+(p.t?p.t+(p.t>1?' titles':' title')+' · ':'')+p.f+(p.f>1?' finals':' final')+' · S'+p.seasons.join(", S")+'</small></div></div>').join("")+'</div></section>':'')+
+      (Object.keys(riv).length?'<section class="tm-block"><h3>Final rivals</h3><div class="tm-rivals">'+Object.entries(riv).map(([k,r])=>'<a class="tm-rival" href="#/team/'+esc(k)+'" data-team="'+esc(k)+'">'+tmCrest(r.name,36)+'<span><b>'+esc(r.name)+'</b><small>Won '+r.w+' · Lost '+r.l+' in finals</small></span></a>').join("")+'</div></section>':'')+
+      '<p class="small">From BPC’s Intra Bid trophy cabinet. Only finalists’ squads are recorded.</p>';
+    window.scrollTo({top:0});
+  }
+  document.addEventListener("click",e=>{if(e.target.closest("[data-go-honours]")){clubTab="honours";showView("club");setRoute("honours",true);}});
+
   async function clubSquadCard(team){
     const T=CLUB_TEAMS.find(t=>t[0]===team),rows=clubSq.filter(r=>r.team===team).sort((a,b)=>(a.shirt??999)-(b.shirt??999));
     const col={main:["#101d35","#2459e8"],academy:["#3a1c00","#e07a12"],legend:["#2b2205","#d9a62e"]}[team];
