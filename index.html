@@ -94,6 +94,7 @@
     <div class="navgroup"><button type="button" class="navgroup-btn" aria-expanded="false" aria-haspopup="true">More</button>
       <div class="navmenu">
         <button data-view="about" class="navlink">About BPC</button>
+        <button data-view="club" class="navlink">Squad &amp; History</button>
         <button data-view="rules" class="navlink">Rules</button>
         <button data-view="stories" class="navlink">Stories</button>
         <button data-view="funds" id="fundsNav" class="navlink hidden">BPC Funds</button>
@@ -264,6 +265,13 @@
       <div class="ab-edit-act"><button class="primary" type="submit">Save rules</button><button class="secondary" type="button" id="rlUndo">Undo unsaved changes</button><button class="secondary" type="button" id="rlDefault">Start from the original rules</button></div>
       <div id="rulesStatus" class="status"></div>
     </form>
+  </section>
+
+  <section id="view-club" class="view hidden">
+    <div class="section-head"><p class="eyebrow">THE CLUB</p><h2>Squad &amp; History</h2><p>The Main, Academy and Legend teams of Brahmanbaria Pes Club, and the club’s story so far.</p></div>
+    <div class="tn-tabs" role="tablist" aria-label="Squad and history"><button type="button" role="tab" class="tn-tab" data-club-tab="squad" aria-selected="true">Squad</button><button type="button" role="tab" class="tn-tab" data-club-tab="history" aria-selected="false">History &amp; achievements</button></div>
+    <div id="clubSquad"></div>
+    <div id="clubHistory" class="hidden"></div>
   </section>
 
   <section id="view-about" class="view hidden">
@@ -576,7 +584,7 @@
       <div class="ft-club"><img src="icons/icon-192.png" alt="" width="56" height="56" class="ft-crest"><div><b>Brahmanbaria Pes Club</b><span>eFootball club from Brahmanbaria, Bangladesh</span><span class="ft-season" id="ftSeason"></span></div></div>
       <nav class="ft-links" aria-label="Footer">
         <div><b>Compete</b><a href="#/leaderboard" data-view="leaderboard">Leaderboard</a><a href="#/tournaments" data-view="tournaments">Tournaments</a><a href="#/h2h" data-view="h2h">Head to Head</a></div>
-        <div><b>Club</b><a href="#/about" data-view="about">About BPC</a><a href="#/rules" data-view="rules">Rules</a><a href="#/stories" data-view="stories">Stories</a></div>
+        <div><b>Club</b><a href="#/about" data-view="about">About BPC</a><a href="#/club" data-view="club">Squad &amp; History</a><a href="#/rules" data-view="rules">Rules</a><a href="#/stories" data-view="stories">Stories</a></div>
         <div><b>Follow</b><a class="ft-fb" href="https://www.facebook.com/bpc.efootball" target="_blank" rel="noopener" aria-label="BPC on Facebook"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M22 12a10 10 0 1 0-11.6 9.9v-7H7.9V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.5h-1.3c-1.2 0-1.6.8-1.6 1.6V12h2.8l-.4 2.9h-2.3v7A10 10 0 0 0 22 12z"/></svg>Facebook</a><button type="button" id="installBtn" class="ft-install hidden">Install app</button></div>
       </nav>
     </div>

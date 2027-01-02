@@ -144,6 +144,7 @@
     if(name==="admin")loadAdmin();
     if(name==="profile")loadProfile();
     if(name==="about")loadAbout();
+    if(name==="club")loadClub();
     if(name==="rules")loadRules();
     if(!(opts&&opts.fromRoute))setRoute(name==="player"&&state.viewPlayerId?"player/"+state.viewPlayerId:name);
     if(name!=="player")document.title=(VIEW_TITLES[name]?VIEW_TITLES[name]+" · ":"")+SITE_TITLE;
@@ -154,7 +155,7 @@
 
   // ---- Page addresses (#/page) and titles ----
   const SITE_TITLE="Brahmanbaria Pes Club";
-  const VIEW_TITLES={academy:"Main v Academy",leaderboard:"Leaderboard",h2h:"Head to Head",player:"Player",stories:"Stories",account:"Sign in",submit:"Submit result",history:"Match history",admin:"Admin",funds:"BPC Funds",profile:"My dashboard",houses:"House Cup",series:"Team series",auction:"Bid Cup",tournaments:"Tournaments",official:"Official matches",rules:"Rules",about:"About BPC"};
+  const VIEW_TITLES={academy:"Main v Academy",leaderboard:"Leaderboard",h2h:"Head to Head",player:"Player",stories:"Stories",account:"Sign in",submit:"Submit result",history:"Match history",admin:"Admin",funds:"BPC Funds",profile:"My dashboard",houses:"House Cup",series:"Team series",auction:"Bid Cup",tournaments:"Tournaments",official:"Official matches",rules:"Rules",about:"About BPC",club:"Squad & History"};
   function setRoute(path,replace){
     const want="#/"+path;
     if(path==="home"&&(!location.hash||location.hash==="#/"||location.hash==="#/home")){if(location.hash==="#/home")history.replaceState(null,"",location.pathname+location.search);return;}
@@ -179,6 +180,105 @@
   document.addEventListener("click",e=>{const a=e.target.closest('a[href^="#rl-"]');if(!a)return;e.preventDefault();const t=document.getElementById(a.getAttribute("href").slice(1));if(t){t.scrollIntoView({behavior:"smooth",block:"start"});t.setAttribute("tabindex","-1");t.focus({preventScroll:true});}});
   document.addEventListener("click",e=>{const a=e.target.closest('a[data-view][href^="#/"]');if(a)e.preventDefault();},true);
 
+
+  // ---- Squad & History (club_squad, club_trophies, site_content 'club_history') ----
+  const CLUB_TEAMS=[["main","Main Team","The first team that plays official COBEG matches."],["academy","Academy Team","Young and rising players, pushing for a Main Team place."],["legend","Legend Team","Senior players and club leaders."]];
+  let clubSq=null,clubHist=null,clubTro=null,clubForm=null,clubTab="squad",clubEdit=null,clubAdd=null;
+  async function loadClub(force){
+    if(force||!clubSq){
+      const [a,b,c,d]=await Promise.all([client.from("club_squad").select("*").order("sort").order("shirt"),client.from("site_content").select("value").eq("key","club_history").maybeSingle(),client.from("club_trophies").select("*").order("year",{ascending:false}),client.rpc("club_team_form")]);
+      clubSq=a.data||[];clubHist=(b.data&&b.data.value)||{};clubTro=c.data||[];clubForm=d.data||[];
+    }
+    if(state.isAdmin&&!(state.registeredPlayers||[]).length){const {data}=await client.from("active_player_directory").select("id,display_name").order("display_name");state.registeredPlayers=data||[];}
+    await ensureAvatars();renderClub();
+  }
+  document.addEventListener("click",e=>{const t=e.target.closest("[data-club-tab]");if(!t)return;clubTab=t.dataset.clubTab;document.querySelectorAll("[data-club-tab]").forEach(b=>b.setAttribute("aria-selected",String(b===t)));renderClub();});
+  function clubFmtDate(d){try{return new Date(d+"T00:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});}catch(e){return d||"";}}
+  function clubPct(w,pl){return pl?Math.round(w/pl*100):0;}
+  function renderClub(){
+    $("clubSquad").classList.toggle("hidden",clubTab!=="squad");$("clubHistory").classList.toggle("hidden",clubTab!=="history");
+    if(clubTab==="squad")renderClubSquad();else renderClubHistory();
+  }
+  function clubFormLine(team){
+    if(team==="legend")return "";
+    if(!clubForm.length)return '<p class="cs-form">No Main v Academy fixture finished yet.</p>';
+    let w=0,l=0,d=0;const last=clubForm.slice(0,5).map(f=>{const mine=team==="main"?f.main_wins:f.academy_wins,theirs=team==="main"?f.academy_wins:f.main_wins;const r=mine>theirs?"W":mine<theirs?"L":"D";return '<i class="f-'+r+'" title="'+esc(f.title)+': '+mine+'–'+theirs+'">'+r+'</i>';});
+    clubForm.forEach(f=>{const mine=team==="main"?f.main_wins:f.academy_wins,theirs=team==="main"?f.academy_wins:f.main_wins;if(mine>theirs)w++;else if(mine<theirs)l++;else d++;});
+    return '<p class="cs-form">Main v Academy: <b>'+w+'W '+d+'D '+l+'L</b><span class="cs-last">'+last.join("")+'</span></p>';
+  }
+  function renderClubSquad(){
+    const adm=!!state.isAdmin,pl=state.registeredPlayers||[];
+    const recent=d=>d&&(Date.now()-new Date(d).getTime())<60*864e5;
+    const card=r=>{
+      const nm=r.name,pid=r.player_id;
+      if(adm&&clubEdit===r.id){
+        return '<form class="cs-card cs-editing" data-club-save="'+r.id+'"><label>Name<input name="name" value="'+esc(nm)+'" required></label><div class="cs-row"><label>No.<input name="shirt" type="number" min="0" max="999" value="'+(r.shirt??"")+'"></label><label>Team<select name="team">'+CLUB_TEAMS.map(t=>'<option value="'+t[0]+'"'+(t[0]===r.team?' selected':'')+'>'+t[1]+'</option>').join("")+'</select></label></div><label>Site profile<select name="player_id"><option value="">Not linked</option>'+pl.map(p=>'<option value="'+p.id+'"'+(p.id===pid?' selected':'')+'>'+esc(p.display_name)+'</option>').join("")+'</select></label><label>Role<input name="role" value="'+esc(r.role||"")+'" placeholder="e.g. Captain"></label><div class="cs-row"><button class="primary" type="submit">Save</button><button class="secondary" type="button" data-club-cancel>Cancel</button><button class="reject-btn" type="button" data-club-del="'+r.id+'">Remove</button></div></form>';
+      }
+      return '<div class="cs-card"'+(pid?' data-player="'+esc(pid)+'" role="button" tabindex="0"':'')+'><span class="cs-no" aria-hidden="true">'+(r.shirt??"")+'</span><span class="avatar cs-av"'+(pid?av(nm,{id:pid}):"")+'>'+esc(initials(nm))+'</span><span class="cs-name"><b>'+esc(nm)+'</b><small>'+(r.shirt!=null?'No. '+r.shirt:'')+(r.role?' · '+esc(r.role):'')+'</small>'+(r.team==="main"&&recent(r.promoted_at)?'<em class="cs-promo">Promoted</em>':'')+'</span>'+(adm?'<button type="button" class="cs-editbtn" data-club-edit="'+r.id+'" aria-label="Edit '+esc(nm)+'">Edit</button>':'')+'</div>';
+    };
+    $("clubSquad").innerHTML=CLUB_TEAMS.map(([k,title,sub])=>{
+      const rows=clubSq.filter(r=>r.team===k);
+      return '<section class="cs-team cs-'+k+'"><header class="cs-head"><div><h3>'+title+' <span>'+rows.length+' players</span></h3><p>'+sub+'</p>'+clubFormLine(k)+'</div><button type="button" class="secondary" data-club-card="'+k+'">Download squad card</button></header><div class="cs-grid">'+rows.map(card).join("")+
+        (adm?(clubAdd===k?'<form class="cs-card cs-editing" data-club-new="'+k+'"><label>Name<input name="name" required></label><div class="cs-row"><label>No.<input name="shirt" type="number" min="0" max="999"></label></div><label>Site profile<select name="player_id"><option value="">Not linked</option>'+pl.map(p=>'<option value="'+p.id+'">'+esc(p.display_name)+'</option>').join("")+'</select></label><label>Role<input name="role"></label><div class="cs-row"><button class="primary" type="submit">Add</button><button class="secondary" type="button" data-club-cancel>Cancel</button></div></form>':'<button type="button" class="cs-card cs-add" data-club-add="'+k+'">+ Add player</button>'):'')+
+        '</div></section>';
+    }).join("")+'<p class="small">Squad as registered on <a href="'+esc(clubHist.source||"https://cobegbd.com/club/1027/")+'" target="_blank" rel="noopener">COBEG</a>. Tap a player to open their profile.</p>';
+  }
+  document.addEventListener("click",async e=>{
+    const ed=e.target.closest("[data-club-edit]");if(ed){e.preventDefault();e.stopPropagation();clubEdit=ed.dataset.clubEdit;clubAdd=null;renderClubSquad();return;}
+    if(e.target.closest("[data-club-cancel]")){clubEdit=null;clubAdd=null;renderClubSquad();return;}
+    const ad=e.target.closest("[data-club-add]");if(ad){clubAdd=ad.dataset.clubAdd;clubEdit=null;renderClubSquad();return;}
+    const dl=e.target.closest("[data-club-del]");if(dl){if(!confirm("Remove this player from the squad list?"))return;const {error}=await client.from("club_squad").delete().eq("id",dl.dataset.clubDel);if(error)return toast(error.message);clubEdit=null;toast("Removed.");loadClub(true);return;}
+    const cc=e.target.closest("[data-club-card]");if(cc){clubSquadCard(cc.dataset.clubCard);return;}
+    const td=e.target.closest("[data-tro-del]");if(td){if(!confirm("Remove this trophy?"))return;const {error}=await client.from("club_trophies").delete().eq("id",td.dataset.troDel);if(error)return toast(error.message);loadClub(true);return;}
+  },true);
+  document.addEventListener("submit",async e=>{
+    const f=e.target;if(!f.matches("[data-club-save],[data-club-new],#troForm"))return;e.preventDefault();
+    const v=Object.fromEntries(new FormData(f));
+    if(f.id==="troForm"){const {error}=await client.from("club_trophies").insert({title:v.title.trim(),year:v.year?Number(v.year):null,team:v.team,result:v.result.trim()||"Champion"});if(error)return toast(error.message);toast("Trophy added.");return loadClub(true);}
+    const row={name:v.name.trim(),shirt:v.shirt===""?null:Number(v.shirt),player_id:v.player_id||null,role:(v.role||"").trim()||null};
+    let error;
+    if(f.dataset.clubSave){row.team=v.team;({error}=await client.from("club_squad").update(row).eq("id",f.dataset.clubSave));}
+    else{row.team=f.dataset.clubNew;row.sort=clubSq.filter(r=>r.team===row.team).length+1;({error}=await client.from("club_squad").insert(row));}
+    if(error)return toast(error.message);
+    clubEdit=null;clubAdd=null;toast("Saved.");loadClub(true);
+  });
+  function renderClubHistory(){
+    const H=clubHist||{},O=H.official||{},M=H.main||{},A=H.academy||{},T=H.alltime||{},adm=!!state.isAdmin;
+    const lead=(H.leaders||[]).map(x=>'<li><span>'+esc(x.role)+'</span><b>'+esc(x.name)+'</b></li>').join("");
+    const stat=(k,big,sub)=>'<div class="ch-stat"><small>'+k+'</small><b>'+big+'</b><span>'+sub+'</span></div>';
+    const seasons=(H.seasons||[]);const maxPl=Math.max(1,...seasons.map(x=>x.pl));
+    const troTeam={club:"BPC",main:"Main Team",academy:"Academy Team",legend:"Legend Team"};
+    const promos=clubSq.filter(r=>r.promoted_at).sort((a,b)=>b.promoted_at.localeCompare(a.promoted_at)).map(r=>esc(r.name)+' promoted to the Main Team ('+clubFmtDate(r.promoted_at)+')');
+    $("clubHistory").innerHTML=
+      '<article class="ch-hero"><img src="icons/icon-192.png" alt="" width="84" height="84"><div><h3>Brahmanbaria Pes Club</h3><p class="ch-motto">“'+esc(H.motto||"")+'”</p><p class="ch-meta">Founded '+clubFmtDate(H.founded)+' · '+esc(H.location||"")+' · '+esc(H.stage||"")+' club on COBEG</p></div><ul class="ch-lead">'+lead+'</ul></article>'+
+      '<div class="ch-stats">'+stat("Official record (all-time)",(O.w||0)+'W '+(O.d||0)+'D '+(O.l||0)+'L',(O.pl||0)+' matches · rank #'+(O.rank||"–")+' on COBEG')+stat("Main Team · season "+(M.season||""),(M.w||0)+' wins',(M.pl||0)+' played · '+(M.gf||0)+'–'+(M.ga||0)+' goals')+stat("Academy Team (all-time)",(A.w||0)+' wins',(A.pl||0)+' played · rank #'+(A.rank||"–"))+stat("Every match since 2021",(T.pl||0).toLocaleString()+' matches',(T.w||0).toLocaleString()+' wins · '+clubPct(T.w,T.pl)+'% win rate')+'</div>'+
+      '<section class="ch-block"><h3>Trophy cabinet</h3>'+(clubTro.length?'<ul class="ch-tro">'+clubTro.map(t=>'<li><span class="ch-cup" aria-hidden="true">🏆</span><div><b>'+esc(t.title)+'</b><small>'+esc(t.result)+(t.year?' · '+t.year:'')+' · '+troTeam[t.team||"club"]+'</small></div>'+(adm?'<button type="button" class="reject-btn" data-tro-del="'+t.id+'">Remove</button>':'')+'</li>').join("")+'</ul>':'<p class="small">No trophies added yet.</p>')+
+        (adm?'<form id="troForm" class="ch-troform"><input name="title" placeholder="Tournament, e.g. Legends Cup S2" required><input name="year" type="number" min="2021" max="2100" placeholder="Year"><input name="result" placeholder="Champion"><select name="team"><option value="club">BPC</option><option value="main">Main Team</option><option value="academy">Academy Team</option><option value="legend">Legend Team</option></select><button class="primary" type="submit">Add trophy</button></form>':'')+'</section>'+
+      '<section class="ch-block"><h3>Season by season</h3><div class="ch-seasons">'+seasons.map(x=>'<div class="ch-season"><b>'+esc(x.y)+'</b><span class="ch-bar"><i style="width:'+Math.round(x.pl/maxPl*100)+'%"></i></span><span class="ch-sn">'+x.pl+' played · '+x.w+'W '+x.d+'D '+x.l+'L · <b>'+clubPct(x.w,x.pl)+'%</b></span></div>').join("")+'</div><p class="small">COBEG seasons. 2022 has no recorded matches.</p></section>'+
+      '<section class="ch-block"><h3>All-time top performers</h3><div class="ch-boards">'+(H.leaders_board||[]).map(b=>'<div class="ch-board"><small>'+esc(b.k)+'</small><ol>'+b.rows.map(r=>'<li><span>'+esc(r[0])+'</span><b>'+r[1]+'</b></li>').join("")+'</ol></div>').join("")+'</div></section>'+
+      '<section class="ch-block"><h3>Milestones</h3><ul class="ch-miles">'+promos.concat(H.milestones||[]).map(m=>'<li>'+(m.indexOf("<")>=0?m:esc(m))+'</li>').join("")+'</ul></section>'+
+      '<section class="ch-block"><h3>Tournaments played</h3><div class="ch-chips">'+(H.tournaments||[]).map(t=>'<span>'+esc(t)+'</span>').join("")+'</div></section>'+
+      '<p class="small">Club records from <a href="'+esc(H.source||"")+'" target="_blank" rel="noopener">COBEG</a>, updated '+clubFmtDate(H.updated)+'.</p>';
+  }
+  async function clubSquadCard(team){
+    const T=CLUB_TEAMS.find(t=>t[0]===team),rows=clubSq.filter(r=>r.team===team).sort((a,b)=>(a.shirt??999)-(b.shirt??999));
+    const col={main:["#101d35","#2459e8"],academy:["#3a1c00","#e07a12"],legend:["#2b2205","#d9a62e"]}[team];
+    const W=1080,cols=2,rh=64,Hh=330+Math.ceil(rows.length/cols)*rh+120;
+    const cv=document.createElement("canvas");cv.width=W;cv.height=Hh;const c=cv.getContext("2d");
+    const g=c.createLinearGradient(0,0,0,Hh);g.addColorStop(0,col[0]);g.addColorStop(1,"#05080f");c.fillStyle=g;c.fillRect(0,0,W,Hh);
+    c.fillStyle=col[1];c.fillRect(0,0,W,14);
+    const logo=await loadImg("icons/icon-192.png");if(logo)c.drawImage(logo,70,70,120,120);
+    c.fillStyle="#fff";c.font="800 30px Inter,sans-serif";c.fillText("BRAHMANBARIA PES CLUB",220,112);
+    c.font="900 72px Inter,sans-serif";c.fillText(T[1],220,186);
+    c.fillStyle="#c5d1e9";c.font="600 26px Inter,sans-serif";c.fillText(rows.length+" players · "+new Date().getFullYear(),220,232);
+    rows.forEach((r,i)=>{const x=70+(i%cols)*480,y=300+Math.floor(i/cols)*rh;
+      c.fillStyle="#ffffff10";rrect(c,x,y,450,rh-12,12);c.fill();
+      c.fillStyle=col[1];rrect(c,x,y,70,rh-12,12);c.fill();
+      c.fillStyle="#fff";c.font="900 26px Inter,sans-serif";c.textAlign="center";c.fillText(r.shirt??"–",x+35,y+35);
+      c.textAlign="left";c.font="700 24px Inter,sans-serif";let n=r.name;while(c.measureText(n).width>350&&n.length>3)n=n.slice(0,-2);if(n!==r.name)n+="…";c.fillText(n,x+88,y+35);});
+    c.fillStyle="#8e9bb5";c.font="600 22px Inter,sans-serif";c.fillText("mehrabahmed25.github.io/bpc-club-performance",70,Hh-50);
+    presentCard(cv,"bpc-"+team+"-team.png","BPC "+T[1]+" squad");
+  }
 
   // ---- Rules page (editable by admins) ----
   // monthly award rules: from Jan 2027 80 matches v COBEG XI and 10 different COBEG XI players
