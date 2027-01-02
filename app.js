@@ -1843,7 +1843,7 @@ $("playersBody").innerHTML = shown.map(p =>
 
 
   // Official Matches is isolated from the friendly-match tables and leaderboard.
-  const officialState={players:[],seasons:[],matches:[],editors:[],mode:"all",comm:"all",fixtures:[],aliases:[],loaded:false,canEdit:false};
+  const officialState={players:[],seasons:[],matches:[],editors:[],mode:"all",comm:"all",month:"",fixtures:[],aliases:[],loaded:false,canEdit:false};
   const officialResult=(gf,ga)=>gf>ga?"Win":gf<ga?"Loss":"Draw";
   function officialStats(playerId,season){
     const rows=officialState.matches.filter(m=>m.player_id===playerId&&(officialState.comm==="all"||m.community===officialState.comm)&&(!season||(m.match_date>=season.start_date&&m.match_date<=season.end_date)));
@@ -1852,13 +1852,24 @@ $("playersBody").innerHTML = shown.map(p =>
     s.gd=s.gf-s.ga;return s;
   }
   function renderOfficialStandings(){
-    const season=officialState.mode==="season"?officialState.seasons.find(s=>s.id===$("officialSeasonPicker").value):null;
-    $("officialSeasonPickerWrap").classList.toggle("hidden",officialState.mode!=="season");
-    $("officialAllTimeTab").className=officialState.mode==="all"?"primary":"secondary";
-    $("officialSeasonTab").className=officialState.mode==="season"?"primary":"secondary";
-    $("officialSeasonDates").textContent=season?prettyDate(season.start_date)+" – "+prettyDate(season.end_date):"";
-    const rows=officialState.players.map(p=>({p,s:officialStats(p.id,season)})).filter(r=>officialState.comm==="all"||r.s.played>0).sort((a,b)=>b.s.pts-a.s.pts||b.s.gd-a.s.gd||b.s.w-a.s.w||a.p.display_name.localeCompare(b.p.display_name));
-    $("officialStandingsBody").innerHTML=rows.length?rows.map((r,i)=>'<tr><td>'+ (i+1)+'</td><td>'+esc(r.p.display_name)+'</td><td>'+r.s.played+'</td><td>'+r.s.w+'</td><td>'+r.s.d+'</td><td>'+r.s.l+'</td><td>'+r.s.gf+'</td><td>'+r.s.ga+'</td><td>'+ (r.s.gd>0?"+":"")+r.s.gd+'</td><td class="points">'+r.s.pts+'</td></tr>').join(""):'<tr><td colspan="10" class="empty">No registered players found.</td></tr>';
+    const M=officialState.mode;
+    let season=M==="season"?officialState.seasons.find(s=>s.id===$("officialSeasonPicker").value):null;
+    if(M==="month"){
+      const cur=bdToday().slice(0,7),mp=$("officialMonthPicker");
+      const ms=[...new Set([cur,...officialState.matches.filter(m=>m.match_date&&(officialState.comm==="all"||m.community===officialState.comm)).map(m=>String(m.match_date).slice(0,7))])].filter(k=>k<=cur).sort().reverse();
+      const pick=ms.includes(officialState.month)?officialState.month:cur;officialState.month=pick;
+      mp.innerHTML=ms.map(k=>'<option value="'+k+'">'+esc(new Date(k+"-01T12:00:00").toLocaleDateString(undefined,{month:"long",year:"numeric"}))+'</option>').join("");mp.value=pick;
+      const [y,mo]=pick.split("-").map(Number),last=new Date(Date.UTC(y,mo,0)).getUTCDate();
+      season={start_date:pick+"-01",end_date:pick+"-"+String(last).padStart(2,"0")};
+    }
+    $("officialSeasonPickerWrap").classList.toggle("hidden",M!=="season");
+    $("officialMonthPickerWrap").classList.toggle("hidden",M!=="month");
+    $("officialAllTimeTab").className=M==="all"?"primary":"secondary";
+    $("officialMonthTab").className=M==="month"?"primary":"secondary";
+    $("officialSeasonTab").className=M==="season"?"primary":"secondary";
+    $("officialSeasonDates").textContent=M==="season"&&season?prettyDate(season.start_date)+" – "+prettyDate(season.end_date):"";
+    const rows=officialState.players.map(p=>({p,s:officialStats(p.id,season)})).filter(r=>(officialState.comm==="all"&&M!=="month")||r.s.played>0).sort((a,b)=>b.s.pts-a.s.pts||b.s.gd-a.s.gd||b.s.w-a.s.w||a.p.display_name.localeCompare(b.p.display_name));
+    $("officialStandingsBody").innerHTML=rows.length?rows.map((r,i)=>'<tr><td>'+ (i+1)+'</td><td>'+esc(r.p.display_name)+'</td><td>'+r.s.played+'</td><td>'+r.s.w+'</td><td>'+r.s.d+'</td><td>'+r.s.l+'</td><td>'+r.s.gf+'</td><td>'+r.s.ga+'</td><td>'+ (r.s.gd>0?"+":"")+r.s.gd+'</td><td class="points">'+r.s.pts+'</td></tr>').join(""):(M==="month"?'<tr><td colspan="10" class="empty">No '+(officialState.comm==="cobeg"?"COBEG ":"official ")+'matches this month yet.</td></tr>':'<tr><td colspan="10" class="empty">No registered players found.</td></tr>');
   }
   async function loadOfficialPage(){
     if(!client){status("officialStatus","Database connection is not configured.","error");return;}
@@ -2028,6 +2039,8 @@ $("playersBody").innerHTML = shown.map(p =>
   $("cobegClear")?.addEventListener("click",()=>{$("cobegPaste").value="";cobegParsed=null;renderCobegPreview();$("cobegClear").classList.add("hidden");});
   $("officialAllTimeTab").addEventListener("click",()=>{officialState.mode="all";renderOfficialStandings();});
   $("officialSeasonTab").addEventListener("click",()=>{officialState.mode="season";renderOfficialStandings();});
+  $("officialMonthTab").addEventListener("click",()=>{officialState.mode="month";officialState.comm="cobeg";renderOfficialStandings();renderCobegFixtures();});
+  $("officialMonthPicker").addEventListener("change",e=>{officialState.month=e.target.value;renderOfficialStandings();});
   $("officialSeasonPicker").addEventListener("change",renderOfficialStandings);
   $("officialResultForm").addEventListener("submit",async ev=>{
     ev.preventDefault();if(!officialState.canEdit)return;

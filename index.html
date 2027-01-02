@@ -520,9 +520,11 @@
     <div class="section-head"><p class="eyebrow">BPC COMPETITION RECORDS</p><h2>Official Matches</h2><p>BPC players' results against outside opponents.</p></div>
     <div class="official-tabs" role="tablist" aria-label="Official standings views">
       <button type="button" class="primary" id="officialAllTimeTab">All-time standings</button>
+      <button type="button" class="secondary" id="officialMonthTab">Monthly standings</button>
       <button type="button" class="secondary" id="officialSeasonTab">Season standings</button>
     </div>
     <div class="official-comm" role="tablist" aria-label="Community"><span class="small">Show</span><button type="button" class="chip-btn on" data-off-comm="all">All official</button><button type="button" class="chip-btn" data-off-comm="cobeg">COBEG</button></div>
+    <div id="officialMonthPickerWrap" class="toolbar hidden"><div><label for="officialMonthPicker">Month</label><select id="officialMonthPicker"></select></div></div>
     <div id="officialSeasonPickerWrap" class="toolbar hidden"><div><label for="officialSeasonPicker">Choose season</label><select id="officialSeasonPicker"></select></div><span id="officialSeasonDates" class="small"></span></div>
     <div id="officialStatus" class="status"></div>
     <div class="table-wrap"><table><thead><tr><th>#</th><th>Player</th><th>Played</th><th>W</th><th>D</th><th>L</th><th>GF</th><th>GA</th><th>GD</th><th>Pts</th></tr></thead><tbody id="officialStandingsBody"><tr><td colspan="10" class="empty">Loading official standings…</td></tr></tbody></table></div>
